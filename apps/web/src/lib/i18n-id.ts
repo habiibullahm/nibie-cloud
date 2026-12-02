@@ -174,6 +174,10 @@ export const ID: Record<string, string> = {
   Ended: "Berakhir",
 
   // Instances page
+  "New to Hermes?": "Baru pakai Hermes?",
+  "A step-by-step guide from deploying an instance and connecting an AI provider to getting your Telegram bot live.":
+    "Panduan langkah demi langkah dari deploy instance, sambungkan provider AI, sampai bot Telegram aktif.",
+  "Read the setup guide": "Baca panduan setup",
   "Each instance is a dedicated Hermes runtime with its own persistent storage.":
     "Setiap instance adalah runtime Hermes khusus dengan penyimpanan permanennya sendiri.",
   "Deploy instance": "Deploy instance",
