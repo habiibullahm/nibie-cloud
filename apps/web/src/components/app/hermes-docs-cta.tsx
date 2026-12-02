@@ -17,9 +17,7 @@ export function HermesDocsCta() {
           <div className="grid min-w-0 gap-1">
             <p className="type-label text-foreground">{t("New to Hermes?")}</p>
             <p className="text-sm text-muted-foreground">
-              {t(
-                "A step-by-step guide from deploying an instance and connecting an AI provider to getting your Telegram bot live."
-              )}
+              {t("A step-by-step guide from deploying an instance to Hermes replying in your Telegram bot.")}
             </p>
           </div>
         </div>
