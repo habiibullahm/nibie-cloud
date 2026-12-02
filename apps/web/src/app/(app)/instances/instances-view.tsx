@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/app/empty-state"
+import { HermesDocsCta } from "@/components/app/hermes-docs-cta"
 import { PageHeader } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { StatusBadge } from "@/components/app/status-badge"
@@ -104,6 +105,8 @@ export function InstancesView() {
           </>
         }
       />
+
+      <HermesDocsCta />
 
       {returnState ? <PaymentReturn state={returnState} timedOut={waitingTooLong} order={newest} /> : null}
 
