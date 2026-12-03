@@ -4,11 +4,14 @@ import { Writable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { buildServer } from '../../src/http/server.js';
+import { AiAccountService } from '../../src/modules/nibierouter/ai-account.js';
+import type { NibieRouterClient } from '../../src/modules/nibierouter/nibierouter-client.js';
 import { IdentityService } from '../../src/modules/auth/identity-service.js';
 import { createTestAuth, testConfig } from '../helpers/auth.js';
 import { PRICE, WEBHOOK_TOKEN, makeBilling, webhookBody } from '../helpers/billing-env.js';
 import { resetDb } from '../helpers/db.js';
 import { TEST_MASTER_KEY, silentLogger } from '../helpers/service-env.js';
+import { RouterUnavailableError } from '../../src/shared/errors.js';
 import { createLogger } from '../../src/shared/logger.js';
 
 const prisma = createPrisma(process.env.DATABASE_URL!);
@@ -19,13 +22,18 @@ let planId: string;
 
 const billingCfg = { sumopod: { apiKey: 'test-sumopod-key', webhookToken: WEBHOOK_TOKEN, webhookSecret: null, env: 'sandbox' as const, callbackUrl: `https://api.example.test${WEBHOOK}` } };
 
-function app(opts: { billingOn?: boolean } = {}) {
+function app(opts: { billingOn?: boolean; withAi?: boolean; catalogDown?: boolean } = {}) {
   const on = opts.billingOn ?? true;
   return buildServer({
     service: env.service, commands: env.commands, logger: silentLogger,
     config: testConfig('hermes-stub:0.2.0', TEST_MASTER_KEY, { billing: on ? billingCfg : null, maxInstancesPerTenant: 1 }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
     billing: on ? env.billing : null,
+    ai: opts.withAi ? new AiAccountService({ prisma, client: {} as NibieRouterClient, logger: silentLogger, catalog: { list: async () => {
+      if (opts.catalogDown) throw new RouterUnavailableError('unreachable');
+      return [
+      { id: 'paid-model', name: 'Paid', contextLength: null, promptUsdPerM: 1, completionUsdPerM: 1, free: false },
+    ]; } } }) : null,
   });
 }
 
@@ -102,6 +110,32 @@ describe('billing API', () => {
   });
 
   describe('customer routes', () => {
+    it('validates and stores the requested checkout model', async () => {
+      const a = app({ withAi: true });
+      const h = await user();
+      const invalid = await checkout(a, h, { name: 'agent', planId, model: 'nope' });
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.json().error.message).toBe('NibieRouter does not offer this model');
+      expect(await prisma.subscription.count()).toBe(0);
+      const key = randomUUID();
+      const res = await checkout(a, h, { name: 'agent', planId, model: 'paid-model' }, key);
+      expect(res.statusCode).toBe(201);
+      const replay = await checkout(a, h, { name: 'agent', planId, model: 'nope' }, key);
+      expect(replay.statusCode).toBe(201);
+      expect(replay.json().subscription.id).toBe(res.json().subscription.id);
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { id: res.json().subscription.id } })).intendedModel).toBe('paid-model');
+      await a.close();
+    });
+
+    it('returns router_unavailable for checkout when the catalog is down', async () => {
+      const a = app({ withAi: true, catalogDown: true });
+      const res = await checkout(a, await user(), { name: 'agent', planId, model: 'paid-model' });
+      expect(res.statusCode).toBe(503);
+      expect(res.json().error.code).toBe('router_unavailable');
+      expect(await prisma.subscription.count()).toBe(0);
+      await a.close();
+    });
+
     it('require a token', async () => {
       const a = app();
       for (const [method, url] of [['GET', '/api/v1/subscriptions'], ['POST', '/api/v1/subscriptions/checkout'], ['GET', `/api/v1/payments/${randomUUID()}`]] as const) {

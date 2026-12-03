@@ -158,6 +158,10 @@ export class BillingService {
 
   // ---- customer operations -------------------------------------------------------------------
 
+  async hasCheckout(tenantId: string, idempotencyKey: string): Promise<boolean> {
+    return (await this.d.prisma.subscription.findFirst({ where: { tenantId, idempotencyKey }, select: { id: true } })) !== null;
+  }
+
   /**
    * Starts a purchase: records the intent (a subscription that carries the instance name and plan) and a
    * SumoPod invoice. No instance exists until the first payment is verified. Replaying the same

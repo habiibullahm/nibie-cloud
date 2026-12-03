@@ -1,13 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { AiAccountService } from '../modules/nibierouter/ai-account.js';
 import type { BillingService } from '../modules/billing/billing-service.js';
 import { TOPUP_MAX_IDR, TOPUP_MIN_IDR } from '../modules/billing/wallet.js';
 import { CaptchaFailedError, type CaptchaVerifier } from '../modules/waitlist/turnstile.js';
-import { AppError } from '../shared/errors.js';
+import { AppError, ValidationError } from '../shared/errors.js';
 import { principalOf } from './customer-auth.js';
 import { clientIp } from './public-routes.js';
 
-const checkoutBody = z.object({ name: z.string(), planId: z.string().uuid() }).strict();
+const checkoutBody = z.object({ name: z.string(), planId: z.string().uuid(), model: z.string().max(100).optional() }).strict();
 const upgradeBody = z.object({ instanceId: z.string().uuid(), planId: z.string().uuid() }).strict();
 const changePlanBody = z.object({ planId: z.string().uuid() }).strict();
 const idempotencyKey = z.string().min(1).max(128);
@@ -33,6 +34,7 @@ export function registerBillingRoutes(
   gate: (email: string) => void | Promise<void> = () => undefined,
   /** Turnstile check for paying from the wallet; null: none asked. */
   captcha: CaptchaVerifier | null = null,
+  ai: Pick<AiAccountService, 'checkModel'> | null = null,
 ): void {
   type SubParams = { subscriptionId: string };
 
@@ -47,7 +49,12 @@ export function registerBillingRoutes(
     await gate(p.email);
     const key = idempotencyKey.parse(req.headers['idempotency-key']);
     const body = checkoutBody.parse(req.body);
-    const out = await billing.checkout({ tenantId: p.tenantId, email: p.email, planId: body.planId, name: body.name, idempotencyKey: key });
+    let model: string | undefined;
+    if (body.model !== undefined && !(await billing.hasCheckout(p.tenantId, key))) {
+      if (!ai) throw new ValidationError('NibieRouter is not available');
+      model = await ai.checkModel(p.tenantId, body.planId, body.model);
+    }
+    const out = await billing.checkout({ tenantId: p.tenantId, email: p.email, planId: body.planId, name: body.name, idempotencyKey: key, ...(model ? { model } : {}) });
     return reply.status(201).send(out);
   });
 

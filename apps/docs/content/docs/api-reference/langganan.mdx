@@ -26,6 +26,7 @@ Memerlukan header [`Idempotency-Key`](/api-reference/error-dan-idempotensi#idemp
 | --- | --- | --- |
 | `name` | string | Nama instance yang akan dibuat. |
 | `planId` | string (UUID) | ID paket berbayar dari `GET /plans`. |
+| `model` | string (opsional) | ID model NibieRouter, maksimal 100 karakter. Tanpa field ini, model bawaan dipakai. |
 
 Respons `201 Created` berisi `subscription` dan `payment`. Arahkan pengguna ke `payment.paymentUrl` untuk membayar.
 Instance dibuat setelah server menerima konfirmasi pembayaran dari payment gateway, bukan saat pengguna kembali

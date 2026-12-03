@@ -7,6 +7,8 @@ import type { Config } from '../../src/config/env.js';
 import { createPrisma } from '../../src/db/client.js';
 import { buildServer } from '../../src/http/server.js';
 import { IdentityService } from '../../src/modules/auth/identity-service.js';
+import { AiAccountService } from '../../src/modules/nibierouter/ai-account.js';
+import type { NibieRouterClient } from '../../src/modules/nibierouter/nibierouter-client.js';
 import { InstanceService } from '../../src/modules/instances/instance-service.js';
 import { createTestAuth, testConfig } from '../helpers/auth.js';
 import { resetDb } from '../helpers/db.js';
@@ -21,13 +23,17 @@ const BOB = 'bob@example.test';
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
 let s: Awaited<ReturnType<typeof seed>>;
 
-function app(cfg: Partial<Config> = {}, backupMetadataDir?: string) {
+function app(cfg: Partial<Config> = {}, backupMetadataDir?: string, withAi = false) {
   const service = new InstanceService({
     prisma, runtime: new FakeRuntime(), image: IMAGE, production: false, logger: silentLogger,
     masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', pollIntervalMs: 10, healthTimeoutMs: 2000,
   });
   return buildServer({
     service, logger: silentLogger,
+    ai: withAi ? new AiAccountService({ prisma, client: {} as NibieRouterClient, logger: silentLogger, catalog: { list: async () => [
+      { id: 'free-model', name: 'Free', contextLength: null, promptUsdPerM: 0, completionUsdPerM: 0, free: true },
+      { id: 'paid-model', name: 'Paid', contextLength: null, promptUsdPerM: 1, completionUsdPerM: 1, free: false },
+    ] } }) : null,
     config: testConfig(IMAGE, TEST_MASTER_KEY, { betaAllowedEmails: [ALICE, BOB], ...cfg }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma, backupMetadataDir },
   });
@@ -45,6 +51,46 @@ describe('customer API', () => {
   beforeAll(async () => { auth = await createTestAuth(); });
   beforeEach(async () => { await resetDb(prisma); s = await seed(prisma); });
   afterAll(() => prisma.$disconnect());
+
+  it('validates optional model before creating a free instance', async () => {
+    const a = app({}, undefined, true);
+    const h = await user(ALICE);
+    for (const [model, message] of [['paid-model', 'A free plan without AI balance can only use the free models'], ['nope', 'NibieRouter does not offer this model'], ['bad id!', 'model must be']] as const) {
+      const res = await create(a, h, { name: 'agent', planId: s.plan.id, model });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.message).toContain(message);
+    }
+    expect((await create(a, h, { name: 'agent', planId: s.plan.id, extra: 1 })).statusCode).toBe(400);
+    const res = await create(a, h, { name: 'agent', planId: s.plan.id, model: 'free-model' });
+    expect(res.statusCode).toBe(202);
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: res.json().instance.id } })).requestedModel).toBe('free-model');
+    await a.close();
+  });
+
+  it('replays a create with a different model without changing the original choice', async () => {
+    const a = app({}, undefined, true);
+    const h = await user(ALICE);
+    const key = randomUUID();
+    const first = await create(a, h, { name: 'agent', planId: s.plan.id, model: 'free-model' }, key);
+    expect(first.statusCode).toBe(202);
+    const replay = await create(a, h, { name: 'agent', planId: s.plan.id, model: 'paid-model' }, key);
+    expect(replay.statusCode).toBe(202);
+    expect(replay.json().instance.id).toBe(first.json().instance.id);
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: first.json().instance.id } })).requestedModel).toBe('free-model');
+    await a.close();
+  });
+
+  it('accepts the default without AI and rejects an explicit model', async () => {
+    const a = app();
+    const h = await user(ALICE);
+    const rejected = await create(a, h, { name: 'agent', planId: s.plan.id, model: 'free-model' });
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.json().error.message).toBe('NibieRouter is not available');
+    const res = await create(a, h);
+    expect(res.statusCode).toBe(202);
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: res.json().instance.id } })).requestedModel).toBeNull();
+    await a.close();
+  });
 
   it('scopes backup metadata to the owner and distinguishes snapshots from verification', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'hermes-backup-metadata-'));

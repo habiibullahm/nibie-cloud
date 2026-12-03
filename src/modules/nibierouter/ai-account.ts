@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { CreditGrant, CreditGrantStatus, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
-import { AppError, ConflictError, NotFoundError, RouterUnavailableError } from '../../shared/errors.js';
+import { AppError, ConflictError, NotFoundError, RouterUnavailableError, ValidationError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import { lockWallet, moveWallet } from '../billing/wallet.js';
-import { NIBIEROUTER_BASE_URL } from '../integrations/provider-service.js';
+import { NIBIEROUTER_BASE_URL, validateModel } from '../integrations/provider-service.js';
 import { applyGrant } from './credit-grant.js';
 import type { CatalogModel, ModelCatalog } from './model-catalog.js';
 import { NANO_PER_USD, type NibieRouterClient, type RouterUsage } from './nibierouter-client.js';
@@ -276,12 +276,28 @@ export class AiAccountService {
    * instance on a priced plan and with a router balance of 0 gets the free models only. The keys themselves are not
    * limited to these models (owner, 2026-11-20); a balance of 0 is what refuses the paid ones.
    */
-  async models(tenantId: string): Promise<{ baseUrl: string; freeOnly: boolean; models: CatalogModel[] }> {
+  async models(tenantId: string, planId?: string): Promise<{ baseUrl: string; freeOnly: boolean; models: CatalogModel[] }> {
+    let freeOnly: boolean;
+    if (planId !== undefined) {
+      const plan = await this.d.prisma.plan.findUnique({ where: { id: planId } });
+      if (!plan || !plan.active) throw new NotFoundError('Plan not found');
+      freeOnly = plan.monthlyPriceIdr === null && !(await this.hasBalance(tenantId));
+    } else {
+      const paid = await this.d.prisma.instance.count({ where: { tenantId, deletedAt: null, plan: { monthlyPriceIdr: { not: null } } } });
+      freeOnly = paid === 0 && !(await this.hasBalance(tenantId));
+    }
     if (!this.d.catalog) throw new RouterUnavailableError('unreachable');
-    const paid = await this.d.prisma.instance.count({ where: { tenantId, deletedAt: null, plan: { monthlyPriceIdr: { not: null } } } });
-    const freeOnly = paid === 0 && !(await this.hasBalance(tenantId));
     const all = await this.d.catalog.list();
     return { baseUrl: NIBIEROUTER_BASE_URL, freeOnly, models: freeOnly ? all.filter((m) => m.free) : all };
+  }
+
+  async checkModel(tenantId: string, planId: string, raw: unknown): Promise<string> {
+    const model = validateModel(raw);
+    const available = await this.models(tenantId, planId);
+    if (available.models.some((m) => m.id === model)) return model;
+    const offered = (await this.d.catalog!.list()).some((m) => m.id === model);
+    if (!offered) throw new ValidationError('NibieRouter does not offer this model');
+    throw new ValidationError('A free plan without AI balance can only use the free models');
   }
 
   private async routerUser(tenantId: string): Promise<string | null> {
