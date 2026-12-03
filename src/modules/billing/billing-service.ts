@@ -163,7 +163,7 @@ export class BillingService {
    * SumoPod invoice. No instance exists until the first payment is verified. Replaying the same
    * `Idempotency-Key` returns the same invoice while it is still payable.
    */
-  async checkout(i: { tenantId: string; email: string; planId: string; name: string; idempotencyKey: string }): Promise<{ subscription: SubscriptionView; payment: PaymentView }> {
+  async checkout(i: { tenantId: string; email: string; planId: string; name: string; idempotencyKey: string; model?: string }): Promise<{ subscription: SubscriptionView; payment: PaymentView }> {
     validateName(i.name);
     if (!i.idempotencyKey || i.idempotencyKey.length > 128) throw new ValidationError('invalid idempotency key');
     if (!isUuid(i.planId)) throw new NotFoundError('Plan not found');
@@ -194,7 +194,7 @@ export class BillingService {
       // A new purchase is refused before any invoice exists when the server is full; paying customers are never blocked here.
       if (this.d.maxTotalInstances != null && (await totalLoad(tx, now)) >= this.d.maxTotalInstances) throw new CapacityFullError();
       const subscription = await tx.subscription.create({
-        data: { tenantId: i.tenantId, planId: plan.id, intendedName: i.name, idempotencyKey: i.idempotencyKey, reservedNodeId },
+        data: { tenantId: i.tenantId, planId: plan.id, intendedName: i.name, intendedModel: i.model ?? null, idempotencyKey: i.idempotencyKey, reservedNodeId },
       });
       const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', price, now) });
       return { subscription, payment, needsInvoice: true };
@@ -845,6 +845,7 @@ export class BillingService {
     if (!first) return;
     const { instance } = await this.d.commands.provision({
       tenantId: sub.tenantId, name: sub.intendedName, planId: sub.planId, idempotencyKey: `pay-${first.merchantOrderId}`,
+      ...(sub.intendedModel ? { model: sub.intendedModel } : {}),
       ...(this.d.placement ? { billingSubscriptionId: sub.id } : {}),
     });
     await this.d.prisma.subscription.updateMany({ where: { id: sub.id, instanceId: null }, data: { instanceId: instance.id } });

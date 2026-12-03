@@ -4,6 +4,12 @@ Last updated: 2026-11-25 (paid-to-paid plan changes on `feat/paid-plan-change`, 
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
 
+## Deploy model choice persistence (2026-12-04, `feat/deploy-model-picker`, local)
+
+- Instance provisioning stores the optional NibieRouter model, and paid checkout carries its first choice to the instance after payment.
+- Router key attachment and BYOK restoration use the stored choice, or the configured default when absent. Idempotency remains bound to name and plan.
+- This backend task does not expose or validate the model through HTTP; later tasks cover the API and dashboard.
+
 ## Sales funnel branch checks (2026-11-25, `claude/sales-funnel`, local)
 
 - One branch carries the plan `docs/superpowers/plans/2026-11-25-sales-funnel.md`: AI credit every paid period, paid

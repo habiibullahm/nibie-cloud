@@ -65,6 +65,23 @@ describe('BillingService', () => {
       expect(await prisma.subscription.count()).toBe(1);
     });
 
+    it('carries the checkout model to the instance created by the first payment', async () => {
+      const { subscription, payment } = await env.billing.checkout({ tenantId: s.tenant.id, email: s.user.email, planId: s.plan.id, name: 'My agent', idempotencyKey: randomUUID(), model: 'chosen-model' });
+      await pay(await orderIdOf(payment.id));
+      await env.billing.ensureInstance(subscription.id);
+      const stored = await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } });
+      expect(stored.intendedModel).toBe('chosen-model');
+      expect(await prisma.instance.findUniqueOrThrow({ where: { id: stored.instanceId! } })).toMatchObject({ requestedModel: 'chosen-model' });
+    });
+
+    it('a checkout replay with another model keeps the first one', async () => {
+      const input = { tenantId: s.tenant.id, email: s.user.email, planId: s.plan.id, name: 'My agent', idempotencyKey: randomUUID() };
+      const a = await env.billing.checkout({ ...input, model: 'a' });
+      const b = await env.billing.checkout({ ...input, model: 'b' });
+      expect(b.subscription.id).toBe(a.subscription.id);
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { id: a.subscription.id } })).intendedModel).toBe('a');
+    });
+
     it('rejects reuse of a key with another name or plan', async () => {
       const key = randomUUID();
       await checkout(key, 'one');

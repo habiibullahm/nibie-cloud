@@ -348,7 +348,8 @@ export class RouterProvisioner {
     // Recorded before the attach, so a failed attach leaves a key the next run knows as ours. A live key again: if the
     // customer replaces it later, `revokeReplaced` revokes it.
     await this.d.prisma.routerProvisioning.updateMany({ where: { instanceId }, data: { routerKeyId: key.id, keyRevokedAt: null } });
-    return this.d.providers.attachNibieRouter(tenantId, instanceId, { apiKey: key.secret, model: this.d.cfg.defaultModel });
+    const row = await this.d.prisma.instance.findUnique({ where: { id: instanceId }, select: { requestedModel: true } });
+    return this.d.providers.attachNibieRouter(tenantId, instanceId, { apiKey: key.secret, model: row?.requestedModel ?? this.d.cfg.defaultModel });
   }
 
   private async applyConfig(tenantId: string, instanceId: string): Promise<void> {

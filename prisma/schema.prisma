@@ -112,6 +112,8 @@ model Instance {
   recoveryNodeId      String?        @db.Uuid
   name                String
   idempotencyKey      String
+  /// NibieRouter model chosen at deploy; null means NIBIEROUTER_DEFAULT_MODEL. Read only when the router key is attached.
+  requestedModel      String?
   status              InstanceStatus @default(PENDING)
   statusReason        String?
   image               String
@@ -270,6 +272,7 @@ model Subscription {
   instanceId        String?            @unique @db.Uuid
   reservedNodeId    String?            @db.Uuid
   intendedName      String
+  intendedModel     String?
   /// Checkout `Idempotency-Key`, bound to (intendedName, planId); null for rows not created by a checkout.
   idempotencyKey    String?
   status            SubscriptionStatus @default(PENDING_PAYMENT)

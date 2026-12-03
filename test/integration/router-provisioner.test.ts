@@ -116,6 +116,22 @@ describe('RouterProvisioner', () => {
     expect(await prisma.creditGrant.findUniqueOrThrow({ where: { subscriptionId: sub.id } })).toMatchObject({ status: 'DONE', balanceAfterNano: CREDIT });
   });
 
+  it('attaches the requested model instead of the default', async () => {
+    const { instance, sub } = await mk();
+    await prisma.instance.update({ where: { id: instance.id }, data: { requestedModel: 'chosen-model' } });
+    await prov.begin({ tenantId: s.tenant.id, instanceId: instance.id, subscriptionId: sub.id });
+    expect(await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: instance.id } })).toMatchObject({ kind: 'NIBIEROUTER', model: 'chosen-model' });
+  });
+
+  it('restore attaches the requested model again', async () => {
+    const { instance, sub } = await mk();
+    await prisma.instance.update({ where: { id: instance.id }, data: { requestedModel: 'chosen-model' } });
+    await prov.begin({ tenantId: s.tenant.id, instanceId: instance.id, subscriptionId: sub.id });
+    await providers.put(s.tenant.id, instance.id, { baseUrl: 'https://llm.example.com/v1', model: 'own', apiKey: 'sk-own-key-0123456789' });
+    await prov.restore(s.tenant.id, instance.id);
+    expect(await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: instance.id } })).toMatchObject({ kind: 'NIBIEROUTER', model: 'chosen-model' });
+  });
+
   it('restarts the instance once after attaching the key, and a failed restart does not undo the provisioning', async () => {
     const { instance, sub } = await mk({ credit: null });
     await prov.begin({ tenantId: s.tenant.id, instanceId: instance.id, subscriptionId: sub.id });
