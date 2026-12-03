@@ -9,9 +9,9 @@ several still describe branches as "not committed" or billing as "OFF" that have
 - Instance provisioning stores the optional NibieRouter model, and paid checkout carries its first choice to the instance after payment.
 - Router key attachment and BYOK restoration use the stored choice, or the configured default when absent. Idempotency remains bound to name and plan.
 - The customer API lists models for a selected active plan and validates optional model choices on instance creation and checkout. A free plan without AI balance accepts free models only; omitting the model keeps the default.
-- Dashboard API types, checkout, model catalog, and query cache now support an optional deploy model and plan-scoped model lists. The model picker UI remains pending.
-- Dashboard typecheck, lint, 235 tests and production build passed.
-- Backend build, docs typecheck and lint, and the three targeted integration files passed; Windows unit checks had 2 canary and 12 egress shell failures.
+- The dashboard Deploy page offers an optional plan-scoped model picker and summary. Changing plans resets the choice; loading or unavailable catalogs leave deployment available with the default. The Configuration page shares the same model list.
+- Dashboard typecheck, lint, 236 tests and mock-mode production build passed. At 400 px and 1280 px, the free-plan picker rendered without horizontal overflow or console errors; switching plans reset a selected free model. All bundled mock plans are free, so the paid-model selection path was not seen in the browser.
+- Backend build passed. Windows unit checks had 2 canary and 12 egress shell failures (549 passed, 6 skipped); the five changed integration files were started but interrupted after no result. Earlier task checks reported docs typecheck and lint and three targeted integration files passed.
 
 ## Sales funnel branch checks (2026-11-25, `claude/sales-funnel`, local)
 

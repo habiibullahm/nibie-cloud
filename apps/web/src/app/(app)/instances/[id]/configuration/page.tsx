@@ -7,7 +7,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Check, CircleX, PlugZap, RotateCw, Send, TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -16,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { RouterModelList } from "@/components/app/router-model-list"
 import { KeyValue } from "@/components/app/key-value"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
 import { PreviewNote } from "@/components/app/preview-note"
@@ -158,9 +158,6 @@ function ProviderSection({ id }: { id: string }) {
   )
 }
 
-const usd = (n: number) =>
-  n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 })
-
 /** NibieRouter model choice. The key stays the same; the new model reaches Hermes on the next restart. */
 function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
   const qc = useQueryClient()
@@ -168,15 +165,12 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
   const t = useT()
   const catalog = useRouterModels(id, true)
   const ai = useAiAccount().data
-  const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(cfg.model ?? "")
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   if (!catalog.data) return <QueryFallback what="the NibieRouter models" queries={[catalog]} className="h-64" />
 
-  const q = query.trim().toLowerCase()
-  const shown = catalog.data.models.filter((m) => !q || m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q))
   const chosen = catalog.data.models.find((m) => m.id === selected)
 
   const save = async () => {
@@ -215,54 +209,7 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
           {catalog.data.freeOnly ? (
             <p className="text-muted-foreground">Your plan includes the free models. Paid models unlock with a paid plan or AI balance.</p>
           ) : null}
-          <div className="grid gap-2">
-            <Label htmlFor="router-model-search">Search models</Label>
-            <Input
-              id="router-model-search"
-              type="search"
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Name or id"
-            />
-          </div>
-          {shown.length === 0 ? (
-            <p className="text-muted-foreground">No model matches “{query.trim()}”.</p>
-          ) : (
-            <RadioGroup
-              value={selected}
-              onValueChange={setSelected}
-              aria-label="NibieRouter model"
-              className="grid max-h-80 gap-2 overflow-y-auto rounded-md border p-2"
-            >
-              {shown.map((m) => (
-                <Label
-                  key={m.id}
-                  htmlFor={`router-model-${m.id}`}
-                  className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-md border border-transparent p-3 transition-colors hover:border-muted-foreground",
-                    selected === m.id && "border-foreground bg-elevated"
-                  )}
-                >
-                  <RadioGroupItem id={`router-model-${m.id}`} value={m.id} className="mt-1" />
-                  <span className="grid min-w-0 gap-1">
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                      <span className="type-label">{m.name}</span>
-                      {m.free ? <Badge>Free</Badge> : null}
-                      {m.id === cfg.model ? <Badge variant="outline">Current</Badge> : null}
-                    </span>
-                    <span className="type-mono break-all text-muted-foreground">{m.id}</span>
-                    {m.free ? null : (
-                      <span className="text-muted-foreground">
-                        {usd(m.promptUsdPerM)} input · {usd(m.completionUsdPerM)} output
-                      </span>
-                    )}
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
-          )}
+          <RouterModelList models={catalog.data.models} value={selected} onChange={setSelected} currentId={cfg.model} idPrefix="router-model" />
           {chosen && !chosen.free ? (
             <p className="text-muted-foreground">
               This model is paid from your AI balance. When the balance runs out, Hermes&apos; requests to it fail until you
