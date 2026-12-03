@@ -31,6 +31,7 @@ export function RouterModelList({ models, value, onChange, currentId, idPrefix, 
         spellCheck={false}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }}
         placeholder="Name or id"
       />
     </div>

@@ -3,7 +3,7 @@
  * landing page: informal "kamu". Placeholders like {name} must stay as they are.
  */
 export const ID: Record<string, string> = {
-  "Hermes uses this model through NibieRouter. You can change it later in Configuration.": "Hermes menggunakan model ini melalui NibieRouter. Anda dapat mengubahnya nanti di Konfigurasi.",
+  "Hermes uses this model through NibieRouter. You can change it later in Configuration.": "Hermes menggunakan model ini melalui NibieRouter. Kamu dapat mengubahnya nanti di Konfigurasi.",
   "Default model": "Model bawaan",
   "AI model": "Model AI",
   // Navigation and shell

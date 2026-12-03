@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Info, Rocket, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils"
 import { formatCpu, formatMb, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { keyForBody, type KeySlot } from "./idempotency-key"
 import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
 
@@ -34,8 +35,8 @@ export function DeployForm() {
   const regions = useRegions()
   const create = useCreateInstance()
   const checkout = useCheckout()
-  // One key per form session: a double submit or retry cannot provision twice (PRD §15.8).
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
+  // One key per request body: a double submit or retry cannot provision twice (PRD §15.8), but a changed name, plan or model starts a new order.
+  const keySlot = useRef<KeySlot | null>(null)
 
   // "Deploy again" on an expired order links here with its name and plan (lib/billing deployAgainHref).
   const search = useSearchParams()
@@ -78,6 +79,8 @@ export function DeployForm() {
     e.preventDefault()
     setTouched(true)
     if (busy || nameError || !plan || !regionReady) return
+    keySlot.current = keyForBody(keySlot.current, { name: name.trim(), planId: plan.id, model: chosenModel })
+    const idempotencyKey = keySlot.current.key
     if (priced) {
       // A paid plan: the backend creates the instance only after the first payment (QRIS confirmed, or the balance).
       // The same Idempotency-Key makes a retried confirmation reuse the order instead of starting another.

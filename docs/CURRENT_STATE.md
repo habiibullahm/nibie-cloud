@@ -1,6 +1,6 @@
 # Current State — Hermes Cloud
 
-Last updated: 2026-11-25 (paid-to-paid plan changes on `feat/paid-plan-change`, local). Earlier entries below keep their own dates, and
+Last updated: 2026-12-04 (deploy model picker on `feat/deploy-model-picker`, local). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
 
@@ -11,6 +11,7 @@ several still describe branches as "not committed" or billing as "OFF" that have
 - The customer API lists models for a selected active plan and validates optional model choices on instance creation and checkout. A free plan without AI balance accepts free models only; omitting the model keeps the default.
 - The dashboard Deploy page offers an optional plan-scoped model picker and summary. Changing plans resets the choice; loading or unavailable catalogs leave deployment available with the default. The Configuration page shares the same model list.
 - Dashboard typecheck, lint, 236 tests and mock-mode production build passed. At 400 px and 1280 px, the free-plan picker rendered without horizontal overflow or console errors; switching plans reset a selected free model. All bundled mock plans are free, so the paid-model selection path was not seen in the browser.
+- Final-review fix: the Deploy form now sends a new `Idempotency-Key` whenever name, plan or model changes (`deploy/idempotency-key.ts`), so a model changed after an unpaid order is no longer replaced by the first choice; a retry of the same body keeps its key. Model search ignores Enter. Dashboard typecheck, lint, 241 tests and build, and backend `pnpm build`, passed after the fix.
 - Backend build passed. Windows unit checks had 2 canary and 12 egress shell failures (549 passed, 6 skipped); the five changed integration files were started but interrupted after no result. Earlier task checks reported docs typecheck and lint and three targeted integration files passed.
 
 ## Sales funnel branch checks (2026-11-25, `claude/sales-funnel`, local)
