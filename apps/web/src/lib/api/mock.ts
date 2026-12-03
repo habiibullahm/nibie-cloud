@@ -917,9 +917,12 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       if (!key) throw new ApiError(404, "not_found", "Key not found")
       key.revoked = true
     },
-    async aiModels() {
+    async aiModels(planId) {
       await wait()
-      return { baseUrl: "https://router.nibie.app/v1", freeOnly: false, models: MOCK_ROUTER_MODELS.map((m) => ({ ...m })) }
+      const plan = planId === undefined ? undefined : plans.find((p) => p.id === planId)
+      if (planId !== undefined && !plan) throw new ApiError(404, "not_found", "Plan not found")
+      const freeOnly = plan?.monthlyPriceIdr === null
+      return { baseUrl: "https://router.nibie.app/v1", freeOnly, models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })) }
     },
     async invoices() {
       await wait()
