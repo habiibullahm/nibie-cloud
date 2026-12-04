@@ -6,9 +6,9 @@ import { AuditService } from '../../src/modules/admin/audit-service.js';
 import { IdentityService } from '../../src/modules/auth/identity-service.js';
 import { InstanceService } from '../../src/modules/instances/instance-service.js';
 import { AiAccountService, nanoToIdr } from '../../src/modules/nibierouter/ai-account.js';
-import type { CatalogModel } from '../../src/modules/nibierouter/model-catalog.js';
+import { createModelCatalog, type CatalogModel } from '../../src/modules/nibierouter/model-catalog.js';
 import { NANO_PER_USD, type NibieRouterClient, type RouterKeyRow, type RouterUsage } from '../../src/modules/nibierouter/nibierouter-client.js';
-import { RouterUnavailableError } from '../../src/shared/errors.js';
+import { OutboundFailedError, RouterUnavailableError } from '../../src/shared/errors.js';
 import { createTestAuth, testConfig } from '../helpers/auth.js';
 import { makeBilling, seedBilling } from '../helpers/billing-env.js';
 import { resetDb } from '../helpers/db.js';
@@ -74,7 +74,7 @@ function app(withAi = true) {
   const inst = new InstanceService({ prisma, runtime: new FakeRuntime(), image: IMAGE, production: false, logger: silentLogger, masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off' });
   return buildServer({
     service: inst, logger: silentLogger,
-    config: testConfig(IMAGE, TEST_MASTER_KEY, { adminEmails: [BOSS] }),
+    config: testConfig(IMAGE, TEST_MASTER_KEY, { adminEmails: [BOSS], freeBetaSlots: 10 }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
     admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }) },
     ai: withAi ? ai : null,
@@ -237,6 +237,41 @@ describe('AI account (NibieRouter balance in Rupiah)', () => {
 
     expect((await a.inject({ method: 'GET', url })).statusCode).toBe(401);
     expect((await app(false).inject({ method: 'GET', url, headers: c.headers })).statusCode).toBe(404);
+  });
+
+  it('GET /ai/models?planId applies the selected plan and balance', async () => {
+    const a = app();
+    const c = await customer(a);
+    const freePlan = await prisma.plan.create({ data: { slug: 'free', name: 'Free', cpuMillis: 500, memoryMb: 256, pids: 128, storageMb: 1024, monthlyPriceIdr: null } });
+    const ids = async (planId: string) => {
+      const res = await a.inject({ method: 'GET', url: `/api/v1/ai/models?planId=${planId}`, headers: c.headers });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { freeOnly: boolean; models: CatalogModel[] };
+      return [body.freeOnly, body.models.map((m) => m.id)];
+    };
+    expect(await ids(plan.id)).toEqual([false, ['free-model', 'paid-model']]);
+    expect(await ids(freePlan.id)).toEqual([true, ['free-model']]);
+    await prisma.tenant.update({ where: { id: c.tenantId }, data: { routerUserId: 'ru-models' } });
+    router.balances.set('ru-models', 2n * NANO_PER_USD);
+    clock += 61_000;
+    expect(await ids(freePlan.id)).toEqual([false, ['free-model', 'paid-model']]);
+    expect((await a.inject({ method: 'GET', url: `/api/v1/ai/models?planId=${randomUUID()}`, headers: c.headers })).statusCode).toBe(404);
+    expect((await a.inject({ method: 'GET', url: '/api/v1/ai/models?planId=nope', headers: c.headers })).statusCode).toBe(400);
+    await prisma.plan.update({ where: { id: freePlan.id }, data: { active: false } });
+    expect((await a.inject({ method: 'GET', url: `/api/v1/ai/models?planId=${freePlan.id}`, headers: c.headers })).statusCode).toBe(404);
+    await a.close();
+  });
+
+  it('returns router_unavailable when model validation cannot load the catalog', async () => {
+    const failing = createModelCatalog({ url: 'https://example.test/v1/models', fetcher: async () => { throw new OutboundFailedError('unreachable'); }, now: () => clock });
+    ai = new AiAccountService({ prisma, client: router as unknown as NibieRouterClient, logger: silentLogger, catalog: failing });
+    const a = app();
+    const c = await customer(a);
+    await prisma.plan.update({ where: { id: plan.id }, data: { monthlyPriceIdr: null } });
+    const res = await a.inject({ method: 'POST', url: '/api/v1/instances', headers: { ...c.headers, 'idempotency-key': randomUUID() }, payload: { name: 'agent', planId: plan.id, model: 'free-model' } });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('router_unavailable');
+    await a.close();
   });
 
   it('PUT /ai/alert saves the switch and threshold, validated, and starts the reminder afresh', async () => {

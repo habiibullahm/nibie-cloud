@@ -296,7 +296,7 @@ export class RouterProvisioner {
 
   /**
    * The customer goes back from their own key (BYOK) to the NibieRouter key that comes with Nibie Cloud. The instance key
-   * left on the router when BYOK replaced it (its secret is gone) is revoked, a new one is attached with the default model,
+   * left on the router when BYOK replaced it (its secret is gone) is revoked, a new one is attached with `requestedModel ?? defaultModel`,
    * and the instance restarts. Already on NibieRouter: nothing happens.
    * shortcut: no lock, so two requests at the same moment can leave one extra unrevoked `inst-` key whose secret nobody
    * holds (the next restore revokes it); add a per-instance lock if this route is ever called concurrently on purpose.
@@ -348,7 +348,8 @@ export class RouterProvisioner {
     // Recorded before the attach, so a failed attach leaves a key the next run knows as ours. A live key again: if the
     // customer replaces it later, `revokeReplaced` revokes it.
     await this.d.prisma.routerProvisioning.updateMany({ where: { instanceId }, data: { routerKeyId: key.id, keyRevokedAt: null } });
-    return this.d.providers.attachNibieRouter(tenantId, instanceId, { apiKey: key.secret, model: this.d.cfg.defaultModel });
+    const row = await this.d.prisma.instance.findUnique({ where: { id: instanceId }, select: { requestedModel: true } });
+    return this.d.providers.attachNibieRouter(tenantId, instanceId, { apiKey: key.secret, model: row?.requestedModel ?? this.d.cfg.defaultModel });
   }
 
   private async applyConfig(tenantId: string, instanceId: string): Promise<void> {

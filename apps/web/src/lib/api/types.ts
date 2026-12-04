@@ -52,6 +52,7 @@ export interface InstanceEvent {
 export interface CreateInstanceInput {
   name: string
   planId: string
+  model?: string
 }
 
 export interface ApiErrorBody {

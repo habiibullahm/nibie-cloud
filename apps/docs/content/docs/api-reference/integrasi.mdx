@@ -63,6 +63,7 @@ Body `PUT`:
 
 | Endpoint | Fungsi |
 | --- | --- |
+| `GET /ai/models?planId=<uuid>` | Daftar model untuk paket yang dipilih; paket gratis tanpa saldo AI hanya mendapat model gratis. |
 | `GET /instances/:instanceId/models` | `{ "freeOnly": true, "models": [ … ] }`: model chat yang boleh dipakai instance ini. |
 | `PUT /instances/:instanceId/providers/model` | Mengganti model NibieRouter. Body `{ "model": "<id>" }`. Key tidak berubah. |
 

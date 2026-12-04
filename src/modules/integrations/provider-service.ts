@@ -301,7 +301,7 @@ function validateBaseUrl(raw: unknown): string {
   return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
 }
 
-function validateModel(raw: unknown): string {
+export function validateModel(raw: unknown): string {
   if (typeof raw !== 'string' || !MODEL_FORMAT.test(raw)) throw new ValidationError('model must be 1 to 100 characters: letters, digits and . _ : / @ + -');
   return raw;
 }

@@ -134,6 +134,23 @@ describe("mock preview API", () => {
   })
 })
 
+describe("mock model catalog", () => {
+  it("filters models for a free plan and returns all models for a priced plan", async () => {
+    const plans = [PLANS[0]!, { ...PLANS[1]!, monthlyPriceIdr: 25000 }]
+    const api = createMockApi({ empty: true, latencyMs: 0, plans })
+    const availablePlans = await api.preview.plans()
+    const free = await api.billing.aiModels(availablePlans[0]!.id)
+    const paid = await api.billing.aiModels(availablePlans[1]!.id)
+    const all = await api.billing.aiModels()
+    expect(free?.freeOnly).toBe(true)
+    expect(free?.models.length).toBeGreaterThan(0)
+    expect(free?.models.every((model) => model.free)).toBe(true)
+    expect(free?.models).toEqual(all?.models.filter((model) => model.free))
+    expect(paid).toEqual(all)
+    expect(paid?.models.some((model) => !model.free)).toBe(true)
+  })
+})
+
 describe("mock billing", () => {
   it("gives every sample instance a subscription: active, grace and suspended", async () => {
     const api = createMockApi({ latencyMs: 0 })

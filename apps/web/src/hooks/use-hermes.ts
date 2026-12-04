@@ -288,8 +288,8 @@ export function useAiKeys() {
 }
 
 /** The NibieRouter models this account may use; `data` is null when the backend has no NibieRouter. */
-export function useAiModels() {
-  return useQuery({ queryKey: keys.aiModels, queryFn: () => getApi().billing.aiModels() })
+export function useAiModels(planId?: string) {
+  return useQuery({ queryKey: [...keys.aiModels, planId ?? null], queryFn: () => getApi().billing.aiModels(planId) })
 }
 
 /** Errors are left to the caller, which shows them next to the form. */

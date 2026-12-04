@@ -20,7 +20,10 @@ export function registerAiRoutes(
   api.get('/ai', async (req) => ai.view(principalOf(req).tenantId));
   api.put('/ai/alert', async (req) => ({ alert: await ai.setAlert(principalOf(req).tenantId, req.body) }));
   // The router models this tenant may use (free plan: free models only) and the URL to call them at.
-  api.get('/ai/models', async (req) => ai.models(principalOf(req).tenantId));
+  api.get('/ai/models', async (req) => {
+    const q = z.object({ planId: z.string().uuid().optional() }).parse(req.query);
+    return ai.models(principalOf(req).tenantId, q.planId);
+  });
   // The customer's own NibieRouter keys. The secret is only in the create answer.
   api.get('/ai/keys', async (req) => ai.listKeys(principalOf(req).tenantId));
   // Leave room for validation retries and a full rotation of the five active keys.

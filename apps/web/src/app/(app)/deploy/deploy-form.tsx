@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Info, Rocket, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -11,17 +11,20 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
+import { RouterModelList } from "@/components/app/router-model-list"
 import { KeyValue } from "@/components/app/key-value"
 import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
-import { errorMessage, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
+import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
 import { formatCpu, formatMb, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { keyForBody, type KeySlot } from "./idempotency-key"
+import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
 
 export function DeployForm() {
@@ -32,8 +35,8 @@ export function DeployForm() {
   const regions = useRegions()
   const create = useCreateInstance()
   const checkout = useCheckout()
-  // One key per form session: a double submit or retry cannot provision twice (PRD §15.8).
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
+  // One key per request body: a double submit or retry cannot provision twice (PRD §15.8), but a changed name, plan or model starts a new order.
+  const keySlot = useRef<KeySlot | null>(null)
 
   // "Deploy again" on an expired order links here with its name and plan (lib/billing deployAgainHref).
   const search = useSearchParams()
@@ -57,6 +60,10 @@ export function DeployForm() {
   const openPlans = plans.data?.filter((p) => p.available) ?? []
   // Default to the smallest open plan: no tier is promoted.
   const plan = openPlans.find((p) => p.id === (planId || openPlans[0]?.id))
+  const aiModels = useAiModels(plan?.id)
+  const [model, setModel] = useState("")
+  const chosenModel = keepModel(model, aiModels.isError ? undefined : aiModels.data?.models)
+  const chosen = aiModels.data?.models.find((m) => m.id === chosenModel)
   const nameError = validateInstanceName(name)
   const priced = plan !== undefined && plan.monthlyPriceIdr !== null
   // No choice to make: the balance pays when it covers the price, otherwise QRIS (owner decision 2026-11-20).
@@ -72,6 +79,8 @@ export function DeployForm() {
     e.preventDefault()
     setTouched(true)
     if (busy || nameError || !plan || !regionReady) return
+    keySlot.current = keyForBody(keySlot.current, { name: name.trim(), planId: plan.id, model: chosenModel })
+    const idempotencyKey = keySlot.current.key
     if (priced) {
       // A paid plan: the backend creates the instance only after the first payment (QRIS confirmed, or the balance).
       // The same Idempotency-Key makes a retried confirmation reuse the order instead of starting another.
@@ -79,7 +88,7 @@ export function DeployForm() {
         amountIdr: plan.monthlyPriceIdr,
         purpose: t("Deploy {name} on {plan}", { name: name.trim(), plan: plan.name }),
         warning: openOrder ? t("This replaces the open invoice for {name}.", { name: openOrder.name }) : undefined,
-        create: async () => (await checkout.mutateAsync({ input: { name: name.trim(), planId: plan.id }, idempotencyKey })).payment,
+        create: async () => (await checkout.mutateAsync({ input: { name: name.trim(), planId: plan.id, ...(chosenModel ? { model: chosenModel } : {}) }, idempotencyKey })).payment,
         onPaid: openPaid,
       })
       return
@@ -89,7 +98,7 @@ export function DeployForm() {
       description: t("Deploy {name} on {plan}", { name: name.trim(), plan: plan.name }),
       label: t("Deploy instance"),
       run: () => create.mutate(
-        { input: { name: name.trim(), planId: plan.id }, idempotencyKey },
+        { input: { name: name.trim(), planId: plan.id, ...(chosenModel ? { model: chosenModel } : {}) }, idempotencyKey },
         { onSuccess: (instance) => router.push(`/instances/${instance.id}`) }
       ),
     })
@@ -187,7 +196,7 @@ export function DeployForm() {
                   </AlertDescription>
                 </Alert>
               ) : null}
-              <RadioGroup value={plan?.id ?? ""} onValueChange={setPlanId} aria-label={t("Plan")} className="grid gap-3 md:grid-cols-3">
+              <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3 md:grid-cols-3">
                 {plans.data.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex items-start justify-between gap-2">
@@ -245,6 +254,14 @@ export function DeployForm() {
               </div>
             </section>
           ) : null}
+          {aiModels.data && !aiModels.isError ? (
+            <section className="grid gap-3" aria-labelledby="sec-model">
+              <SectionTitle><span id="sec-model">{step(priced ? 5 : 4)} · {t("AI model")}</span></SectionTitle>
+              <p className="text-muted-foreground">{t("Hermes uses this model through NibieRouter. You can change it later in Configuration.")}</p>
+              {aiModels.data.freeOnly ? <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p> : null}
+              <RouterModelList models={aiModels.data.models} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+            </section>
+          ) : null}
         </div>
 
         <aside className="grid gap-4 rounded-md border bg-card p-4 lg:sticky lg:top-10" aria-labelledby="sum-title">
@@ -273,6 +290,7 @@ export function DeployForm() {
                   ]
                 : []),
               ...(priced ? [{ k: t("Billing"), v: t("Monthly") }] : []),
+              ...(aiModels.data && !aiModels.isError ? [{ k: t("AI model"), v: chosen?.name ?? t("Default model") }] : []),
               ...(plan ? [{ k: t("Price"), v: formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
               ...(plan && plan.includedCreditUsd !== null
                 ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: plan.includedCreditUsd }) }]

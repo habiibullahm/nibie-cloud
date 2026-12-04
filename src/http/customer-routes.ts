@@ -1,15 +1,16 @@
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import type { PrismaClient } from '@prisma/client';
 import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
-import { BetaFullError, CapacityFullError, ForbiddenError } from '../shared/errors.js';
+import { BetaFullError, CapacityFullError, ForbiddenError, ValidationError } from '../shared/errors.js';
 import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
-import { createBody, idempotencyKey } from './operator-routes.js';
+import { idempotencyKey } from './operator-routes.js';
 import { stockLeft, totalLoad } from '../modules/instances/capacity.js';
 import { freeBetaRemaining, hasActiveInvite } from '../modules/instances/free-beta.js';
 import { markWaitlistRegistered } from '../modules/waitlist/waitlist.js';
@@ -26,6 +27,8 @@ import type { Mailer } from '../modules/billing/mailer.js';
 import type { CaptchaVerifier } from '../modules/waitlist/turnstile.js';
 import { registerCustomerTicketRoutes } from './support-routes.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
+
+const customerCreateBody = z.object({ name: z.string(), planId: z.string().uuid(), model: z.string().max(100).optional() }).strict();
 
 export interface CustomerDeps extends CustomerAuthDeps {
   prisma: PrismaClient;
@@ -104,7 +107,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     api.post('/instances', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
       const p = principalOf(req);
       const key = idempotencyKey.parse(req.headers['idempotency-key']);
-      const body = createBody.parse(req.body);
+      const body = customerCreateBody.parse(req.body);
       // Paid instances are created by the billing flow after a verified payment. Only an admin (ADMIN_EMAILS) may create one
       // here directly, for testing; an invited account may not, or it would get a paid plan without paying.
       const plan = isUuid(body.planId) ? await prisma.plan.findUnique({ where: { id: body.planId } }) : null;
@@ -126,9 +129,16 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         const replay = await prisma.instance.findFirst({ where: { tenantId: p.tenantId, idempotencyKey: key }, select: { id: true } });
         if (!replay && (await totalLoad(prisma, new Date())) >= config.maxTotalInstances) throw new CapacityFullError();
       }
+      let model: string | undefined;
+      const replay = body.model !== undefined && await prisma.instance.findFirst({ where: { tenantId: p.tenantId, idempotencyKey: key }, select: { id: true } });
+      if (body.model !== undefined && !replay) {
+        if (!deps.ai) throw new ValidationError('NibieRouter is not available');
+        model = await deps.ai.checkModel(p.tenantId, body.planId, body.model);
+      }
       const { instance, jobId } = await commands.provision({
         tenantId: p.tenantId, name: body.name, planId: body.planId, idempotencyKey: key,
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
+        ...(model ? { model } : {}),
         ...(deps.customer.fleet && config.freeBetaSlots > 0 ? { waitlistEmail: p.email } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
       });
@@ -184,7 +194,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       if ((sandboxOnly || !config.paidCheckoutOpen) && !(await isInvitedEmail(email))) throw new ForbiddenError('Payments are not open yet', 'billing_not_open');
     };
     if (deps.billing) {
-      registerBillingRoutes(api, deps.billing, payGate, deps.captcha ?? null);
+      registerBillingRoutes(api, deps.billing, payGate, deps.captcha ?? null, deps.ai ?? null);
     }
     registerCustomerIntegrationRoutes(api, deps.integrations, deps.logs, deps.router ?? null);
     if (deps.ai) registerAiRoutes(api, deps.ai, { gate: payGate, captcha: deps.captcha ?? null });

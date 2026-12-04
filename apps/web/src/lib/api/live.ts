@@ -95,7 +95,7 @@ export function buildBillingApi(call: Call): BillingApi {
       call<CheckoutResult>("/subscriptions/checkout", {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
-        body: JSON.stringify({ name: input.name, planId: input.planId }),
+        body: JSON.stringify({ name: input.name, planId: input.planId, ...(input.model ? { model: input.model } : {}) }),
       }),
     upgrade: (input, idempotencyKey) =>
       call<CheckoutResult>("/subscriptions/upgrade", {
@@ -186,9 +186,9 @@ export function buildBillingApi(call: Call): BillingApi {
     revokeAiKey: async (keyId) => {
       await call<unknown>(`/ai/keys/${id(keyId)}/revoke`, { method: "POST" })
     },
-    aiModels: async () => {
+    aiModels: async (planId) => {
       try {
-        return await call<AiModels>("/ai/models")
+        return await call<AiModels>(planId === undefined ? "/ai/models" : `/ai/models?planId=${encodeURIComponent(planId)}`)
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) return null
         throw e

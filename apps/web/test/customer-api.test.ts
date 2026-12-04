@@ -173,7 +173,7 @@ describe("customer billing client", () => {
     expect((init!.headers as Record<string, string>).authorization).toBe("Bearer abc")
   })
 
-  it("starts a checkout with the idempotency key and only name and planId in the body", async () => {
+  it("starts a checkout without a chosen model", async () => {
     const { api, fetchMock } = setup()
     fetchMock.mockResolvedValue(json({ subscription, payment }, 201))
     const out = await api.billing.checkout({ name: "agent", planId: ID }, "key-9")
@@ -183,6 +183,24 @@ describe("customer billing client", () => {
     expect(init!.method).toBe("POST")
     expect((init!.headers as Record<string, string>)["idempotency-key"]).toBe("key-9")
     expect(JSON.parse(init!.body as string)).toEqual({ name: "agent", planId: ID })
+  })
+
+  it("sends the chosen model with the checkout", async () => {
+    const { api, fetchMock } = setup()
+    fetchMock.mockResolvedValue(json({ subscription, payment }, 201))
+    await api.billing.checkout({ name: "agent", planId: ID, model: "m-1" }, "key-9")
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({ name: "agent", planId: ID, model: "m-1" })
+  })
+
+  it("asks for the models of one plan", async () => {
+    const { api, fetchMock } = setup()
+    const catalog = { baseUrl: "https://router.example.test/v1", freeOnly: false, models: [] }
+    fetchMock.mockResolvedValueOnce(json(catalog)).mockResolvedValueOnce(json(catalog)).mockResolvedValueOnce(json({}, 404))
+    expect(await api.billing.aiModels(ID)).toEqual(catalog)
+    expect(fetchMock.mock.calls[0]![0]).toBe(`https://api.example.test/api/v1/ai/models?planId=${ID}`)
+    expect(await api.billing.aiModels()).toEqual(catalog)
+    expect(fetchMock.mock.calls[1]![0]).toBe("https://api.example.test/api/v1/ai/models")
+    expect(await api.billing.aiModels(ID)).toBeNull()
   })
 
   it("renews and cancels through the subscription paths", async () => {

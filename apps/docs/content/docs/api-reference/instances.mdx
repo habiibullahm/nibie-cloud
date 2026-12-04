@@ -38,6 +38,7 @@ Membuat instance. Memerlukan header [`Idempotency-Key`](/api-reference/error-dan
 | --- | --- | --- |
 | `name` | string | Nama instance. |
 | `planId` | string | ID dari `GET /plans`. |
+| `model` | string (opsional) | ID model NibieRouter, maksimal 100 karakter. Tanpa field ini, model bawaan dipakai. |
 
 Body diperiksa ketat: field lain ditolak.
 

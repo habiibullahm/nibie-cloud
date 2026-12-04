@@ -29,6 +29,7 @@ export interface ProvisionInput {
   name: string;
   planId: string;
   idempotencyKey: string;
+  model?: string;
   maxInstances?: number;
   activePlanOnly?: boolean;
   billingSubscriptionId?: string;
@@ -196,7 +197,7 @@ export class InstanceService {
     try {
       const data = {
         tenantId: tenant.id, planId: plan.id, nodeId: node.id, name: input.name,
-        idempotencyKey: input.idempotencyKey, image: this.image,
+        idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null,
       };
       row = input.maxInstances === undefined
         ? await this.prisma.instance.create({ data })
@@ -251,7 +252,7 @@ export class InstanceService {
         throw new CapacityFullError();
       }
       const instance = await tx.instance.create({
-        data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image },
+        data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null },
       });
       if (purchase) await tx.subscription.update({ where: { id: purchase.id }, data: { instanceId: instance.id, reservedNodeId: null } });
       if (invite) await tx.waitlistEntry.update({ where: { id: invite.id }, data: { reservedNodeId: null } });
