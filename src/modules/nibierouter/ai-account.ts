@@ -277,6 +277,13 @@ export class AiAccountService {
    * limited to these models (owner, 2026-11-20); a balance of 0 is what refuses the paid ones.
    */
   async models(tenantId: string, planId?: string): Promise<{ baseUrl: string; freeOnly: boolean; models: CatalogModel[] }> {
+    const freeOnly = await this.freeModelsOnly(tenantId, planId);
+    if (!this.d.catalog) throw new RouterUnavailableError('unreachable');
+    const all = await this.d.catalog.list();
+    return { baseUrl: NIBIEROUTER_BASE_URL, freeOnly, models: freeOnly ? all.filter((m) => m.free) : all };
+  }
+
+  private async freeModelsOnly(tenantId: string, planId?: string): Promise<boolean> {
     let freeOnly: boolean;
     if (planId !== undefined) {
       const plan = await this.d.prisma.plan.findUnique({ where: { id: planId } });
@@ -286,18 +293,17 @@ export class AiAccountService {
       const paid = await this.d.prisma.instance.count({ where: { tenantId, deletedAt: null, plan: { monthlyPriceIdr: { not: null } } } });
       freeOnly = paid === 0 && !(await this.hasBalance(tenantId));
     }
-    if (!this.d.catalog) throw new RouterUnavailableError('unreachable');
-    const all = await this.d.catalog.list();
-    return { baseUrl: NIBIEROUTER_BASE_URL, freeOnly, models: freeOnly ? all.filter((m) => m.free) : all };
+    return freeOnly;
   }
 
   async checkModel(tenantId: string, planId: string, raw: unknown): Promise<string> {
     const model = validateModel(raw);
-    const available = await this.models(tenantId, planId);
-    if (available.models.some((m) => m.id === model)) return model;
-    const offered = (await this.d.catalog!.list()).some((m) => m.id === model);
+    const freeOnly = await this.freeModelsOnly(tenantId, planId);
+    if (!this.d.catalog) throw new RouterUnavailableError('unreachable');
+    const offered = (await this.d.catalog.list()).find((m) => m.id === model);
     if (!offered) throw new ValidationError('NibieRouter does not offer this model');
-    throw new ValidationError('A free plan without AI balance can only use the free models');
+    if (freeOnly && !offered.free) throw new ValidationError('A free plan without AI balance can only use the free models');
+    return model;
   }
 
   private async routerUser(tenantId: string): Promise<string | null> {

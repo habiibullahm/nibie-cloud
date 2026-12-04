@@ -26,7 +26,9 @@ Memerlukan header [`Idempotency-Key`](/api-reference/error-dan-idempotensi#idemp
 | --- | --- | --- |
 | `name` | string | Nama instance yang akan dibuat. |
 | `planId` | string (UUID) | ID paket berbayar dari `GET /plans`. |
-| `model` | string (opsional) | ID model NibieRouter, maksimal 100 karakter. Tanpa field ini, model bawaan dipakai. |
+| `model` | string (opsional) | ID model NibieRouter yang tersedia untuk paket dan saldo AI. Panjang 1 sampai 100 karakter: huruf, angka, dan `. _ : / @ + -`. Tanpa field ini, model bawaan dipakai. |
+
+Gunakan `GET /ai/models?planId=<uuid>` untuk melihat pilihan model. Model yang tidak valid atau tidak tersedia mendapat `400 validation_error`; katalog yang tidak tersedia mendapat `503 router_unavailable`. Jika NibieRouter tidak dikonfigurasi, menyertakan model mendapat `400 validation_error`. Pengulangan checkout dengan `Idempotency-Key` yang sama tidak memvalidasi ulang model.
 
 Respons `201 Created` berisi `subscription` dan `payment`. Arahkan pengguna ke `payment.paymentUrl` untuk membayar.
 Instance dibuat setelah server menerima konfirmasi pembayaran dari payment gateway, bukan saat pengguna kembali

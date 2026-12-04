@@ -224,6 +224,7 @@ describe('ProviderService', () => {
       const before = await revision(inst.id);
       await expect(routerSvc.setModel(s.tenant.id, inst.id, PAID.id)).rejects.toThrow('free models');
       expect(await revision(inst.id)).toBe(before);
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } })).requestedModel).toBeNull();
       expect((await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: inst.id } })).model).toBe(FREE.id);
     });
 
@@ -249,6 +250,7 @@ describe('ProviderService', () => {
       const v = await routerSvc.setModel(s.tenant.id, inst.id, PAID.id);
       expect(v).toMatchObject({ kind: 'NIBIEROUTER', model: PAID.id, restartRequired: true, keyHint: null });
       expect(await revision(inst.id)).toBe(before + 1);
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } })).requestedModel).toBe(PAID.id);
       expect((await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: inst.id } })).secretId).toBe(secretBefore);
       const loaded = await createRuntimeConfigLoader({ prisma, secrets })(s.tenant.id, inst.id);
       expect(loaded.model).toMatchObject({ default: PAID.id, baseUrl: NIBIEROUTER_BASE_URL });
@@ -256,6 +258,22 @@ describe('ProviderService', () => {
       // The same model again is a no-op: no new revision, so no restart is asked for.
       await routerSvc.setModel(s.tenant.id, inst.id, PAID.id);
       expect(await revision(inst.id)).toBe(before + 1);
+    });
+
+    it('preserves a legacy router model when switching to BYOK or removing the provider', async () => {
+      const switched = await routerInstance();
+      await routerSvc.put(s.tenant.id, switched.id, { baseUrl: BASE, model: 'own', apiKey: KEY });
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id: switched.id } })).requestedModel).toBe(FREE.id);
+      await routerSvc.put(s.tenant.id, switched.id, { baseUrl: BASE, model: 'own2', apiKey: KEY2 });
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id: switched.id } })).requestedModel).toBe(FREE.id);
+
+      const removed = await routerInstance();
+      const config = await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: removed.id } });
+      const before = await prisma.instance.findUniqueOrThrow({ where: { id: removed.id } });
+      await expect(routerSvc.remove(s.tenant.id, removed.id, crypto.randomUUID())).rejects.toBeInstanceOf(NotFoundError);
+      expect(await prisma.instance.findUniqueOrThrow({ where: { id: removed.id } })).toMatchObject({ requestedModel: before.requestedModel, configRevision: before.configRevision });
+      await routerSvc.remove(s.tenant.id, removed.id, config.id);
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id: removed.id } })).requestedModel).toBe(FREE.id);
     });
 
     it('another tenant\'s instance is not found, and no catalogue means router_unavailable', async () => {

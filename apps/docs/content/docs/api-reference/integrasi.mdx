@@ -44,6 +44,7 @@ Field `status` bernilai `UNTESTED`, `OK`, atau `FAILED`. Setelah `verify`, `last
 | `GET /instances/:instanceId/providers` | `{ "providers": [ … ] }` berisi provider saat ini (paling banyak satu), atau daftar kosong. |
 | `PUT /instances/:instanceId/providers` | Menyimpan API key sendiri (BYOK). Menggantikan provider yang ada, termasuk NibieRouter. |
 | `POST /instances/:instanceId/providers/test` | Memanggil `GET {baseUrl}/models` dengan key yang tersimpan. |
+| `POST /instances/:instanceId/providers/nibierouter` | Kembali ke NibieRouter dengan key baru. Instance aktif di-restart; instance berhenti menunggu start berikutnya. Jika sudah memakai NibieRouter, tidak ada perubahan. |
 | `DELETE /instances/:instanceId/providers/:providerConfigId` | Menghapus provider. |
 
 Body `PUT`:
@@ -69,12 +70,13 @@ Body `PUT`:
 
 - Setiap model berisi `id`, `name`, `contextLength`, `promptUsdPerM`, `completionUsdPerM` (US$ per 1 juta token) dan
   `free`.
-- Plan gratis (`freeOnly: true`) hanya mendapat model gratis. Model berbayar memakai saldo AI; kalau saldo habis,
+- Plan gratis tanpa saldo AI (`freeOnly: true`) hanya mendapat model gratis. Model berbayar memakai saldo AI; kalau saldo habis,
   permintaan ke model itu gagal.
-- Model yang tidak ada di daftar, atau model berbayar di plan gratis, mendapat `400`. Instance dengan API key sendiri
+- Format model yang tidak valid, model yang tidak ada di daftar, atau model berbayar pada plan gratis tanpa saldo AI mendapat `400 validation_error`. Instance dengan API key sendiri
   mendapat `409 not_nibierouter`. Daftar model tidak bisa diambil: `503 router_unavailable`.
 - `PUT` mengembalikan `{ "provider": { … } }` dengan `restartRequired: true`. Model baru dipakai setelah instance
-  di-restart.
+  di-restart. Menyimpan model yang sudah aktif tidak mengubah konfigurasi.
+- Saat kembali ke NibieRouter, model terakhir yang dipilih di Configuration dipakai kembali. Jika belum pernah diganti, model saat deploy atau model bawaan dipakai. Model BYOK tidak mengubah pilihan NibieRouter yang tersimpan.
 
 ### Saldo AI
 

@@ -1,10 +1,18 @@
 # Current State — Hermes Cloud
 
-Last updated: 2026-12-04 (deploy model picker on `feat/deploy-model-picker`, local). Earlier entries below keep their own dates, and
+Last updated: 2026-12-04 (deploy model follow-up on `fix/deploy-model-followups`, local). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
 
-## Deploy model choice API (2026-12-04, `feat/deploy-model-picker`, local)
+## Deploy model follow-up (2026-12-04, `fix/deploy-model-followups`, local)
+
+- Owner decision: restoring NibieRouter uses the last router model selected in Configuration, falling back to the deploy choice or server default. BYOK model choices do not overwrite it. Saving a router model updates the provider and `Instance.requestedModel` in one transaction; switching to BYOK or removing the router provider preserves its current model, including legacy configurations.
+- A configuration already replaced by BYOK before this change cannot recover a former router model that was never saved in `requestedModel`.
+- `checkModel` reads the catalog once per validation; customer API reference documents model selection and errors.
+- Backend `pnpm build` passed after regression tests were added. Unit tests: 549 passed, 6 skipped, 14 failed in the two known Linux-shell suites on Windows. Docs typecheck, lint, and build passed. Integration regression tests were added and typechecked but could not be run: Docker Desktop Linux engine and local Postgres on port 5433 were unavailable; a bounded run was interrupted. Paid-model browser flow, full Docker integration, and live balance-zero behavior remain unverified.
+- Pending production migration: `20261203100000_requested_model`. `ops/host/deploy.sh` backs up the database, runs `prisma migrate deploy`, then recreates the backend. No deployment or production migration was performed.
+
+## Deploy model choice API (2026-12-04, PR #144 merged to main at `8d9fd70`)
 
 - Instance provisioning stores the optional NibieRouter model, and paid checkout carries its first choice to the instance after payment.
 - Router key attachment and BYOK restoration use the stored choice, or the configured default when absent. Idempotency remains bound to name and plan.
