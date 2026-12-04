@@ -112,7 +112,7 @@ model Instance {
   recoveryNodeId      String?        @db.Uuid
   name                String
   idempotencyKey      String
-  /// NibieRouter model chosen at deploy; null means NIBIEROUTER_DEFAULT_MODEL. Read only when the router key is attached.
+  /// Last NibieRouter model chosen in Configuration, initially the deploy choice; null uses NIBIEROUTER_DEFAULT_MODEL on attachment.
   requestedModel      String?
   status              InstanceStatus @default(PENDING)
   statusReason        String?

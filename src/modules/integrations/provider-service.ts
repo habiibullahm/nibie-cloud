@@ -100,7 +100,7 @@ export class ProviderService {
       if (!offered) throw new ValidationError('NibieRouter does not offer this model');
       if (freeOnly && !offered.free) throw new ValidationError('A free plan without AI balance can only use the free models');
       await this.d.prisma.$transaction(async (tx) => {
-        await tx.instance.update({ where: { id: instanceId }, data: { configRevision: { increment: 1 } } });
+        await tx.instance.update({ where: { id: instanceId }, data: { configRevision: { increment: 1 }, requestedModel: model } });
         // The kind is checked again under the instance row lock: a BYOK key saved meanwhile must not get a router model.
         const { count } = await tx.providerConfig.updateMany({ where: { instanceId, kind: 'NIBIEROUTER' }, data: { model } });
         if (count === 0) throw new AppError('Only the NibieRouter provider has a model to choose here', 409, 'not_nibierouter');
@@ -117,6 +117,9 @@ export class ProviderService {
       await tx.instance.update({ where: { id: instanceId }, data: { configRevision: { increment: 1 } } });
       const existing = await tx.providerConfig.findFirst({ where: { id: providerConfigId, instanceId } });
       if (!existing) throw new NotFoundError('Provider configuration not found'); // rolls the bump back
+      if (existing.kind === 'NIBIEROUTER') {
+        await tx.instance.update({ where: { id: instanceId }, data: { requestedModel: existing.model } });
+      }
       await tx.providerConfig.delete({ where: { id: existing.id } });
       await this.d.secrets.revoke(tenantId, existing.secretId, tx);
     });
@@ -233,6 +236,9 @@ export class ProviderService {
       // First statement: the row lock serializes concurrent saves, so each one sees the other's result.
       await tx.instance.update({ where: { id: instanceId }, data: { configRevision: { increment: 1 } } });
       const existing = await tx.providerConfig.findUnique({ where: { instanceId } });
+      if (existing?.kind === 'NIBIEROUTER' && c.kind === 'BYOK') {
+        await tx.instance.update({ where: { id: instanceId }, data: { requestedModel: existing.model } });
+      }
       const secret = await this.d.secrets.put({ tenantId, purpose: PURPOSE, plaintext: c.apiKey }, tx);
       const data = { kind: c.kind, baseUrl: c.baseUrl, model: c.model, secretId: secret.id, status: 'UNTESTED' as const, lastErrorCode: null, lastTestedAt: null };
       if (existing) {

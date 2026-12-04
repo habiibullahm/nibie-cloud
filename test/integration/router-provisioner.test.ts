@@ -123,6 +123,18 @@ describe('RouterProvisioner', () => {
     expect(await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: instance.id } })).toMatchObject({ kind: 'NIBIEROUTER', model: 'chosen-model' });
   });
 
+  it('restores the latest Configuration model after switching to BYOK', async () => {
+    const { instance, sub } = await mk();
+    await prisma.instance.update({ where: { id: instance.id }, data: { requestedModel: 'deploy-model' } });
+    await prov.begin({ tenantId: s.tenant.id, instanceId: instance.id, subscriptionId: sub.id });
+    const catalog = { list: async () => [{ id: 'latest-model', name: 'Latest', contextLength: null, promptUsdPerM: 0, completionUsdPerM: 0, free: true }] };
+    const selector = new ProviderService({ prisma, secrets, logger: createLogger({ level: 'silent' }), catalog });
+    await selector.setModel(s.tenant.id, instance.id, 'latest-model');
+    await providers.put(s.tenant.id, instance.id, { baseUrl: 'https://llm.example.com/v1', model: 'own', apiKey: 'sk-own-key-0123456789' });
+    await prov.restore(s.tenant.id, instance.id);
+    expect(await prisma.providerConfig.findUniqueOrThrow({ where: { instanceId: instance.id } })).toMatchObject({ kind: 'NIBIEROUTER', model: 'latest-model' });
+  });
+
   it('restore attaches the requested model again', async () => {
     const { instance, sub } = await mk();
     await prisma.instance.update({ where: { id: instance.id }, data: { requestedModel: 'chosen-model' } });

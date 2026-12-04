@@ -262,6 +262,18 @@ describe('AI account (NibieRouter balance in Rupiah)', () => {
     await a.close();
   });
 
+  it('reads the catalog once when rejecting an unavailable or disallowed model', async () => {
+    let calls = 0;
+    const counted = { list: async () => { calls++; return MODELS; } };
+    const checker = new AiAccountService({ prisma, client: router as unknown as NibieRouterClient, logger: silentLogger, catalog: counted });
+    await prisma.plan.update({ where: { id: plan.id }, data: { monthlyPriceIdr: null } });
+    await expect(checker.checkModel(seeded.tenant.id, plan.id, 'missing-model')).rejects.toMatchObject({ code: 'validation_error' });
+    expect(calls).toBe(1);
+    calls = 0;
+    await expect(checker.checkModel(seeded.tenant.id, plan.id, 'paid-model')).rejects.toMatchObject({ code: 'validation_error' });
+    expect(calls).toBe(1);
+  });
+
   it('returns router_unavailable when model validation cannot load the catalog', async () => {
     const failing = createModelCatalog({ url: 'https://example.test/v1/models', fetcher: async () => { throw new OutboundFailedError('unreachable'); }, now: () => clock });
     ai = new AiAccountService({ prisma, client: router as unknown as NibieRouterClient, logger: silentLogger, catalog: failing });

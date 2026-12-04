@@ -38,9 +38,9 @@ Membuat instance. Memerlukan header [`Idempotency-Key`](/api-reference/error-dan
 | --- | --- | --- |
 | `name` | string | Nama instance. |
 | `planId` | string | ID dari `GET /plans`. |
-| `model` | string (opsional) | ID model NibieRouter, maksimal 100 karakter. Tanpa field ini, model bawaan dipakai. |
+| `model` | string (opsional) | ID model NibieRouter yang tersedia untuk paket dan saldo AI. Panjang 1 sampai 100 karakter: huruf, angka, dan `. _ : / @ + -`. Tanpa field ini, model bawaan dipakai. |
 
-Body diperiksa ketat: field lain ditolak.
+Body diperiksa ketat: field lain ditolak. Gunakan `GET /ai/models?planId=<uuid>` untuk melihat pilihan model. Pada paket gratis tanpa saldo AI, hanya model gratis yang dapat dipilih. Permintaan baru dengan model tidak valid atau tidak tersedia mendapat `400 validation_error`; katalog yang tidak tersedia mendapat `503 router_unavailable`. Jika NibieRouter tidak dikonfigurasi, menyertakan model mendapat `400 validation_error`. Pengulangan dengan `Idempotency-Key` yang sama tidak memvalidasi ulang model.
 
 Respons `202 Accepted`:
 

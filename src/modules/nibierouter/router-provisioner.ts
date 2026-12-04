@@ -296,8 +296,9 @@ export class RouterProvisioner {
 
   /**
    * The customer goes back from their own key (BYOK) to the NibieRouter key that comes with Nibie Cloud. The instance key
-   * left on the router when BYOK replaced it (its secret is gone) is revoked, a new one is attached with `requestedModel ?? defaultModel`,
-   * and the instance restarts. Already on NibieRouter: nothing happens.
+   * left on the router when BYOK replaced it (its secret is gone) is revoked; a new one uses the last configured router model,
+   * falling back to the deploy choice or default when no model was configured.
+   * Active instances restart; stopped instances wait for the next start. Already on NibieRouter: nothing happens.
    * shortcut: no lock, so two requests at the same moment can leave one extra unrevoked `inst-` key whose secret nobody
    * holds (the next restore revokes it); add a per-instance lock if this route is ever called concurrently on purpose.
    */
