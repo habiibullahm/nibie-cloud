@@ -9,12 +9,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { EmptyState } from "@/components/app/empty-state"
+import { ModelUpsell } from "@/components/app/model-upsell"
 import { PageHeader } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
-import { useAiModels, useApiMode } from "@/hooks/use-hermes"
+import { useAiModels, useApiMode, useWallet } from "@/hooks/use-hermes"
 import { copyWithToast } from "@/lib/copy"
 import { useT } from "@/lib/i18n"
+
+/** Locked paid models listed in the table; the rest are only counted. */
+const LOCKED_PREVIEW = 5
 
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 })
@@ -25,6 +29,10 @@ export function AiModelsView() {
   const mock = useApiMode() === "mock"
   const query = useAiModels()
   const data = query.data
+  const wallet = useWallet()
+  // Same preview as the model pickers: the 5 cheapest locked models, then a count of the rest.
+  const locked = [...(data?.locked ?? [])].sort((a, b) => a.promptUsdPerM + a.completionUsdPerM - (b.promptUsdPerM + b.completionUsdPerM))
+  const lockedRows = locked.slice(0, LOCKED_PREVIEW)
 
   return (
     <div className="grid gap-6">
@@ -69,9 +77,10 @@ export function AiModelsView() {
             </CardContent>
           </Card>
 
-          {data.freeOnly ? (
+          {data.freeOnly && !data.locked?.length ? (
             <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p>
           ) : null}
+          <ModelUpsell lockedCount={data.locked?.length ?? 0} walletOn={!!wallet.data} />
 
           {data.models.length === 0 ? (
             <EmptyState icon={<Bot aria-hidden="true" />} title={t("No models right now")} description={t("Try again in a few minutes.")} />
@@ -112,9 +121,27 @@ export function AiModelsView() {
                     </TableCell>
                   </TableRow>
                 ))}
+                {lockedRows.map((m) => (
+                  <TableRow key={m.id} className="text-muted-foreground">
+                    <TableCell>
+                      <div className="grid gap-1">
+                        <span className="type-label">{m.name}</span>
+                        <span className="type-mono break-all">{m.id}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="type-mono text-right tabular-nums">{usd(m.promptUsdPerM)}</TableCell>
+                    <TableCell className="type-mono text-right tabular-nums">{usd(m.completionUsdPerM)}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{t("Locked")}</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           )}
+          {locked.length > lockedRows.length ? (
+            <p className="text-muted-foreground">{t("and {n} more paid models", { n: locked.length - lockedRows.length })}</p>
+          ) : null}
         </>
       )}
     </div>

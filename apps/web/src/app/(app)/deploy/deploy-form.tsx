@@ -11,12 +11,13 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
+import { ModelUpsell } from "@/components/app/model-upsell"
 import { RouterModelList } from "@/components/app/router-model-list"
 import { KeyValue } from "@/components/app/key-value"
 import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
-import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
+import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions, useWallet } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
@@ -61,6 +62,8 @@ export function DeployForm() {
   // Default to the smallest open plan: no tier is promoted.
   const plan = openPlans.find((p) => p.id === (planId || openPlans[0]?.id))
   const aiModels = useAiModels(plan?.id)
+  const wallet = useWallet()
+  const locked = aiModels.data?.locked ?? []
   const [model, setModel] = useState("")
   const chosenModel = keepModel(model, aiModels.isError ? undefined : aiModels.data?.models)
   const chosen = aiModels.data?.models.find((m) => m.id === chosenModel)
@@ -258,8 +261,14 @@ export function DeployForm() {
             <section className="grid gap-3" aria-labelledby="sec-model">
               <SectionTitle><span id="sec-model">{step(priced ? 5 : 4)} · {t("AI model")}</span></SectionTitle>
               <p className="text-muted-foreground">{t("Hermes uses this model through NibieRouter. You can change it later in Configuration.")}</p>
-              {aiModels.data.freeOnly ? <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p> : null}
-              <RouterModelList models={aiModels.data.models} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+              {aiModels.data.freeOnly && locked.length === 0 ? <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p> : null}
+              <RouterModelList models={aiModels.data.models} locked={locked} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+              <ModelUpsell
+                lockedCount={locked.length}
+                plans={plans.data}
+                walletOn={!!wallet.data}
+                planAction={{ onChoose: (pid) => { setPlanId(pid); setModel("") } }}
+              />
             </section>
           ) : null}
         </div>

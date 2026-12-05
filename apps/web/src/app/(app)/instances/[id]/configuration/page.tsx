@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { ModelUpsell } from "@/components/app/model-upsell"
 import { RouterModelList } from "@/components/app/router-model-list"
 import { KeyValue } from "@/components/app/key-value"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
@@ -32,6 +33,7 @@ import {
   useSubscriptions,
   useTelegram,
   useAiAccount,
+  useWallet,
 } from "@/hooks/use-hermes"
 import { subscriptionOfInstance } from "@/lib/billing"
 import { getApi, type ByokModel, type ProviderConfig, type ProviderKind, type TelegramConfig } from "@/lib/api"
@@ -165,6 +167,8 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
   const t = useT()
   const catalog = useRouterModels(id, true)
   const ai = useAiAccount().data
+  const plans = usePlans()
+  const wallet = useWallet()
   const [selected, setSelected] = useState(cfg.model ?? "")
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -172,6 +176,7 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
   if (!catalog.data) return <QueryFallback what="the NibieRouter models" queries={[catalog]} className="h-64" />
 
   const chosen = catalog.data.models.find((m) => m.id === selected)
+  const locked = catalog.data.locked ?? []
 
   const save = async () => {
     setFormError(null)
@@ -206,10 +211,11 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
           <CardDescription>The model Hermes uses through NibieRouter. Prices are per 1 million tokens.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          {catalog.data.freeOnly ? (
+          {catalog.data.freeOnly && locked.length === 0 ? (
             <p className="text-muted-foreground">Your plan includes the free models. Paid models unlock with a paid plan or AI balance.</p>
           ) : null}
-          <RouterModelList models={catalog.data.models} value={selected} onChange={setSelected} currentId={cfg.model} idPrefix="router-model" />
+          <RouterModelList models={catalog.data.models} locked={locked} value={selected} onChange={setSelected} currentId={cfg.model} idPrefix="router-model" />
+          <ModelUpsell lockedCount={locked.length} plans={plans.data} walletOn={!!wallet.data} planAction={{ href: `/instances/${id}/billing` }} />
           {chosen && !chosen.free ? (
             <p className="text-muted-foreground">
               This model is paid from your AI balance. When the balance runs out, Hermes&apos; requests to it fail until you
