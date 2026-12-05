@@ -583,8 +583,13 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     },
     async routerModels(id) {
       await wait()
-      previewRow(id)
-      return { freeOnly: false, models: MOCK_ROUTER_MODELS }
+      const plan = plans.find((p) => p.id === previewRow(id).meta.planId)
+      const freeOnly = plan?.monthlyPriceIdr === null
+      return {
+        freeOnly,
+        models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })),
+        locked: freeOnly ? MOCK_ROUTER_MODELS.filter((m) => !m.free).map((m) => ({ ...m })) : [],
+      }
     },
     async setRouterModel(id, model) {
       await wait()
@@ -923,7 +928,12 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       if (planId !== undefined && !plan) throw new ApiError(404, "not_found", "Plan not found")
       // shortcut: ignores the AI-balance exception so the preview shows the free-plan list; the backend applies it (AiAccountService.models).
       const freeOnly = plan?.monthlyPriceIdr === null
-      return { baseUrl: "https://router.nibie.app/v1", freeOnly, models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })) }
+      return {
+        baseUrl: "https://router.nibie.app/v1",
+        freeOnly,
+        models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })),
+        locked: freeOnly ? MOCK_ROUTER_MODELS.filter((m) => !m.free).map((m) => ({ ...m })) : [],
+      }
     },
     async invoices() {
       await wait()
