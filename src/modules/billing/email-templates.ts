@@ -1,9 +1,18 @@
+import type { TrialNoticeKind } from '../instances/free-trial.js';
 import type { NoticeKind } from './lifecycle.js';
 
-export type EmailKind = NoticeKind | 'payment_received' | 'topup_received' | 'ai_low_balance';
+export type EmailKind = NoticeKind | TrialNoticeKind | 'payment_received' | 'topup_received' | 'ai_low_balance';
+
+/** The cheapest way to continue after the trial, from the plan table: the first-month price when a promo is live, else the monthly price. */
+export interface TrialOffer { planName: string; firstIdr: number; monthlyIdr: number }
 
 export interface EmailContext {
   instanceName: string;
+  /** Free trial emails: when the trial ends, and when the kept data is deleted. */
+  trialEndsAt?: Date | null;
+  dataUntil?: Date | null;
+  /** `trial_7d`, `trial_1d`, `trial_ended`: what continuing costs. Absent or null: the mail names no price. */
+  offer?: TrialOffer | null;
   /** End of the paid period (for `payment_received`, the new end). */
   periodEnd: Date | null;
   graceEndsAt?: Date | null;
@@ -27,6 +36,16 @@ export const escapeHtml = (s: string): string =>
 const dateFmt = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long', timeStyle: 'short' });
 const fmtDate = (d: Date | null | undefined): string => (d ? `${dateFmt.format(d)} WIB` : '-');
 const fmtIdr = (n: number): string => `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
+
+/** One line about the price of continuing, or none when no offer is known. */
+function offerLines(offer: TrialOffer | null | undefined): string[] {
+  if (!offer) return [];
+  const monthly = `${fmtIdr(offer.monthlyIdr)} per bulan`;
+  if (offer.firstIdr < offer.monthlyIdr) {
+    return [`Lanjutkan dengan paket ${offer.planName}: ${fmtIdr(offer.firstIdr)} untuk bulan pertama, lalu ${monthly}.`];
+  }
+  return [`Lanjutkan dengan paket ${offer.planName}: ${monthly}.`];
+}
 
 interface Copy { subject: string; heading: string; tag: string; paragraphs: string[]; button: string | null }
 
@@ -62,6 +81,47 @@ function copyFor(kind: EmailKind, c: EmailContext): Copy {
           'Pengingat ini bisa dimatikan atau diubah batasnya di halaman Tagihan.',
         ],
         button: 'Buka Tagihan',
+      };
+    case 'trial_7d':
+    case 'trial_1d': {
+      const when = kind === 'trial_7d' ? '7 hari lagi' : 'besok';
+      return {
+        subject: `Uji coba gratis berakhir ${when} - Nibie Cloud`, heading: `Uji coba gratis berakhir ${when}`, tag: 'UJI COBA',
+        paragraphs: [
+          `Uji coba gratis instance "${name}" berakhir pada ${fmtDate(c.trialEndsAt)}.`,
+          `Setelah itu instance dihentikan. Datanya tetap kami simpan sampai ${fmtDate(c.dataUntil)}, lalu dihapus permanen.`,
+          ...offerLines(c.offer),
+        ],
+        button: 'Lanjutkan di dashboard',
+      };
+    }
+    case 'trial_ended':
+      return {
+        subject: 'Uji coba gratis berakhir - Nibie Cloud', heading: 'Uji coba gratis berakhir', tag: 'UJI COBA',
+        paragraphs: [
+          `Uji coba gratis instance "${name}" sudah berakhir dan instance dihentikan. Data Anda tetap disimpan sampai ${fmtDate(c.dataUntil)}.`,
+          'Pilih paket berbayar sebelum tanggal itu untuk menjalankan kembali instance yang sama, dengan data yang utuh. Setelahnya instance dan datanya dihapus permanen.',
+          ...offerLines(c.offer),
+        ],
+        button: 'Lanjutkan di dashboard',
+      };
+    case 'trial_deletion_warning':
+      return {
+        subject: 'Data uji coba akan dihapus permanen - Nibie Cloud', heading: 'Data uji coba akan dihapus permanen', tag: 'UJI COBA',
+        paragraphs: [
+          `Instance "${name}" dan seluruh datanya akan dihapus permanen pada ${fmtDate(c.dataUntil)}.`,
+          'Pilih paket berbayar sebelum tanggal itu jika Anda ingin menyimpannya.',
+        ],
+        button: 'Pilih paket di dashboard',
+      };
+    case 'trial_deleted':
+      return {
+        subject: 'Instance uji coba dihapus - Nibie Cloud', heading: 'Instance uji coba dihapus', tag: 'UJI COBA',
+        paragraphs: [
+          `Masa penyimpanan data berakhir, sehingga instance "${name}" dan datanya sudah dihapus permanen.`,
+          'Setiap akun mendapat satu uji coba gratis. Anda masih bisa membuat instance baru dengan paket berbayar.',
+        ],
+        button: 'Buka dashboard',
       };
     case 'renewal_7d':
     case 'renewal_3d':

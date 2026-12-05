@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { ConflictError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
+import type { TrialTick } from '../instances/trial-tick.js';
 import { recordEvent } from '../instances/instance-repo.js';
 import type { BillingService } from './billing-service.js';
 import { dueNotice, nextTransition, type NoticeKind } from './lifecycle.js';
@@ -26,6 +27,9 @@ export interface TickSummary {
   autoRenewed: number;
   aiLowReminders: number;
   aiCreditsDelivered: number;
+  trialStopped: number;
+  trialDeleted: number;
+  trialEmails: number;
 }
 
 export interface BillingTickDeps {
@@ -38,6 +42,8 @@ export interface BillingTickDeps {
   router?: Pick<RouterProvisioner, 'runPending'>;
   /** Low AI-balance reminders (it throttles itself to once an hour). */
   ai?: Pick<AiAccountService, 'checkLowBalances' | 'retryPurchases'>;
+  /** Free trial reminders, stop and deletion. Absent: trials are not enforced. */
+  trial?: Pick<TrialTick, 'runOnce'>;
   now?: () => Date;
   /** `run()` does nothing when called again sooner than this (the scheduler ticks every 15 s). Default 5 minutes. */
   minIntervalMs?: number;
@@ -73,7 +79,7 @@ export class BillingTick {
   }
 
   async runOnce(): Promise<TickSummary> {
-    const sum: TickSummary = { expiredPayments: 0, abandoned: 0, graced: 0, suspended: 0, ended: 0, repaired: 0, emails: 0, routerProvisioned: 0, autoRenewed: 0, aiLowReminders: 0, aiCreditsDelivered: 0 };
+    const sum: TickSummary = { expiredPayments: 0, abandoned: 0, graced: 0, suspended: 0, ended: 0, repaired: 0, emails: 0, routerProvisioned: 0, autoRenewed: 0, aiLowReminders: 0, aiCreditsDelivered: 0, trialStopped: 0, trialDeleted: 0, trialEmails: 0 };
     const now = this.now();
     const { prisma } = this.d;
 
@@ -117,6 +123,18 @@ export class BillingTick {
     for (const sub of ended) {
       if (!sub.instance || deleteQueued.has(sub.id)) continue;
       await this.tryInstance(() => this.d.commands.delete(sub.tenantId, sub.instance!.id), sub.id, 'delete');
+    }
+    // Free trials: reminders, the stop at the end and the deletion after the retention. Separate from the pass above so a
+    // failure here never holds back billing, and the other way round.
+    if (this.d.trial) {
+      try {
+        const t = await this.d.trial.runOnce(now);
+        sum.trialStopped = t.stopped;
+        sum.trialDeleted = t.deleted;
+        sum.trialEmails = t.emails;
+      } catch (e) {
+        this.d.logger.error({ errName: (e as Error).name }, 'trial tick failed');
+      }
     }
     // Router provisioning that failed once (router down, key pending) keeps being retried until it is done.
     try {

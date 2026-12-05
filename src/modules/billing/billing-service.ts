@@ -7,7 +7,7 @@ import { isUuid } from '../../shared/uuid.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
 import { heldCapacity, isEndedTrial } from '../instances/free-trial.js';
 import { validateName } from '../instances/instance-service.js';
-import { renderEmail, type EmailKind } from './email-templates.js';
+import { renderEmail, type EmailKind, type TrialOffer } from './email-templates.js';
 import { periodAfterPayment } from './lifecycle.js';
 import type { Mailer } from './mailer.js';
 import { canChangePlan, quotePlanChange, type PlanTerms } from './plan-change.js';
@@ -915,7 +915,10 @@ export class BillingService {
     ctx: {
       /** Absent for mail that is not about one subscription (a wallet top-up). */
       subscriptionId?: string;
+      /** Free trial mail: the instance it is about (its name is used when there is no subscription). */
+      instanceId?: string;
       periodEnd: Date | null; graceEndsAt?: Date | null; retentionEndsAt?: Date | null; amountIdr?: number; balanceIdr?: number;
+      trialEndsAt?: Date | null; dataUntil?: Date | null; offer?: TrialOffer | null;
       /** Dashboard page the button opens. Default: the instance list. */
       dashboardPath?: string;
     },
@@ -930,8 +933,14 @@ export class BillingService {
       const sub = ctx.subscriptionId
         ? await this.d.prisma.subscription.findUnique({ where: { id: ctx.subscriptionId }, select: { intendedName: true } })
         : null;
+      const inst = !sub && ctx.instanceId
+        ? await this.d.prisma.instance.findFirst({ where: { id: ctx.instanceId, tenantId }, select: { name: true } })
+        : null;
       const msg = renderEmail(kind, {
-        instanceName: sub?.intendedName ?? '', periodEnd: ctx.periodEnd, graceEndsAt: ctx.graceEndsAt, retentionEndsAt: ctx.retentionEndsAt,
+        instanceName: sub?.intendedName ?? inst?.name ?? '', periodEnd: ctx.periodEnd, graceEndsAt: ctx.graceEndsAt, retentionEndsAt: ctx.retentionEndsAt,
+        ...(ctx.trialEndsAt !== undefined ? { trialEndsAt: ctx.trialEndsAt } : {}),
+        ...(ctx.dataUntil !== undefined ? { dataUntil: ctx.dataUntil } : {}),
+        ...(ctx.offer !== undefined ? { offer: ctx.offer } : {}),
         ...(ctx.amountIdr !== undefined ? { amountIdr: ctx.amountIdr } : {}),
         ...(ctx.balanceIdr !== undefined ? { balanceIdr: ctx.balanceIdr } : {}),
         dashboardUrl: `${this.d.dashboardOrigin}${ctx.dashboardPath ?? '/dashboard/instances'}`,

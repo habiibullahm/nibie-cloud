@@ -9,6 +9,7 @@ import { AuditService } from './modules/admin/audit-service.js';
 import { InstanceService } from './modules/instances/instance-service.js';
 import { DiskMonitor } from './modules/instances/disk-monitor.js';
 import { InstanceCommands } from './modules/instances/instance-commands.js';
+import { cheapestOffer, TrialTick } from './modules/instances/trial-tick.js';
 import { LogService } from './modules/integrations/log-service.js';
 import { NIBIEROUTER_BASE_URL, ProviderService } from './modules/integrations/provider-service.js';
 import { purgeIntegrations } from './modules/integrations/purge.js';
@@ -85,7 +86,7 @@ const retireCopies = fleet ? (instanceId: string) => retireDeletedCopies({ prism
 const logService = new LogService({ prisma, runtime, loader: runtimeConfig, masterKey: config.masterKey });
 const service = new InstanceService({
   prisma, runtime, image: config.hermesImage, production: config.nodeEnv === 'production', logger,
-  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig, placement, localNodeId: fleet?.localNodeId(), paidNodeRegions: config.paidNodeRegions, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}),
+  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig, placement, localNodeId: fleet?.localNodeId(), paidNodeRegions: config.paidNodeRegions, freeRetentionDays: config.freeRetentionDays, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}),
 });
 // With a job queue the sweeper owns PENDING rows; the reaper must not fail them first.
 const reconciler = new Reconciler({ prisma, runtime, logger, masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, reapPending: config.redisUrl === null, runtimeConfig, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}) });
@@ -119,9 +120,19 @@ const billing = config.billing && config.dashboardOrigin
       walletAutoRenew: config.walletEnabled === true && config.walletAutoRenew === true,
     })
   : null;
+// Free trial enforcement (reminders, stop, deletion) rides on the billing tick. FREE_TRIAL_DAYS 0 leaves it off.
+if (config.freeTrialDays > 0 && !billing) logger.warn('FREE_TRIAL_DAYS is set but billing is not configured: trials are never stopped');
+const trialTick = billing && config.freeTrialDays > 0
+  ? new TrialTick({
+      prisma, commands, billing, mailerEnabled: mailer.enabled, retentionDays: config.freeRetentionDays, logger,
+      offer: () => cheapestOffer(prisma, new Date()),
+    })
+  : null;
+logger.info({ freeTrialDays: config.freeTrialDays, freeRetentionDays: config.freeRetentionDays, enforced: trialTick !== null }, 'free trial');
 const billingTick = billing
   ? new BillingTick({
       prisma, billing, commands, mailer, logger, ...(router ? { router } : {}), ...(ai ? { ai } : {}),
+      ...(trialTick ? { trial: trialTick } : {}),
       autoRenew: config.walletEnabled === true && config.walletAutoRenew === true,
     })
   : null;

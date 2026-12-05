@@ -307,6 +307,38 @@ describe('customer API', () => {
       expect((await prisma.tenant.findUniqueOrThrow({ where: { id: inst.tenantId } })).freeTrialUsedAt).toBeNull();
     });
 
+    it('a stopped trial cannot be started or restarted (free_trial_ended), a running trial can', async () => {
+      const a = app({ freeTrialDays: 14 });
+      const h = await user(ALICE);
+      const id = (await create(a, h)).json().instance.id as string;
+      const act = (action: string) => a.inject({ method: 'POST', url: `/api/v1/instances/${id}/${action}`, headers: h });
+      expect((await act('stop')).statusCode).toBe(202);
+      expect((await act('start')).statusCode).toBe(202);
+      expect((await act('stop')).statusCode).toBe(202);
+
+      await prisma.instance.update({ where: { id }, data: { trialEndsAt: new Date(Date.now() - 1000) } });
+      for (const action of ['start', 'restart']) {
+        const res = await act(action);
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error.code).toBe('free_trial_ended');
+      }
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id } })).status).toBe('STOPPED');
+      // The view tells the dashboard when the trial ended and when the data goes.
+      const got = (await a.inject({ method: 'GET', url: `/api/v1/instances/${id}`, headers: h })).json().instance;
+      expect(new Date(got.trialDataUntil).getTime() - new Date(got.trialEndsAt).getTime()).toBe(14 * DAY);
+      // Another account's instance stays a 404, not a hint about trials.
+      expect((await a.inject({ method: 'POST', url: `/api/v1/instances/${id}/start`, headers: await user(BOB) })).statusCode).toBe(404);
+    });
+
+    it('does not block start when FREE_TRIAL_DAYS is 0', async () => {
+      const a = app({ freeTrialDays: 0 });
+      const h = await user(ALICE);
+      const id = (await create(a, h)).json().instance.id as string;
+      expect((await a.inject({ method: 'POST', url: `/api/v1/instances/${id}/stop`, headers: h })).statusCode).toBe(202);
+      await prisma.instance.update({ where: { id }, data: { trialEndsAt: new Date(Date.now() - 1000) } });
+      expect((await a.inject({ method: 'POST', url: `/api/v1/instances/${id}/start`, headers: h })).statusCode).toBe(202);
+    });
+
     it('stops counting an ended trial in the free slots, so the waiting list moves', async () => {
       const a = app({ freeBetaSlots: 2, freeTrialDays: 14 });
       const res = await create(a, await user('stranger1@example.test'));

@@ -6,7 +6,8 @@ import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
-import { BetaFullError, CapacityFullError, ForbiddenError, ValidationError } from '../shared/errors.js';
+import { BetaFullError, CapacityFullError, ForbiddenError, FreeTrialEndedError, ValidationError } from '../shared/errors.js';
+import { isEndedTrial } from '../modules/instances/free-trial.js';
 import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
@@ -174,6 +175,13 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
           await service.get(tenantId, req.params.instanceId);
           if ((await deps.billing.subscriptionOfInstance(req.params.instanceId))?.status === 'SUSPENDED') {
             throw new AppError('This instance is suspended until the subscription is renewed', 409, 'subscription_suspended');
+          }
+        }
+        // An ended free trial comes back only through a paid plan (the upgrade starts the instance itself).
+        if (config.freeTrialDays > 0 && action !== 'stop') {
+          const view = await service.get(tenantId, req.params.instanceId);
+          if (isEndedTrial(view, new Date()) && (await prisma.plan.findUnique({ where: { id: view.planId }, select: { monthlyPriceIdr: true } }))?.monthlyPriceIdr === null) {
+            throw new FreeTrialEndedError();
           }
         }
         const { instance, jobId } = await commands[action](tenantId, req.params.instanceId);
