@@ -34,6 +34,25 @@ export function paymentText(p: BillingPayment, t: T, lang: Lang, now = Date.now(
   return p.status === "FAILED" ? t("{amount}, failed", { amount }) : t("{amount}, expired", { amount })
 }
 
+/** Whether the plan's first month price applies to this account (the API sends it only then, and only when it is lower). */
+function hasFirstMonth(p: Pick<Plan, "monthlyPriceIdr" | "firstMonthPriceIdr">): boolean {
+  return p.monthlyPriceIdr !== null && p.firstMonthPriceIdr !== null && p.firstMonthPriceIdr < p.monthlyPriceIdr
+}
+
+/** What the first payment of a plan costs this account: the first month price when it applies, else the monthly price. */
+export function firstChargeIdr(p: Pick<Plan, "monthlyPriceIdr" | "firstMonthPriceIdr">): number | null {
+  return hasFirstMonth(p) ? p.firstMonthPriceIdr : p.monthlyPriceIdr
+}
+
+/** "First month Rp 10.000, then Rp 25.000 per month", or null when the plan has no first month price for this account. */
+export function firstMonthText(p: Pick<Plan, "monthlyPriceIdr" | "firstMonthPriceIdr">, t: T, lang: Lang): string | null {
+  if (!hasFirstMonth(p)) return null
+  return t("First month {promo}, then {price} per month", {
+    promo: formatPriceIdr(p.firstMonthPriceIdr, lang),
+    price: formatPriceIdr(p.monthlyPriceIdr, lang),
+  })
+}
+
 /** A purchase the customer started but has not paid: there is no instance yet. */
 export function isPendingPurchase(sub: BillingSubscription): boolean {
   return sub.status === "PENDING_PAYMENT" && sub.instanceId === null

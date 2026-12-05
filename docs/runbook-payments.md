@@ -79,6 +79,18 @@ and `merchantOrderId` (a refused one, answered `400`, writes nothing):
   webhook afterwards**: the top-up row is still unpaid on our side, so a late delivery would credit it a second time.
 - **Hosting invoice (`nc-`)**: there is no admin action that marks an invoice paid. Escalate to the developer.
 
+## Playbook D: free trial questions
+
+Setup and rules: [setup.md](setup.md), "Free trial". The admin Instance page shows the events `trial.ended` and `trial.retention_elapsed`.
+
+| Customer says | Answer and action |
+| --- | --- |
+| "My free instance stopped." | The 14 day trial ended. The data is kept for 14 more days. Choosing a paid plan on the instance's billing page restarts the same instance with its data. |
+| "I paid and it is still stopped." | Check the payment with playbook A or B. A verified upgrade starts the instance on the next billing tick at the latest (`applyPlanChange`). If the payment is `paid_after_end` or the log says "upgrade paid for a deleted instance", the data is gone: refund by hand. |
+| "I deleted my free instance and cannot create a new one." | `free_trial_used`: one trial per account, also after deleting. They can buy a paid plan. Never reset `freeTrialUsedAt` without the owner's decision. |
+| "I want more time." | Only the owner decides. The end date of one instance can be moved in the database (`Instance.trialEndsAt`, a later time); a stopped instance must then also be started from the operator API. |
+| "I got no reminder email." | Check the owner address and that mail is configured (backend log "mail is not configured"). Notices are retried every tick until sent; the stop and the deletion never wait for them. |
+
 ## Settings that must not change
 
 - Fee Settings, **Charge fee to customer: OFF**. Our webhook check expects `amount` to equal the invoice price; with

@@ -1,10 +1,12 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { ctaHref, freeBetaOpen, signupOpen, SITE } from "@/lib/site"
+import { ctaHref, freeBetaOpen, freeTrialDays, signupOpen, SITE, trialLabel } from "@/lib/site"
 import { FreeBetaBadgeText, FreeBetaCta } from "@/components/site/free-beta"
 
-export function Hero() {
+/** `trialDays` is the free trial length from the build variable; 0 leaves the badge and the buttons as they were. */
+export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
   const open = signupOpen()
+  const trial = trialLabel(trialDays)
   const freeBeta = freeBetaOpen() && !open
   const docsButton = (
     <Button asChild variant="outline">
@@ -18,7 +20,7 @@ export function Hero() {
         <div className="min-w-0">
           <Badge className="hc-rise">
             <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
-            {open ? "Beta terbuka" : freeBeta ? <FreeBetaBadgeText /> : "Beta gratis · slot terbatas"}
+            {trial && !freeBeta ? trial : open ? "Beta terbuka" : freeBeta ? <FreeBetaBadgeText trialDays={trialDays} /> : "Beta gratis · slot terbatas"}
           </Badge>
           <h1 className="type-display hc-rise hc-rise-1 mt-4">Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
@@ -27,7 +29,7 @@ export function Hero() {
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
             {freeBeta ? (
-              <FreeBetaCta>{docsButton}</FreeBetaCta>
+              <FreeBetaCta trialDays={trialDays}>{docsButton}</FreeBetaCta>
             ) : (
               <>
                 <Button asChild>

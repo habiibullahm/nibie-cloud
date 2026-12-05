@@ -60,6 +60,12 @@ without a number. Both variables are
 inlined at build time, so a rebuild is needed in both directions. Without `NEXT_PUBLIC_FREE_BETA_OPEN`, the closed copy and the
 access-request email are shown as before. The number of free slots itself is the backend setting `FREE_BETA_SLOTS`.
 
+## Free trial label: `NEXT_PUBLIC_FREE_TRIAL_DAYS`
+
+Set to the backend's `FREE_TRIAL_DAYS` (for example `14`) when the trial is switched on: the hero badge and the main button then say
+"Coba gratis 14 hari". Unset, `0` or anything that is not a whole number leaves the page as it was. Inlined at build time. The terms
+and privacy pages describe the trial unconditionally (draft text, see `docs/CURRENT_STATE.md`).
+
 ## Dashboard address: `NEXT_PUBLIC_DASHBOARD_URL`
 
 The "Daftar" and "Masuk" links go to `/dashboard/register` and `/dashboard/sign-in` on the same origin, which is right in

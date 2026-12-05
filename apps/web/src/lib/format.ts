@@ -23,6 +23,11 @@ export function formatPriceIdr(price: number | null, lang: "en" | "id" = "en"): 
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(price)
 }
 
+/** A US$ amount without the currency sign: no trailing zeros, at most 2 decimals, decimal comma in Indonesian. */
+export function formatUsdAmount(amount: number, lang: "en" | "id"): string {
+  return new Intl.NumberFormat(lang === "id" ? "id-ID" : "en-US", { maximumFractionDigits: 2 }).format(amount)
+}
+
 export function formatRelative(iso: string, now = Date.now(), lang: "en" | "id" = "en"): string {
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" })
   const diff = (new Date(iso).getTime() - now) / 1000

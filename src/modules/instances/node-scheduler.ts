@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { CapacityFullError } from '../../shared/errors.js';
 import type { NodeCapacity, PlacementNode } from '../runtime/fleet.js';
+import { heldCapacity } from './free-trial.js';
 
 const dimensions = ['cpuMillis', 'memoryMb', 'storageMb'] as const;
 const zero = (): NodeCapacity => ({ cpuMillis: 0, memoryMb: 0, storageMb: 0 });
@@ -48,7 +49,7 @@ export class NodeScheduler {
     const [instances, retired, purchases, invitations, freePlan] = await Promise.all([
       tx.instance.findMany({
         where: { OR: [{ nodeId: { in: ids } }, { recoveryNodeId: { in: ids } }], status: { not: 'DELETED' } },
-        select: { nodeId: true, recoveryNodeId: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true } } },
+        select: { nodeId: true, recoveryNodeId: true, trialEndsAt: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } } },
       }),
       tx.retiredRuntime.findMany({ where: { nodeId: { in: ids } }, select: { nodeId: true, storageMb: true } }),
       tx.subscription.findMany({
@@ -61,7 +62,7 @@ export class NodeScheduler {
         },
         select: {
           reservedNodeId: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true } },
-          instance: { select: { status: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true } } } },
+          instance: { select: { status: true, trialEndsAt: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } } } },
         },
       }),
       tx.waitlistEntry.findMany({
@@ -77,12 +78,15 @@ export class NodeScheduler {
     for (const row of instances) {
       const source = used.get(row.nodeId);
       const recovery = row.recoveryNodeId && used.get(row.recoveryNodeId);
-      if (source) add(source, row.plan);
-      if (recovery) add(recovery, row.plan);
+      const held = heldCapacity(row.plan, row, now);
+      if (source) add(source, held);
+      if (recovery) add(recovery, held);
     }
     for (const copy of retired) used.get(copy.nodeId)!.storageMb += copy.storageMb;
     for (const row of purchases) {
-      if (row.reservedNodeId && row.instance?.status !== 'DELETED') add(used.get(row.reservedNodeId)!, row.plan, row.instance?.plan);
+      if (row.reservedNodeId && row.instance?.status !== 'DELETED') {
+        add(used.get(row.reservedNodeId)!, row.plan, row.instance ? heldCapacity(row.instance.plan, row.instance, now) : undefined);
+      }
     }
     if (freePlan) for (const row of invitations) {
       if (row.reservedNodeId) add(used.get(row.reservedNodeId)!, freePlan);

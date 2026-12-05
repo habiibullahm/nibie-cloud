@@ -11,18 +11,22 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
+import { ModelUpsell } from "@/components/app/model-upsell"
+import { CreditValueLine, RecommendedBadge } from "@/components/app/plan-offer"
 import { RouterModelList } from "@/components/app/router-model-list"
 import { KeyValue } from "@/components/app/key-value"
 import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
-import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
+import { errorMessage, useAiAccount, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions, useWallet } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
-import { isPendingPurchase, payableUrl } from "@/lib/billing"
+import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
-import { formatCpu, formatMb, formatPriceIdr } from "@/lib/format"
+import { creditValueIdr } from "@/lib/credit-value"
+import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { upsellPlan } from "@/lib/upsell-plan"
 import { keyForBody, type KeySlot } from "./idempotency-key"
 import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
@@ -61,6 +65,10 @@ export function DeployForm() {
   // Default to the smallest open plan: no tier is promoted.
   const plan = openPlans.find((p) => p.id === (planId || openPlans[0]?.id))
   const aiModels = useAiModels(plan?.id)
+  const wallet = useWallet()
+  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
+  const recommendedPlan = upsellPlan(plans.data)
+  const locked = aiModels.data?.locked ?? []
   const [model, setModel] = useState("")
   const chosenModel = keepModel(model, aiModels.isError ? undefined : aiModels.data?.models)
   const chosen = aiModels.data?.models.find((m) => m.id === chosenModel)
@@ -71,7 +79,7 @@ export function DeployForm() {
   const confirmAction = useActionConfirmation()
   // After a balance payment the backend has already created the instance: open its overview.
   const openPaid = (r: CheckoutResult) => router.push(r.subscription.instanceId ? `/instances/${r.subscription.instanceId}` : "/instances")
-  const fromBalance = priced && covers(plan?.monthlyPriceIdr)
+  const fromBalance = priced && covers(plan ? firstChargeIdr(plan) : null)
   const busy = create.isPending || checkout.isPending || paying
   const failure = create.error ?? checkout.error
 
@@ -85,7 +93,7 @@ export function DeployForm() {
       // A paid plan: the backend creates the instance only after the first payment (QRIS confirmed, or the balance).
       // The same Idempotency-Key makes a retried confirmation reuse the order instead of starting another.
       pay({
-        amountIdr: plan.monthlyPriceIdr,
+        amountIdr: firstChargeIdr(plan),
         purpose: t("Deploy {name} on {plan}", { name: name.trim(), plan: plan.name }),
         warning: openOrder ? t("This replaces the open invoice for {name}.", { name: openOrder.name }) : undefined,
         create: async () => (await checkout.mutateAsync({ input: { name: name.trim(), planId: plan.id, ...(chosenModel ? { model: chosenModel } : {}) }, idempotencyKey })).payment,
@@ -202,17 +210,23 @@ export function DeployForm() {
                     <span className="flex items-start justify-between gap-2">
                       <span className="type-label text-foreground">{p.name}</span>
                       {p.available ? null : <Badge variant="outline">{t("Out of stock")}</Badge>}
+                      {p.available && p.id === recommendedPlan?.id ? <RecommendedBadge /> : null}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">
-                      {formatPriceIdr(p.monthlyPriceIdr, lang)}
-                      {p.monthlyPriceIdr !== null ? <span className="text-muted-foreground"> {t("per month")}</span> : null}
+                      {firstMonthText(p, t, lang) ?? (
+                        <>
+                          {formatPriceIdr(p.monthlyPriceIdr, lang)}
+                          {p.monthlyPriceIdr !== null ? <span className="text-muted-foreground"> {t("per month")}</span> : null}
+                        </>
+                      )}
                     </span>
                     {p.includedCreditUsd !== null ? (
                       <span className="text-muted-foreground">
-                        {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: p.includedCreditUsd })}
+                        {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
                       </span>
                     ) : null}
+                    <CreditValueLine plan={p} creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)} />
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-2">
                       <dt className="text-muted-foreground">CPU</dt>
                       <dd className="type-mono">{formatCpu(p.cpuMillis)}</dd>
@@ -258,8 +272,14 @@ export function DeployForm() {
             <section className="grid gap-3" aria-labelledby="sec-model">
               <SectionTitle><span id="sec-model">{step(priced ? 5 : 4)} · {t("AI model")}</span></SectionTitle>
               <p className="text-muted-foreground">{t("Hermes uses this model through NibieRouter. You can change it later in Configuration.")}</p>
-              {aiModels.data.freeOnly ? <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p> : null}
-              <RouterModelList models={aiModels.data.models} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+              {aiModels.data.freeOnly && locked.length === 0 ? <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p> : null}
+              <RouterModelList models={aiModels.data.models} locked={locked} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+              <ModelUpsell
+                lockedCount={locked.length}
+                plans={plans.data}
+                walletOn={!!wallet.data}
+                planAction={{ onChoose: (pid) => { setPlanId(pid); setModel("") } }}
+              />
             </section>
           ) : null}
         </div>
@@ -291,9 +311,9 @@ export function DeployForm() {
                 : []),
               ...(priced ? [{ k: t("Billing"), v: t("Monthly") }] : []),
               ...(aiModels.data && !aiModels.isError ? [{ k: t("AI model"), v: chosen?.name ?? t("Default model") }] : []),
-              ...(plan ? [{ k: t("Price"), v: formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
+              ...(plan ? [{ k: t("Price"), v: firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
               ...(plan && plan.includedCreditUsd !== null
-                ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: plan.includedCreditUsd }) }]
+                ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: formatUsdAmount(plan.includedCreditUsd, lang) }) }]
                 : []),
             ]}
           />
@@ -343,7 +363,7 @@ export function DeployForm() {
                   : t("Preparing payment…")
                 : t("Deploying…")
               : priced
-                ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan?.monthlyPriceIdr ?? null, lang) })
+                ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan ? firstChargeIdr(plan) : null, lang) })
                 : t("Deploy instance")}
           </Button>
         </aside>

@@ -20,6 +20,7 @@ interface PlanBody {
   storageMb: number
   pids: number
   monthlyPriceIdr: number | null
+  firstMonthPriceIdr?: number | null
   includedCreditUsd?: number | null
   available?: boolean
 }
@@ -38,6 +39,7 @@ export function toPlan(p: PlanBody): Plan {
     backupRetentionDays: null,
     customDomain: null,
     monthlyPriceIdr: p.monthlyPriceIdr,
+    firstMonthPriceIdr: p.firstMonthPriceIdr ?? null,
     includedCreditUsd: p.includedCreditUsd ?? null,
     // An older backend lists only the plans the account may take and sends no flag.
     available: p.available ?? true,

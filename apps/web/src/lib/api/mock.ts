@@ -56,6 +56,7 @@ export const PLANS: Plan[] = [
     backupRetentionDays: 7,
     customDomain: false,
     monthlyPriceIdr: null,
+    firstMonthPriceIdr: null,
     includedCreditUsd: null,
     available: true,
   },
@@ -70,6 +71,7 @@ export const PLANS: Plan[] = [
     backupRetentionDays: 14,
     customDomain: true,
     monthlyPriceIdr: null,
+    firstMonthPriceIdr: null,
     includedCreditUsd: null,
     available: true,
   },
@@ -84,6 +86,7 @@ export const PLANS: Plan[] = [
     backupRetentionDays: 30,
     customDomain: true,
     monthlyPriceIdr: null,
+    firstMonthPriceIdr: null,
     includedCreditUsd: null,
     available: true,
   },
@@ -181,6 +184,8 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       statusReason: reason,
       accessUrl: running ? `https://${name}.hermes.example` : null,
       createdAt: iso(ageMs),
+      trialEndsAt: null,
+      trialDataUntil: null,
     }
     const events: InstanceEvent[] = [
       { type: "provision_requested", message: "Deployment requested", createdAt: iso(ageMs) },
@@ -361,6 +366,8 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
           statusReason: null,
           accessUrl: null,
           createdAt: iso(),
+          trialEndsAt: null,
+          trialDataUntil: null,
         },
         meta: { planId: plan.id, regionId: "jkt-1", runtime: "runc", image: "hermes-agent:2026.11" },
         events: [{ type: "provision_requested", message: "Deployment requested", createdAt: iso() }],
@@ -583,8 +590,13 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     },
     async routerModels(id) {
       await wait()
-      previewRow(id)
-      return { freeOnly: false, models: MOCK_ROUTER_MODELS }
+      const plan = plans.find((p) => p.id === previewRow(id).meta.planId)
+      const freeOnly = plan?.monthlyPriceIdr === null
+      return {
+        freeOnly,
+        models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })),
+        locked: freeOnly ? MOCK_ROUTER_MODELS.filter((m) => !m.free).map((m) => ({ ...m })) : [],
+      }
     },
     async setRouterModel(id, model) {
       await wait()
@@ -923,7 +935,12 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       if (planId !== undefined && !plan) throw new ApiError(404, "not_found", "Plan not found")
       // shortcut: ignores the AI-balance exception so the preview shows the free-plan list; the backend applies it (AiAccountService.models).
       const freeOnly = plan?.monthlyPriceIdr === null
-      return { baseUrl: "https://router.nibie.app/v1", freeOnly, models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })) }
+      return {
+        baseUrl: "https://router.nibie.app/v1",
+        freeOnly,
+        models: MOCK_ROUTER_MODELS.filter((m) => !freeOnly || m.free).map((m) => ({ ...m })),
+        locked: freeOnly ? MOCK_ROUTER_MODELS.filter((m) => !m.free).map((m) => ({ ...m })) : [],
+      }
     },
     async invoices() {
       await wait()

@@ -208,32 +208,32 @@ describe('AI account (NibieRouter balance in Rupiah)', () => {
     const ids = async () => {
       const res = await a.inject({ method: 'GET', url, headers: c.headers });
       expect(res.statusCode).toBe(200);
-      const body = res.json() as { baseUrl: string; freeOnly: boolean; models: CatalogModel[] };
+      const body = res.json() as { baseUrl: string; freeOnly: boolean; models: CatalogModel[]; locked: CatalogModel[] };
       expect(body.baseUrl).toBe('https://router.nibie.app/v1');
-      return [body.freeOnly, body.models.map((m) => m.id)];
+      return [body.freeOnly, body.models.map((m) => m.id), body.locked.map((m) => m.id)];
     };
-    expect(await ids()).toEqual([true, ['free-model']]);
+    expect(await ids()).toEqual([true, ['free-model'], ['paid-model']]);
 
     const freePlan = await prisma.plan.create({ data: { slug: 'free', name: 'Free', cpuMillis: 500, memoryMb: 256, pids: 128, storageMb: 1024, monthlyPriceIdr: null } });
     const inst = (planId: string) => prisma.instance.create({ data: { tenantId: c.tenantId, planId, nodeId: seeded.node.id, name: `i-${randomUUID().slice(0, 8)}`, idempotencyKey: randomUUID(), image: IMAGE, status: 'ACTIVE' } });
     await inst(freePlan.id);
-    expect(await ids()).toEqual([true, ['free-model']]);
+    expect(await ids()).toEqual([true, ['free-model'], ['paid-model']]);
 
     // A positive AI balance unlocks paid models even when the tenant only has a free-plan instance.
     await prisma.tenant.update({ where: { id: c.tenantId }, data: { routerUserId: 'ru-models' } });
     router.balances.set('ru-models', 2n * NANO_PER_USD);
     clock += 61_000;
-    expect(await ids()).toEqual([false, ['free-model', 'paid-model']]);
+    expect(await ids()).toEqual([false, ['free-model', 'paid-model'], []]);
     router.balances.set('ru-models', 0n);
     clock += 61_000;
-    expect(await ids()).toEqual([true, ['free-model']]);
+    expect(await ids()).toEqual([true, ['free-model'], ['paid-model']]);
 
     const paid = await inst(plan.id);
-    expect(await ids()).toEqual([false, ['free-model', 'paid-model']]);
+    expect(await ids()).toEqual([false, ['free-model', 'paid-model'], []]);
     // A deleted paid instance no longer counts; another tenant's paid instance never did.
     await prisma.instance.update({ where: { id: paid.id }, data: { status: 'DELETED', deletedAt: new Date() } });
     await prisma.instance.create({ data: { tenantId: seeded.other.id, planId: plan.id, nodeId: seeded.node.id, name: 'other', idempotencyKey: randomUUID(), image: IMAGE, status: 'ACTIVE' } });
-    expect(await ids()).toEqual([true, ['free-model']]);
+    expect(await ids()).toEqual([true, ['free-model'], ['paid-model']]);
 
     expect((await a.inject({ method: 'GET', url })).statusCode).toBe(401);
     expect((await app(false).inject({ method: 'GET', url, headers: c.headers })).statusCode).toBe(404);
@@ -246,15 +246,15 @@ describe('AI account (NibieRouter balance in Rupiah)', () => {
     const ids = async (planId: string) => {
       const res = await a.inject({ method: 'GET', url: `/api/v1/ai/models?planId=${planId}`, headers: c.headers });
       expect(res.statusCode).toBe(200);
-      const body = res.json() as { freeOnly: boolean; models: CatalogModel[] };
-      return [body.freeOnly, body.models.map((m) => m.id)];
+      const body = res.json() as { freeOnly: boolean; models: CatalogModel[]; locked: CatalogModel[] };
+      return [body.freeOnly, body.models.map((m) => m.id), body.locked.map((m) => m.id)];
     };
-    expect(await ids(plan.id)).toEqual([false, ['free-model', 'paid-model']]);
-    expect(await ids(freePlan.id)).toEqual([true, ['free-model']]);
+    expect(await ids(plan.id)).toEqual([false, ['free-model', 'paid-model'], []]);
+    expect(await ids(freePlan.id)).toEqual([true, ['free-model'], ['paid-model']]);
     await prisma.tenant.update({ where: { id: c.tenantId }, data: { routerUserId: 'ru-models' } });
     router.balances.set('ru-models', 2n * NANO_PER_USD);
     clock += 61_000;
-    expect(await ids(freePlan.id)).toEqual([false, ['free-model', 'paid-model']]);
+    expect(await ids(freePlan.id)).toEqual([false, ['free-model', 'paid-model'], []]);
     expect((await a.inject({ method: 'GET', url: `/api/v1/ai/models?planId=${randomUUID()}`, headers: c.headers })).statusCode).toBe(404);
     expect((await a.inject({ method: 'GET', url: '/api/v1/ai/models?planId=nope', headers: c.headers })).statusCode).toBe(400);
     await prisma.plan.update({ where: { id: freePlan.id }, data: { active: false } });
