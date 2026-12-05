@@ -1,5 +1,5 @@
 import type { Instance, InstanceStatus, Plan, Prisma, PrismaClient } from '@prisma/client';
-import { CapacityFullError, ConflictError, InstanceLimitError, NetworkPolicyMissingError, NotFoundError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
+import { CapacityFullError, ConflictError, FreeTrialUsedError, InstanceLimitError, NetworkPolicyMissingError, NotFoundError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import { isUuid } from '../../shared/uuid.js';
 import { noRuntimeConfig, type RuntimeConfigLoader } from '../integrations/runtime-env.js';
@@ -35,6 +35,11 @@ export interface ProvisionInput {
   billingSubscriptionId?: string;
   waitlistEmail?: string;
   maxTotalInstances?: number;
+  /**
+   * Free trial (customer API, `FREE_TRIAL_DAYS` > 0): a new instance on the unpriced plan ends this many days from now, and
+   * the account's one trial is used up in the same transaction (`free_trial_used` when it already was). Priced plans ignore it.
+   */
+  trialDays?: number;
 }
 
 export interface InstanceServiceDeps {
@@ -111,6 +116,11 @@ export function toView(i: Instance): InstanceView {
     accessUrl: reachable ? `http://127.0.0.1:${i.hostPort}` : null,
     createdAt: i.createdAt,
   };
+}
+
+/** Trial length for a creation: only the unpriced plan has a trial, and only when the caller asked for one. */
+function trialDaysFor(input: ProvisionInput, plan: Pick<Plan, 'monthlyPriceIdr'>): number {
+  return plan.monthlyPriceIdr === null && input.trialDays !== undefined && input.trialDays > 0 ? input.trialDays : 0;
 }
 
 export function validateName(name: string): void {
@@ -199,9 +209,10 @@ export class InstanceService {
         tenantId: tenant.id, planId: plan.id, nodeId: node.id, name: input.name,
         idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null,
       };
-      row = input.maxInstances === undefined
+      const trialDays = trialDaysFor(input, plan);
+      row = input.maxInstances === undefined && trialDays === 0
         ? await this.prisma.instance.create({ data })
-        : await this.createWithinLimit(data, input.maxInstances);
+        : await this.createWithinLimit(data, input.maxInstances, trialDays);
     } catch (e) {
       if ((e as { code?: string }).code !== 'P2002') throw e;
       const existing = await this.prisma.instance.findFirstOrThrow({
@@ -238,6 +249,9 @@ export class InstanceService {
       }) : null;
       if (input.billingSubscriptionId && !purchase) throw new ConflictError('Purchase cannot create an instance');
       const now = this.now();
+      // The account's one trial is checked before capacity, so a second try says why instead of "full".
+      const trialDays = trialDaysFor(input, plan);
+      const trialEndsAt = trialDays > 0 ? await this.claimTrial(tx, input.tenantId, trialDays, now) : null;
       const invite = input.waitlistEmail && plan.monthlyPriceIdr === null ? await tx.waitlistEntry.findFirst({
         where: { email: input.waitlistEmail.toLowerCase().trim(), status: 'INVITED', inviteExpiresAt: { gt: now } },
         select: { id: true, email: true, reservedNodeId: true },
@@ -252,7 +266,7 @@ export class InstanceService {
         throw new CapacityFullError();
       }
       const instance = await tx.instance.create({
-        data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null },
+        data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null, trialEndsAt },
       });
       if (purchase) await tx.subscription.update({ where: { id: purchase.id }, data: { instanceId: instance.id, reservedNodeId: null } });
       if (invite) await tx.waitlistEntry.update({ where: { id: invite.id }, data: { reservedNodeId: null } });
@@ -264,18 +278,32 @@ export class InstanceService {
   }
 
   /** Count and insert under a per-tenant advisory lock, so concurrent requests cannot exceed the cap. */
-  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number): Promise<Instance> {
+  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number | undefined, trialDays = 0): Promise<Instance> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}))`;
       const replay = await tx.instance.findFirst({
         where: { tenantId: data.tenantId, idempotencyKey: data.idempotencyKey }, select: { id: true },
       });
+      let trialEndsAt: Date | null = null;
       if (!replay) {
-        const count = await tx.instance.count({ where: { tenantId: data.tenantId, status: { not: 'DELETED' } } });
-        if (count >= max) throw new InstanceLimitError();
+        if (max !== undefined) {
+          const count = await tx.instance.count({ where: { tenantId: data.tenantId, status: { not: 'DELETED' } } });
+          if (count >= max) throw new InstanceLimitError();
+        }
+        if (trialDays > 0) trialEndsAt = await this.claimTrial(tx, data.tenantId, trialDays, this.now());
       }
-      return tx.instance.create({ data });
+      return tx.instance.create({ data: { ...data, trialEndsAt } });
     });
+  }
+
+  /**
+   * Uses up the account's one free trial and returns the end date. Runs in the instance's transaction under the tenant
+   * lock, so two requests cannot both get a trial, and a refused creation does not use it up.
+   */
+  private async claimTrial(tx: Prisma.TransactionClient, tenantId: string, days: number, now: Date): Promise<Date> {
+    const used = await tx.tenant.updateMany({ where: { id: tenantId, freeTrialUsedAt: null }, data: { freeTrialUsedAt: now } });
+    if (used.count === 0) throw new FreeTrialUsedError();
+    return new Date(now.getTime() + days * 86_400_000);
   }
 
   async get(tenantId: string, instanceId: string): Promise<InstanceView> {

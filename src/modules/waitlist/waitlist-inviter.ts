@@ -100,7 +100,7 @@ export class WaitlistInviter {
     const expiresAt = new Date(now.getTime() + CLAIM_WINDOW_MS);
     const claimed = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('waitlist-invite'))`;
-      const room = this.d.slots - (await freeBetaUsed(tx)) - (await reservedInvites(tx, now));
+      const room = this.d.slots - (await freeBetaUsed(tx, now)) - (await reservedInvites(tx, now));
       if (room <= 0) return [];
       const freePlan = await this.d.placement?.freeDemand(tx);
       if (this.d.placement && !freePlan) return [];

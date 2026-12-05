@@ -139,6 +139,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         tenantId: p.tenantId, name: body.name, planId: body.planId, idempotencyKey: key,
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
         ...(model ? { model } : {}),
+        ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
         ...(deps.customer.fleet && config.freeBetaSlots > 0 ? { waitlistEmail: p.email } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
       });

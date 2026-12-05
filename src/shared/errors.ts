@@ -96,6 +96,20 @@ export class InstanceLimitError extends AppError {
   }
 }
 
+/** The account already had its one free trial (an instance on the free plan), also if that instance was deleted. */
+export class FreeTrialUsedError extends AppError {
+  constructor() {
+    super('This account has already used its free trial. Choose a paid plan to continue.', 409, 'free_trial_used');
+  }
+}
+
+/** The free trial of this instance has ended: it comes back only through a paid plan. */
+export class FreeTrialEndedError extends AppError {
+  constructor() {
+    super('The free trial of this instance has ended. Upgrade to a paid plan to keep it running.', 409, 'free_trial_ended');
+  }
+}
+
 /** Redis cannot be reached, so the operation was not accepted and nothing changed. */
 export class QueueUnavailableError extends AppError {
   constructor() {

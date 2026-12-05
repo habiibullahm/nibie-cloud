@@ -246,6 +246,81 @@ describe('customer API', () => {
     });
   });
 
+  describe('free trial', () => {
+    const DAY = 86_400_000;
+    const instanceOf = (id: string) => prisma.instance.findUniqueOrThrow({ where: { id } });
+
+    it('gives a new free instance a trial end 14 days out and marks the account', async () => {
+      const a = app({ freeTrialDays: 14 });
+      const before = Date.now();
+      const res = await create(a, await user(ALICE));
+      expect(res.statusCode).toBe(202);
+      const inst = await instanceOf(res.json().instance.id);
+      expect(inst.trialEndsAt).not.toBeNull();
+      const days = (inst.trialEndsAt!.getTime() - before) / DAY;
+      expect(days).toBeGreaterThan(13.99);
+      expect(days).toBeLessThan(14.01);
+      expect((await prisma.tenant.findUniqueOrThrow({ where: { id: inst.tenantId } })).freeTrialUsedAt).not.toBeNull();
+    });
+
+    it('answers free_trial_used for a second free instance on the same account, also after the first was deleted', async () => {
+      const a = app({ freeTrialDays: 14 });
+      const h = await user(ALICE);
+      const first = await create(a, h);
+      expect(first.statusCode).toBe(202);
+      await a.inject({ method: 'DELETE', url: `/api/v1/instances/${first.json().instance.id}`, headers: h });
+      const second = await create(a, h);
+      expect(second.statusCode).toBe(409);
+      expect(second.json().error.code).toBe('free_trial_used');
+      expect(await prisma.instance.count({ where: { status: { not: 'DELETED' } } })).toBe(0);
+    });
+
+    it('returns the same instance for a replay and keeps its trial end', async () => {
+      const a = app({ freeTrialDays: 14 });
+      const h = await user(ALICE);
+      const key = randomUUID();
+      const first = await create(a, h, undefined, key);
+      const replay = await create(a, h, undefined, key);
+      expect(replay.statusCode).toBe(202);
+      expect(replay.json().instance.id).toBe(first.json().instance.id);
+      expect((await instanceOf(first.json().instance.id)).trialEndsAt).not.toBeNull();
+    });
+
+    it('changes nothing with FREE_TRIAL_DAYS=0', async () => {
+      const a = app({ freeTrialDays: 0 });
+      const h = await user(ALICE);
+      const first = await create(a, h);
+      const inst = await instanceOf(first.json().instance.id);
+      expect(inst.trialEndsAt).toBeNull();
+      expect((await prisma.tenant.findUniqueOrThrow({ where: { id: inst.tenantId } })).freeTrialUsedAt).toBeNull();
+      await a.inject({ method: 'DELETE', url: `/api/v1/instances/${first.json().instance.id}`, headers: h });
+      expect((await create(a, h)).statusCode).toBe(202);
+    });
+
+    it('does not give a priced plan a trial', async () => {
+      const paid = await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
+      const adminCfg = { freeTrialDays: 14, adminEmails: [ALICE] };
+      const res = await create(app(adminCfg), await user(ALICE), { name: 'agent', planId: paid.id });
+      expect(res.statusCode).toBe(202);
+      const inst = await instanceOf(res.json().instance.id);
+      expect(inst.trialEndsAt).toBeNull();
+      expect((await prisma.tenant.findUniqueOrThrow({ where: { id: inst.tenantId } })).freeTrialUsedAt).toBeNull();
+    });
+
+    it('stops counting an ended trial in the free slots, so the waiting list moves', async () => {
+      const a = app({ freeBetaSlots: 2, freeTrialDays: 14 });
+      const res = await create(a, await user('stranger1@example.test'));
+      expect(res.statusCode).toBe(202);
+      const remaining = async () => (await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json().remaining;
+      expect(await remaining()).toBe(1);
+      await prisma.instance.update({ where: { id: res.json().instance.id }, data: { trialEndsAt: new Date(Date.now() - 1000) } });
+      expect(await remaining()).toBe(2);
+      // An instance without a trial end (created before the trial existed) still counts.
+      await prisma.instance.update({ where: { id: res.json().instance.id }, data: { trialEndsAt: null } });
+      expect(await remaining()).toBe(1);
+    });
+  });
+
   it('shows the unpriced beta preview plan only to invited accounts', async () => {
     await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
     const slugs = async (email: string) => {

@@ -5,6 +5,7 @@ import { AppError, CapacityFullError, ConflictError, InstanceLimitError, NotFoun
 import type { Logger } from '../../shared/logger.js';
 import { isUuid } from '../../shared/uuid.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
+import { heldCapacity, isEndedTrial } from '../instances/free-trial.js';
 import { validateName } from '../instances/instance-service.js';
 import { renderEmail, type EmailKind } from './email-templates.js';
 import { periodAfterPayment } from './lifecycle.js';
@@ -255,7 +256,7 @@ export class BillingService {
       }
       await this.assertStock(tx, plan, now);
       const reservedNodeId = await this.d.placement?.select(tx, plan, now, {
-        fixedNodeId: inst.nodeId, currentPlan: inst.plan, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
+        fixedNodeId: inst.nodeId, currentPlan: heldCapacity(inst.plan, inst, now), ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       const subscription = await tx.subscription.create({
         data: { tenantId: i.tenantId, planId: plan.id, instanceId: inst.id, intendedName: inst.name, idempotencyKey: i.idempotencyKey, reservedNodeId },
@@ -960,7 +961,7 @@ export class BillingService {
         existing.instanceId ? tx.instance.findUniqueOrThrow({ where: { id: existing.instanceId }, include: { plan: true } }) : null,
       ]);
       const reservedNodeId = await this.d.placement.select(tx, plan, now, {
-        subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId, currentPlan: inst?.plan,
+        subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId, currentPlan: inst ? heldCapacity(inst.plan, inst, now) : undefined,
         ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       existing = await tx.subscription.update({ where: { id: existing.id }, data: { reservedNodeId } });
