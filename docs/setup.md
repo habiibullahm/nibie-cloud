@@ -412,9 +412,11 @@ admin adjusts the wallet by hand if a grant is ever given up.
   keep it only in the backend env and the password manager.
 - **Plan prices and credit** are set by hand (SQL), never by a migration, for example the two beta plans:
   `UPDATE hermes."Plan" SET "monthlyPriceIdr" = 25000 WHERE slug = '<hosting slug>';` and
-  `UPDATE hermes."Plan" SET "monthlyPriceIdr" = 50000, "includedCreditNano" = 2000000000 WHERE slug = '<hosting+credit slug>';`
-  (US$1 = 1_000_000_000 nano; `GET /plans` shows it as `includedCreditUsd`). Put the credit plan on sale only after the
-  live check above passed.
+  `UPDATE hermes."Plan" SET "monthlyPriceIdr" = 50000, "includedCreditNano" = 1500000000 WHERE slug = '<hosting+credit slug>';`
+  (US$1 = 1_000_000_000 nano, so 1500000000 is US$1.5; `GET /plans` shows it as `includedCreditUsd`; the Pro + Kredit
+  plan carries 2000000000 = US$2). Put the credit plan on sale only after the live check above passed. The free plan's
+  disk is set the same way: `UPDATE hermes."Plan" SET "storageMb" = 3072 WHERE slug = 'beta-starter';` (quotas only grow;
+  the host timer `hermes-volume-quota` and the fleet quota inventory apply it).
 - **Key limits:** every instance key gets `rpm_limit` 20 (`KEY_RPM_LIMIT` in `router-provisioner.ts`) when it is created.
   Keys made before that get it once per backend start from the billing tick (`runPending`); a limit already set in the
   router dashboard is left alone, and the key's other settings are sent back unchanged. The free models' daily request
