@@ -1,6 +1,9 @@
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
+import { Hero } from "@/components/site/hero"
 import { BETA_USERS, PLANS, PRICING_INTRO, discountPercent, formatIdr } from "@/lib/plans"
-import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
+import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTrialDays, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
 
 describe("dashboardBase", () => {
   it("stays relative by default, as in production", () => {
@@ -109,5 +112,35 @@ describe("free beta mode", () => {
     for (const body of [null, 5, "x", {}, { total: 10 }, { total: "10", remaining: 3 }, { total: 10, remaining: 11 }, { total: 10, remaining: -1 }, { total: 1.5, remaining: 1 }]) {
       expect(parseBetaSlots(body)).toBeNull()
     }
+  })
+})
+
+describe("free trial label", () => {
+  it("reads the length from the build variable, and is off for anything else", () => {
+    expect(freeTrialDays("14")).toBe(14)
+    expect(freeTrialDays(" 7 ")).toBe(7)
+    for (const v of [undefined, "", "0", "abc", "-1", "1.5", "14 hari", "1000"]) expect(freeTrialDays(v)).toBe(0)
+  })
+
+  it("says Coba gratis 14 hari only when there is a trial", () => {
+    expect(trialLabel(14)).toBe("Coba gratis 14 hari")
+    expect(trialLabel(0)).toBeNull()
+  })
+})
+
+describe("hero", () => {
+  const html = (trialDays: number) => renderToStaticMarkup(createElement(Hero, { trialDays }))
+
+  it("says Coba gratis 14 hari when the trial is on", () => {
+    expect(html(14)).toContain("Coba gratis 14 hari")
+  })
+
+  it("is unchanged without a trial", () => {
+    expect(html(0)).not.toContain("Coba gratis")
+    expect(html(0)).toContain("Beta terbuka")
+  })
+
+  it("has no em or en dash", () => {
+    expect(html(14)).not.toMatch(/[–—]/)
   })
 })

@@ -138,7 +138,7 @@ const billingTick = billing
   : null;
 // Automatic waiting list: invites the oldest waiting entry whenever a free beta slot opens. Needs the free slots and email.
 const waitlistInviter = customer && config.freeBetaSlots > 0
-  ? new WaitlistInviter({ prisma, mailer, logger, slots: config.freeBetaSlots, placement, registerUrl: `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/register` })
+  ? new WaitlistInviter({ prisma, mailer, logger, slots: config.freeBetaSlots, placement, trialDays: config.freeTrialDays, retentionDays: config.freeRetentionDays, registerUrl: `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/register` })
   : null;
 // Captcha on the public waiting-list form (the same Turnstile widget as the dashboard sign-up).
 const captcha = config.turnstileSecret ? createTurnstileVerifier({ secret: config.turnstileSecret }) : null;

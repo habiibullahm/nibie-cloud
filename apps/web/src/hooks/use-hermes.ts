@@ -112,6 +112,12 @@ export function errorMessage(e: unknown, t: T = (s) => translate(currentLang(), 
     if (e.code === "subscription_not_changeable") {
       return t("This subscription cannot change plan right now.")
     }
+    if (e.code === "free_trial_ended") {
+      return t("Your free trial has ended. Choose a paid plan to keep this instance running.")
+    }
+    if (e.code === "free_trial_used") {
+      return t("This account has already used its free trial. Choose a paid plan to continue.")
+    }
     return e.message
   }
   // Not from the API client (a bug in the page, or the sign-in library): name the error so support can tell them apart.

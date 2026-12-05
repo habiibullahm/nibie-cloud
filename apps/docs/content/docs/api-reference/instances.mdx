@@ -13,7 +13,9 @@ description: Membuat, melihat, dan mengatur siklus hidup instance Hermes.
   "status": "ACTIVE",
   "statusReason": null,
   "accessUrl": null,
-  "createdAt": "2026-11-12T10:00:00.000Z"
+  "createdAt": "2026-11-12T10:00:00.000Z",
+  "trialEndsAt": null,
+  "trialDataUntil": null
 }
 ```
 
@@ -25,6 +27,8 @@ description: Membuat, melihat, dan mengatur siklus hidup instance Hermes.
 | `statusReason` | Alasan yang tidak sensitif bila ada masalah, atau `null`. |
 | `accessUrl` | URL akses. Sementara masih alamat lokal sampai ingress subdomain tersedia, jadi jangan tampilkan ke pengguna sebagai URL sungguhan. |
 | `createdAt` | Waktu dibuat (ISO 8601). |
+| `trialEndsAt` | Uji coba gratis: kapan instance dihentikan (ISO 8601), atau `null` bila tidak ada uji coba (instance berbayar). |
+| `trialDataUntil` | Uji coba gratis: kapan data instance yang sudah dihentikan dihapus permanen (ISO 8601), atau `null`. Memilih paket berbayar sebelum waktu ini menjalankan kembali instance yang sama. |
 
 Nilai `status` di API memakai huruf besar: `PENDING`, `PROVISIONING`, `CONFIGURING`, `STARTING`,
 `ACTIVE`, `DEGRADED`, `STOPPING`, `STOPPED`, `FAILED`, `DELETING`, `DELETED`. `CONFIGURING` adalah tahap singkat
@@ -58,6 +62,7 @@ setelah pembayaran terverifikasi, lewat [langganan](/api-reference/langganan).
 | `403 provisioning_not_enabled` | `planId` bukan paket beta gratis, atau beta gratis sedang tidak dibuka. |
 | `409 beta_full` | Slot beta gratis habis. Masuk daftar tunggu di cloud.nibie.app. Undangan yang masih berlaku menyimpan slot untukmu. |
 | `409 capacity_full` | Server sedang penuh. Coba lagi nanti. |
+| `409 free_trial_used` | Akunmu sudah memakai satu uji coba gratisnya, juga bila instance-nya sudah dihapus. Pilih paket berbayar. |
 | `409 instance_limit_reached` | Akunmu sudah mencapai batas jumlah instance. |
 | `429 rate_limited` | Lebih dari 5 permintaan membuat instance dalam 10 menit. |
 
@@ -107,5 +112,9 @@ sama, kamu juga mendapat `409 conflict`.
 Untuk instance berbayar yang langganannya di-suspend, `start` dan `restart` mendapat
 `409 subscription_suspended`. Instance itu kembali hanya lewat perpanjangan. Menghapus instance berbayar ikut
 mengakhiri langganannya.
+
+Untuk instance gratis yang uji cobanya sudah berakhir, `start` dan `restart` mendapat `409 free_trial_ended`.
+Instance itu kembali lewat [upgrade ke paket berbayar](/api-reference/langganan), dengan datanya, sampai
+`trialDataUntil`.
 
 Mengakses instance tenant lain pada semua endpoint di atas selalu menghasilkan `404`.

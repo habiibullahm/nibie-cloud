@@ -35,6 +35,10 @@ export interface Instance {
   statusReason: string | null
   accessUrl: string | null
   createdAt: string
+  /** Free trial: when the instance is stopped (ISO). Null: no trial. */
+  trialEndsAt: string | null
+  /** Free trial: when the kept data of a stopped trial is deleted (ISO). Null: no trial. */
+  trialDataUntil: string | null
 }
 
 export interface InstanceStatusView {

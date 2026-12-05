@@ -32,6 +32,9 @@ export interface WaitlistInviterDeps {
   slots: number;
   /** Where the invitation sends the person, e.g. `https://cloud.nibie.app/dashboard/register`. */
   registerUrl: string;
+  /** `FREE_TRIAL_DAYS` and `FREE_RETENTION_DAYS`, so the invitation says how long the free instance runs. */
+  trialDays?: number;
+  retentionDays?: number;
   now?: () => Date;
   /** `run()` does nothing when called again sooner than this (the scheduler ticks every 15 s). Default 1 minute. */
   minIntervalMs?: number;
@@ -126,7 +129,7 @@ export class WaitlistInviter {
     for (const e of claimed) {
       let sent = false;
       try {
-        await mailer.send({ to: e.email, ...renderWaitlistInvite({ name: e.name, claimUntil: expiresAt, registerUrl: this.d.registerUrl }) });
+        await mailer.send({ to: e.email, ...renderWaitlistInvite({ name: e.name, claimUntil: expiresAt, registerUrl: this.d.registerUrl, ...(this.d.trialDays ? { trialDays: this.d.trialDays } : {}), ...(this.d.retentionDays !== undefined ? { retentionDays: this.d.retentionDays } : {}) }) });
         sent = true;
       } catch (err) {
         logger.warn({ errName: (err as Error).name }, 'waiting list invitation not sent');

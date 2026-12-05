@@ -59,6 +59,31 @@ export default function SyaratLayananPage() {
           </ul>
         </section>
         <section>
+          <h2>3a. Uji coba gratis</h2>
+          <ul>
+            <li>
+              Instance pada paket gratis berjalan selama 14 hari sejak dibuat. Setiap akun mendapat satu uji coba gratis,
+              termasuk bila instance-nya kamu hapus sebelum waktunya.
+            </li>
+            <li>
+              Setelah 14 hari, instance dihentikan. Data di dalamnya tetap kami simpan 14 hari lagi. Selama masa itu kamu
+              dapat memilih paket berbayar, lalu instance yang sama berjalan kembali dengan datanya.
+            </li>
+            <li>
+              Bila sampai akhir masa penyimpanan itu kamu tidak memilih paket berbayar, instance dan datanya dihapus
+              permanen dan tidak dapat dipulihkan.
+            </li>
+            <li>
+              Kami mengirim pengingat lewat email sebelum uji coba berakhir dan sebelum data dihapus. Pengingat bukan
+              syarat berlakunya aturan ini.
+            </li>
+            <li>
+              Instance gratis yang sudah ada sebelum aturan ini berlaku berakhir pada satu tanggal yang kami umumkan lewat
+              email, paling sedikit 14 hari sebelum tanggal itu.
+            </li>
+          </ul>
+        </section>
+        <section>
           <h2>4. Refund</h2>
           <p>
             Refund diatur dalam <a href="/kebijakan-refund">Kebijakan Refund</a>, yang menjadi bagian dari syarat ini.

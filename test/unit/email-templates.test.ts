@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, renderBetaInvite, renderEmail, renderWaitlistConfirm, type EmailKind } from '../../src/modules/billing/email-templates.js';
+import { escapeHtml, renderBetaInvite, renderEmail, renderWaitlistConfirm, renderWaitlistInvite, type EmailKind } from '../../src/modules/billing/email-templates.js';
 
 const ctx = {
   instanceName: 'Bot <script>alert(1)</script> "x"',
@@ -122,6 +122,22 @@ describe('renderWaitlistConfirm', () => {
     expect(m.html).toContain('href="https://cloud.example.test/daftar-tunggu/konfirmasi#t=abc"');
     expect(m.text).toMatch(/^Konfirmasi email Anda\n\nHalo,\n/);
     expect(m.text).toContain('WIB');
+  });
+});
+
+describe('renderWaitlistInvite', () => {
+  const base = { name: 'Sari', claimUntil: new Date('2026-12-31T05:00:00.000Z'), registerUrl: 'https://cloud.example.test/dashboard/register' };
+
+  it('is unchanged without a trial', () => {
+    expect(renderWaitlistInvite(base).text).not.toContain('uji coba');
+  });
+
+  it('says how long the free instance runs and what happens after, when there is a trial', () => {
+    const m = renderWaitlistInvite({ ...base, trialDays: 14, retentionDays: 14 });
+    expect(m.text).toContain('14 hari');
+    expect(m.text).toContain('dihentikan');
+    expect(m.text).toContain('disimpan 14 hari lagi');
+    expect(`${m.subject}${m.text}${m.html}`).not.toMatch(/[–—]/);
   });
 });
 

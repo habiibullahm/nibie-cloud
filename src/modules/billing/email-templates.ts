@@ -193,6 +193,9 @@ export interface WaitlistInviteContext {
   claimUntil: Date;
   /** Where to register, e.g. `https://cloud.nibie.app/dashboard/register`. */
   registerUrl: string;
+  /** `FREE_TRIAL_DAYS` and `FREE_RETENTION_DAYS`: when the trial is on (> 0) the mail says how long the free instance runs. */
+  trialDays?: number;
+  retentionDays?: number;
 }
 
 export interface WaitlistConfirmContext {
@@ -228,6 +231,9 @@ export function renderWaitlistInvite(ctx: WaitlistInviteContext): RenderedEmail 
       'Satu slot beta gratis Nibie Cloud sekarang kosong dan kami simpan untuk Anda.',
       `Daftar dengan alamat email ini sebelum ${fmtDate(ctx.claimUntil)}. Setelah itu slot diberikan ke orang berikutnya di daftar tunggu.`,
       'Setelah masuk, buat instance Hermes Anda dengan paket Beta Preview (gratis).',
+      ...(ctx.trialDays && ctx.trialDays > 0
+        ? [`Paket gratis berupa uji coba ${ctx.trialDays} hari sejak instance dibuat. Setelah itu instance dihentikan dan datanya disimpan ${ctx.retentionDays ?? 14} hari lagi. Pilih paket berbayar dalam masa itu untuk menjalankan instance yang sama kembali. Setiap akun mendapat satu uji coba.`]
+        : []),
     ],
     button: 'Daftar sekarang',
   }, ctx.registerUrl);
