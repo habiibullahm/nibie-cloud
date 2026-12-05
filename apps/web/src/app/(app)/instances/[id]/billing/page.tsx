@@ -41,7 +41,6 @@ import {
   canCancelRenewal,
   canRenew,
   firstChargeIdr,
-  firstMonthText,
   payableUrl,
   paymentText,
   pendingUpgradeOf,

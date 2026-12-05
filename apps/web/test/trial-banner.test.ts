@@ -14,7 +14,7 @@ const iso = (days: number) => new Date(NOW + days * DAY).toISOString()
 
 const FREE: Plan = {
   id: "plan-free", slug: "free", name: "Free", cpuMillis: 500, memoryMb: 1024, storageMb: 5120, pids: 256,
-  backupRetentionDays: null, customDomain: null, monthlyPriceIdr: null, includedCreditUsd: null, available: true,
+  backupRetentionDays: null, customDomain: null, monthlyPriceIdr: null, firstMonthPriceIdr: null, includedCreditUsd: null, available: true,
 }
 const KREDIT: Plan = { ...FREE, id: "plan-kredit", slug: "hosting-kredit", name: "Hosting + Kredit AI", monthlyPriceIdr: 50_000, includedCreditUsd: 2 }
 const HOSTING: Plan = { ...FREE, id: "plan-hosting", slug: "hosting", name: "Hosting", monthlyPriceIdr: 25_000 }

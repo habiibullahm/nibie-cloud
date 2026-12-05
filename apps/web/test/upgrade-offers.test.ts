@@ -16,6 +16,7 @@ const FREE: Plan = {
   backupRetentionDays: null,
   customDomain: null,
   monthlyPriceIdr: null,
+  firstMonthPriceIdr: null,
   includedCreditUsd: null,
   available: true,
 }
