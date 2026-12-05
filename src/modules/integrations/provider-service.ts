@@ -79,11 +79,15 @@ export class ProviderService {
     return this.store(tenantId, instanceId, { kind: 'NIBIEROUTER', baseUrl: NIBIEROUTER_BASE_URL, model, apiKey });
   }
 
-  /** The NibieRouter models this instance may choose. A free plan with no AI balance gets the free models only. */
-  async models(tenantId: string, instanceId: string): Promise<{ freeOnly: boolean; models: CatalogModel[] }> {
+  /**
+   * The NibieRouter models this instance may choose. A free plan with no AI balance gets the free models only;
+   * the paid ones come back as `locked` (shown, never usable) so the dashboard can offer the upgrade. `locked` is
+   * empty whenever `freeOnly` is false.
+   */
+  async models(tenantId: string, instanceId: string): Promise<{ freeOnly: boolean; models: CatalogModel[]; locked: CatalogModel[] }> {
     const freeOnly = await this.freeModelsOnly(tenantId, instanceId);
     const all = await this.catalog().list();
-    return { freeOnly, models: freeOnly ? all.filter((m) => m.free) : all };
+    return { freeOnly, models: freeOnly ? all.filter((m) => m.free) : all, locked: freeOnly ? all.filter((m) => !m.free) : [] };
   }
 
   /**

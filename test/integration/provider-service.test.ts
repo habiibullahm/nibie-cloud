@@ -211,12 +211,12 @@ describe('ProviderService', () => {
 
     it('lists the free models only on a free plan without AI balance, and every model on a paid one or with AI balance', async () => {
       const inst = await routerInstance();
-      expect(await routerSvc.models(s.tenant.id, inst.id)).toEqual({ freeOnly: true, models: [FREE] });
+      expect(await routerSvc.models(s.tenant.id, inst.id)).toEqual({ freeOnly: true, models: [FREE], locked: [PAID] });
       const withBalance = new ProviderService({ prisma, secrets, logger: createLogger({ level: 'silent' }), fetcher, catalog: { list: async () => [FREE, PAID] }, hasAiBalance: async () => true });
-      expect(await withBalance.models(s.tenant.id, inst.id)).toEqual({ freeOnly: false, models: [FREE, PAID] });
+      expect(await withBalance.models(s.tenant.id, inst.id)).toEqual({ freeOnly: false, models: [FREE, PAID], locked: [] });
       expect(await withBalance.setModel(s.tenant.id, inst.id, PAID.id)).toMatchObject({ model: PAID.id, restartRequired: true });
       await paidPlan();
-      expect(await routerSvc.models(s.tenant.id, inst.id)).toEqual({ freeOnly: false, models: [FREE, PAID] });
+      expect(await routerSvc.models(s.tenant.id, inst.id)).toEqual({ freeOnly: false, models: [FREE, PAID], locked: [] });
     });
 
     it('a free plan cannot choose a paid model, and nothing changes', async () => {
