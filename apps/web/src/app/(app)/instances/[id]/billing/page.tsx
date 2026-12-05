@@ -23,6 +23,7 @@ import { PayButton, usePay } from "@/components/app/pay-button"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
 import { PlanChangeSection } from "./plan-change-section"
 import {
+  useAiAccount,
   useApiMode,
   useInstance,
   usePlans,
@@ -44,10 +45,13 @@ import {
   pendingUpgradeOf,
   subscriptionOfInstance,
 } from "@/lib/billing"
-import { formatCpu, formatDate, formatMb, formatPriceIdr } from "@/lib/format"
+import { formatDate, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { creditValueIdr } from "@/lib/credit-value"
+import { upsellPlan } from "@/lib/upsell-plan"
 import { useInstanceId } from "../instance-frame"
+import { UpgradeCard } from "./upgrade-card"
 
 export default function BillingPage() {
   const t = useT()
@@ -209,12 +213,13 @@ export default function BillingPage() {
  */
 function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans: Plan[]; pending: BillingSubscription | null }) {
   const t = useT()
-  const lang = useLang()
   const upgrade = useUpgrade()
   const { pay, covers, paying, confirm } = usePay()
   // One key per plan for this visit: a double click replays the same invoice, another plan is a new request.
   const [visit] = useState(() => crypto.randomUUID())
   const forSale = plans.filter((p) => p.monthlyPriceIdr !== null)
+  const recommended = upsellPlan(plans)
+  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
   const pendingUrl = pending ? payableUrl(pending.latestPayment) : null
 
   return (
@@ -253,39 +258,32 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
         ) : (
           <ul className="grid gap-4 md:grid-cols-3">
             {forSale.map((p) => (
-              <li key={p.id} className="grid gap-3 rounded-md border bg-card p-4">
-                <span className="type-label">{p.name}</span>
-                <p className="type-mono text-muted-foreground">
-                  {formatCpu(p.cpuMillis)} · {formatMb(p.memoryMb)} · {formatMb(p.storageMb)}
-                </p>
-                <p className="text-muted-foreground">
-                  {t("{price} per 30 days", { price: formatPriceIdr(p.monthlyPriceIdr, lang) })}
-                  {p.includedCreditUsd ? ` · ${t("includes US${amount} AI credit every month", { amount: p.includedCreditUsd })}` : ""}
-                </p>
-                <Button
-                  variant="outline"
-                  className="mt-auto"
-                  disabled={!p.available || upgrade.isPending || paying}
-                  onClick={() =>
-                    pay({
-                      amountIdr: p.monthlyPriceIdr,
-                      purpose: t("Upgrade to {plan}", { plan: p.name }),
-                      warning: pendingUrl && pending && pending.planId !== p.id
-                        ? t("This replaces the open invoice for {name}.", { name: pending.planName })
-                        : undefined,
-                      create: async () => (await upgrade.mutateAsync({ instanceId, planId: p.id, idempotencyKey: `${visit}:${p.id}` })).payment,
-                    })
-                  }
-                >
-                  {!p.available
+              <UpgradeCard
+                key={p.id}
+                plan={p}
+                recommended={p.id === recommended?.id}
+                creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)}
+                disabled={!p.available || upgrade.isPending || paying}
+                label={
+                  !p.available
                     ? t("Not available yet")
                     : (upgrade.isPending || paying) && upgrade.variables?.planId === p.id
                       ? t("Preparing payment…")
                       : covers(p.monthlyPriceIdr)
                         ? t("Upgrade to {plan} from balance", { plan: p.name })
-                        : t("Upgrade to {plan}", { plan: p.name })}
-                </Button>
-              </li>
+                        : t("Upgrade to {plan}", { plan: p.name })
+                }
+                onUpgrade={() =>
+                  pay({
+                    amountIdr: p.monthlyPriceIdr,
+                    purpose: t("Upgrade to {plan}", { plan: p.name }),
+                    warning: pendingUrl && pending && pending.planId !== p.id
+                      ? t("This replaces the open invoice for {name}.", { name: pending.planName })
+                      : undefined,
+                    create: async () => (await upgrade.mutateAsync({ instanceId, planId: p.id, idempotencyKey: `${visit}:${p.id}` })).payment,
+                  })
+                }
+              />
             ))}
           </ul>
         )}

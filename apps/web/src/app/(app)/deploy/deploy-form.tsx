@@ -12,18 +12,21 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
 import { ModelUpsell } from "@/components/app/model-upsell"
+import { CreditValueLine, RecommendedBadge } from "@/components/app/plan-offer"
 import { RouterModelList } from "@/components/app/router-model-list"
 import { KeyValue } from "@/components/app/key-value"
 import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
-import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions, useWallet } from "@/hooks/use-hermes"
+import { errorMessage, useAiAccount, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions, useWallet } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
+import { creditValueIdr } from "@/lib/credit-value"
 import { formatCpu, formatMb, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { upsellPlan } from "@/lib/upsell-plan"
 import { keyForBody, type KeySlot } from "./idempotency-key"
 import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
@@ -63,6 +66,8 @@ export function DeployForm() {
   const plan = openPlans.find((p) => p.id === (planId || openPlans[0]?.id))
   const aiModels = useAiModels(plan?.id)
   const wallet = useWallet()
+  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
+  const recommendedPlan = upsellPlan(plans.data)
   const locked = aiModels.data?.locked ?? []
   const [model, setModel] = useState("")
   const chosenModel = keepModel(model, aiModels.isError ? undefined : aiModels.data?.models)
@@ -205,6 +210,7 @@ export function DeployForm() {
                     <span className="flex items-start justify-between gap-2">
                       <span className="type-label text-foreground">{p.name}</span>
                       {p.available ? null : <Badge variant="outline">{t("Out of stock")}</Badge>}
+                      {p.available && p.id === recommendedPlan?.id ? <RecommendedBadge /> : null}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">
@@ -216,6 +222,7 @@ export function DeployForm() {
                         {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: p.includedCreditUsd })}
                       </span>
                     ) : null}
+                    <CreditValueLine plan={p} creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)} />
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-2">
                       <dt className="text-muted-foreground">CPU</dt>
                       <dd className="type-mono">{formatCpu(p.cpuMillis)}</dd>

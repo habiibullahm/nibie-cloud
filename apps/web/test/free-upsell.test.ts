@@ -90,6 +90,79 @@ describe("FreeUpsell", () => {
         instanceId: "inst-1",
         planId: FREE_PLAN.id,
         plans: [FREE_PLAN, soldOut],
+        credit: null,
+      })
+    )
+    expect(html).toBe("")
+  })
+
+  it("shows the AI credit offer with the server minimum", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        FixedLang,
+        { value: "en" },
+        createElement(FreeUpsell, {
+          instanceId: "inst-1",
+          planId: FREE_PLAN.id,
+          plans: [FREE_PLAN, KREDIT_PLAN],
+          credit: { minIdr: 10_000 },
+        })
+      )
+    )
+    expect(html).toContain("10.000")
+    expect(html).toContain('href="/billing#ai-credit"')
+    expect(html).toContain("Buy AI credit")
+    expect(html).toContain("See paid plans")
+  })
+
+  it("shows only the AI credit offer when Kredit is sold out", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        FixedLang,
+        { value: "en" },
+        createElement(FreeUpsell, {
+          instanceId: "inst-1",
+          planId: FREE_PLAN.id,
+          plans: [FREE_PLAN, { ...KREDIT_PLAN, available: false }],
+          credit: { minIdr: 10_000 },
+        })
+      )
+    )
+    expect(html).toContain("Buy AI credit")
+    expect(html).not.toContain("See paid plans")
+  })
+
+  it("shows only the plan offer without a credit offer", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        FixedLang,
+        { value: "en" },
+        createElement(FreeUpsell, { instanceId: "inst-1", planId: FREE_PLAN.id, plans: [FREE_PLAN, KREDIT_PLAN], credit: null })
+      )
+    )
+    expect(html).toContain("See paid plans")
+    expect(html).not.toContain("Buy AI credit")
+  })
+
+  it("renders nothing on a paid instance even with a credit offer", () => {
+    const html = renderToStaticMarkup(
+      createElement(FreeUpsell, {
+        instanceId: "inst-1",
+        planId: PAID_PLAN.id,
+        plans: [FREE_PLAN, PAID_PLAN, KREDIT_PLAN],
+        credit: { minIdr: 10_000 },
+      })
+    )
+    expect(html).toBe("")
+  })
+
+  it("renders nothing when neither offer exists", () => {
+    const html = renderToStaticMarkup(
+      createElement(FreeUpsell, {
+        instanceId: "inst-1",
+        planId: FREE_PLAN.id,
+        plans: [FREE_PLAN, { ...KREDIT_PLAN, available: false }],
+        credit: null,
       })
     )
     expect(html).toBe("")
@@ -115,11 +188,13 @@ describe("FreeUpsell", () => {
           instanceId: "inst-1",
           planId: FREE_PLAN.id,
           plans: [FREE_PLAN, KREDIT_PLAN],
+          credit: { minIdr: 10_000 },
         })
       )
     )
     expect(html).toContain("Paket gratis memakai model AI gratis")
     expect(html).toContain("US$2 setiap bulan")
     expect(html).toContain("Lihat paket berbayar")
+    expect(html).toContain("Beli kredit AI")
   })
 })

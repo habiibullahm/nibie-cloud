@@ -54,9 +54,9 @@ describe("ModelUpsell", () => {
 
   it("adds the AI credit link only when the wallet is on", () => {
     const html = render({ plans: [FREE_PLAN, KREDIT_PLAN], walletOn: true, planAction: { href: "/instances/inst-1/billing" } })
-    expect(html).toContain('href="/billing"')
+    expect(html).toContain('href="/billing#ai-credit"')
     expect(html).toContain("Buy AI credit")
-    expect(render({ plans: [FREE_PLAN], walletOn: true })).toContain('href="/billing"')
+    expect(render({ plans: [FREE_PLAN], walletOn: true })).toContain('href="/billing#ai-credit"')
   })
 
   it("falls back to the plain sentence when Kredit is sold out and the wallet is off", () => {

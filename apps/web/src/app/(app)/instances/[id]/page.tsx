@@ -9,7 +9,7 @@ import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { ProvisionProgress } from "@/components/app/provision-progress"
 import { FreeUpsell } from "@/components/app/free-upsell"
-import { useApiMode, useEvents, useInstance, usePlans, useProvider, useSubscriptions, useTelegram } from "@/hooks/use-hermes"
+import { useAiAccount, useApiMode, useEvents, useInstance, usePlans, useProvider, useSubscriptions, useTelegram, useWallet } from "@/hooks/use-hermes"
 import { isTransitional, presentStatus, provisionStepIndex } from "@/lib/api/status"
 import { billingNotice, subscriptionOfInstance } from "@/lib/billing"
 import type { Instance } from "@/lib/api/types"
@@ -21,6 +21,10 @@ export default function OverviewPage() {
   const id = useInstanceId()
   const { data: instance } = useInstance(id)
   const plans = usePlans()
+  const wallet = useWallet().data
+  const ai = useAiAccount().data
+  // Paid models unlock while there is AI balance, so a customer who already has some is not offered the first purchase.
+  const credit = wallet && ai?.buy && !(ai.balanceUsd > 0) ? { minIdr: ai.buy.minIdr } : null
   if (!instance) return <Skeleton className="h-64 bg-card" />
 
   const provisioning = provisionStepIndex(instance.status) >= 0 && instance.status !== "ACTIVE" && instance.status !== "DEGRADED"
@@ -38,7 +42,7 @@ export default function OverviewPage() {
           </CardContent>
         </Card>
       ) : null}
-      <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} className="lg:col-span-2" />
+      <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
       <StatusCard instance={instance} />
       <HealthCard instance={instance} />
       <EventsCard instance={instance} />

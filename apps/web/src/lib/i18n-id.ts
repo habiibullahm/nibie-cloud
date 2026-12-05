@@ -654,4 +654,12 @@ export const ID: Record<string, string> = {
   "Locked paid models": "Model berbayar terkunci",
   Locked: "Terkunci",
   "and {n} more paid models": "dan {n} model berbayar lainnya",
+
+  // Upgrade offers
+  "Or start small: buy AI credit from {min} with your wallet. That covers hundreds of messages on fast models, and paid models unlock while you have AI balance.":
+    "Atau mulai kecil: beli kredit AI mulai dari {min} dari saldo Nibie Cloud kamu. Cukup untuk ratusan pesan di model cepat, dan model berbayar terbuka selama kamu punya saldo AI.",
+  "Recommended to start": "Disarankan untuk mulai",
+  "US${credit} AI credit is worth about {creditIdr}.": "Kredit AI US${credit} senilai sekitar {creditIdr}.",
+  "US${credit} AI credit is worth about {creditIdr}, so hosting costs about {hostingIdr}.":
+    "Kredit AI US${credit} senilai sekitar {creditIdr}, jadi hosting hanya sekitar {hostingIdr}.",
 }
