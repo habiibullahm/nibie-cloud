@@ -45,7 +45,7 @@ import {
   pendingUpgradeOf,
   subscriptionOfInstance,
 } from "@/lib/billing"
-import { formatCpu, formatDate, formatMb, formatPriceIdr } from "@/lib/format"
+import { formatDate, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { creditValueIdr } from "@/lib/credit-value"
@@ -213,7 +213,6 @@ export default function BillingPage() {
  */
 function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans: Plan[]; pending: BillingSubscription | null }) {
   const t = useT()
-  const lang = useLang()
   const upgrade = useUpgrade()
   const { pay, covers, paying, confirm } = usePay()
   // One key per plan for this visit: a double click replays the same invoice, another plan is a new request.
