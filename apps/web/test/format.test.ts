@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatPriceIdr } from "@/lib/format"
+import { formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import {
   formatBytesId,
   formatDateTimeId,
@@ -13,6 +13,19 @@ import {
 describe("customer price", () => {
   it("shows a plan without a price as free during the beta", () => {
     expect(formatPriceIdr(null)).toBe("Free during the beta")
+  })
+})
+
+describe("USD amounts", () => {
+  it("uses a decimal comma in Indonesian and a point in English", () => {
+    expect(formatUsdAmount(1.5, "id")).toBe("1,5")
+    expect(formatUsdAmount(1.5, "en")).toBe("1.5")
+  })
+
+  it("drops trailing zeros and keeps at most 2 decimals", () => {
+    expect(formatUsdAmount(2, "id")).toBe("2")
+    expect(formatUsdAmount(2, "en")).toBe("2")
+    expect(formatUsdAmount(1.256, "en")).toBe("1.26")
   })
 })
 
