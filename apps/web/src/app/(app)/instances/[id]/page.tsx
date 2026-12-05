@@ -9,6 +9,7 @@ import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { ProvisionProgress } from "@/components/app/provision-progress"
 import { FreeUpsell } from "@/components/app/free-upsell"
+import { TrialBanner } from "@/components/app/trial-banner"
 import { useAiAccount, useApiMode, useEvents, useInstance, usePlans, useProvider, useSubscriptions, useTelegram, useWallet } from "@/hooks/use-hermes"
 import { isTransitional, presentStatus, provisionStepIndex } from "@/lib/api/status"
 import { billingNotice, subscriptionOfInstance } from "@/lib/billing"
@@ -42,6 +43,7 @@ export default function OverviewPage() {
           </CardContent>
         </Card>
       ) : null}
+      <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
       <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
       <StatusCard instance={instance} />
       <HealthCard instance={instance} />

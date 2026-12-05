@@ -184,6 +184,8 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       statusReason: reason,
       accessUrl: running ? `https://${name}.hermes.example` : null,
       createdAt: iso(ageMs),
+      trialEndsAt: null,
+      trialDataUntil: null,
     }
     const events: InstanceEvent[] = [
       { type: "provision_requested", message: "Deployment requested", createdAt: iso(ageMs) },
@@ -364,6 +366,8 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
           statusReason: null,
           accessUrl: null,
           createdAt: iso(),
+          trialEndsAt: null,
+          trialDataUntil: null,
         },
         meta: { planId: plan.id, regionId: "jkt-1", runtime: "runc", image: "hermes-agent:2026.11" },
         events: [{ type: "provision_requested", message: "Deployment requested", createdAt: iso() }],

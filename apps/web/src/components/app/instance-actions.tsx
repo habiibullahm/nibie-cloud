@@ -19,8 +19,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { Instance } from "@/lib/api/types"
 import { allowedActions, runtimeReachable } from "@/lib/api/status"
-import { useApiMode, useInstanceAction } from "@/hooks/use-hermes"
+import { useApiMode, useInstanceAction, usePlans } from "@/hooks/use-hermes"
 import { useT } from "@/lib/i18n"
+import { cheapestPlan, trialEnded } from "@/lib/trial"
 
 /** Restart, stop/start, open console, delete. Buttons that are not allowed are hidden, not faked. */
 export function InstanceActions({
@@ -39,6 +40,8 @@ export function InstanceActions({
   const confirm = useActionConfirmation()
   const [deleting, setDeleting] = useState(false)
   const busy = action.isPending
+  const ended = trialEnded(instance)
+  const offer = cheapestPlan(usePlans().data)
   // The console has no backend yet: in customer mode it would open sample data, so the button is not shown.
   const consoleAvailable = useApiMode() !== "customer"
 
@@ -53,7 +56,16 @@ export function InstanceActions({
         </Button>
       ) : null}
       {/* Secondary like Restart and Stop: the page's one terracotta button belongs to its main task (Connect Telegram, Renew now). */}
-      {allowed.has("start") && !suspended ? (
+      {/* An ended free trial comes back only through a paid plan (the backend answers free_trial_ended), so the button is the way there. */}
+      {ended && (allowed.has("start") || allowed.has("restart")) ? (
+        <Button asChild variant="secondary">
+          <Link href={`/instances/${instance.id}/billing`}>
+            <Play aria-hidden="true" />
+            {offer ? t("Continue with {plan}", { plan: offer.name }) : t("See paid plans")}
+          </Link>
+        </Button>
+      ) : null}
+      {allowed.has("start") && !suspended && !ended ? (
         <Button variant="secondary" disabled={busy} onClick={() => confirm({
           title: t("Start instance?"),
           description: t("Start Hermes on {name}.", { name: instance.name }),
@@ -64,7 +76,7 @@ export function InstanceActions({
           {t("Start")}
         </Button>
       ) : null}
-      {allowed.has("restart") ? (
+      {allowed.has("restart") && !ended ? (
         <Button variant="secondary" disabled={busy} onClick={() => confirm({
           title: t("Restart instance?"),
           description: t("{name} will be unavailable for a moment while Hermes restarts. Active sessions are interrupted.", { name: instance.name }),

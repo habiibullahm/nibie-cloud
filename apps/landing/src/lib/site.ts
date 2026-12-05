@@ -52,6 +52,22 @@ export function freeBetaOpen(raw: string | undefined = process.env.NEXT_PUBLIC_F
   return raw?.trim().toLowerCase() === "true"
 }
 
+/**
+ * Free trial length shown on the page, in days. Build variable NEXT_PUBLIC_FREE_TRIAL_DAYS, set to the same value as the
+ * backend's FREE_TRIAL_DAYS when that is switched on; unset or invalid is 0, which keeps the page as it was. Changing it
+ * needs a rebuild.
+ */
+export function freeTrialDays(raw: string | undefined = process.env.NEXT_PUBLIC_FREE_TRIAL_DAYS): number {
+  const v = raw?.trim() ?? ""
+  if (!/^\d{1,3}$/.test(v)) return 0
+  return Number(v)
+}
+
+/** "Coba gratis 14 hari", or null when there is no trial. */
+export function trialLabel(days: number): string | null {
+  return days > 0 ? `Coba gratis ${days} hari` : null
+}
+
 /** Public counter endpoint, or null when the API address is not configured (the page then shows no number). */
 export function betaSlotsUrl(raw: string | undefined = process.env.NEXT_PUBLIC_API_URL): string | null {
   const base = raw?.trim().replace(/\/+$/, "") ?? ""

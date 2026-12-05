@@ -5,9 +5,18 @@ type Db = PrismaClient | Prisma.TransactionClient;
 /** An entry that failed to receive its invitation this many times is skipped by the queue. */
 export const MAX_INVITE_FAILURES = 3;
 
-/** Instances (any state but DELETED) on a plan without a price. The unpriced plan is the free plan; nothing else is free. */
-export async function freeBetaUsed(db: Db): Promise<number> {
-  return db.instance.count({ where: { status: { not: 'DELETED' }, plan: { monthlyPriceIdr: null } } });
+/**
+ * Instances (any state but DELETED) on a plan without a price. The unpriced plan is the free plan; nothing else is free.
+ * A free instance whose trial has ended (`trialEndsAt` passed) no longer holds a slot: it is stopped, and the slot goes to
+ * the waiting list while its data is kept.
+ */
+export async function freeBetaUsed(db: Db, now: Date): Promise<number> {
+  return db.instance.count({
+    where: {
+      status: { not: 'DELETED' }, plan: { monthlyPriceIdr: null },
+      OR: [{ trialEndsAt: null }, { trialEndsAt: { gt: now } }],
+    },
+  });
 }
 
 /**
@@ -23,7 +32,8 @@ export async function reservedInvites(db: Db, now: Date): Promise<number> {
         JOIN "TenantMember" m ON m."userId" = u."id"
         JOIN "Instance" i ON i."tenantId" = m."tenantId"
         JOIN "Plan" p ON p."id" = i."planId"
-        WHERE lower(u."email") = e."email" AND i."status" <> 'DELETED' AND p."monthlyPriceIdr" IS NULL)`;
+        WHERE lower(u."email") = e."email" AND i."status" <> 'DELETED' AND p."monthlyPriceIdr" IS NULL
+          AND (i."trialEndsAt" IS NULL OR i."trialEndsAt" > ${now}))`;
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -50,7 +60,7 @@ export async function freeBetaRemaining(db: Db, slots: number, o: BetaCountOptio
   if (slots <= 0) return 0;
   const now = o.now ?? new Date();
   const [used, reserved, waiting] = await Promise.all([
-    freeBetaUsed(db),
+    freeBetaUsed(db, now),
     reservedInvites(db, now),
     o.queueFirst ? db.waitlistEntry.count({ where: { status: 'WAITING', inviteFailures: { lt: MAX_INVITE_FAILURES } } }) : Promise.resolve(0),
   ]);

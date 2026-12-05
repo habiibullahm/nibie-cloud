@@ -1,6 +1,6 @@
 import type { Logger } from '../../shared/logger.js';
 import type { InstanceOp, JobQueue } from '../jobs/types.js';
-import { decideOp, toView, type InstanceService, type InstanceView, type ProvisionInput } from './instance-service.js';
+import { decideOp, type InstanceService, type InstanceView, type ProvisionInput } from './instance-service.js';
 
 export interface CommandResult {
   instance: InstanceView;
@@ -19,14 +19,14 @@ export class InstanceCommands {
     const { service, queue, logger } = this.d;
     if (!queue) return { instance: await service.provision(input), jobId: null };
     const { instance, needsRun } = await service.createProvisioning(input);
-    if (!needsRun) return { instance: toView(instance), jobId: null };
+    if (!needsRun) return { instance: service.view(instance), jobId: null };
     try {
       const { jobId } = await queue.enqueue({ op: 'provision', tenantId: instance.tenantId, instanceId: instance.id });
-      return { instance: toView(instance), jobId };
+      return { instance: service.view(instance), jobId };
     } catch (e) {
       // The PENDING row is the durable intent: the sweeper enqueues it once Redis is back.
       logger.warn({ instanceId: instance.id, errName: (e as Error).name }, 'provision accepted without a job; sweeper will enqueue it');
-      return { instance: toView(instance), jobId: null };
+      return { instance: service.view(instance), jobId: null };
     }
   }
 

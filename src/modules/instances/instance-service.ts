@@ -1,5 +1,5 @@
 import type { Instance, InstanceStatus, Plan, Prisma, PrismaClient } from '@prisma/client';
-import { CapacityFullError, ConflictError, InstanceLimitError, NetworkPolicyMissingError, NotFoundError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
+import { CapacityFullError, ConflictError, FreeTrialUsedError, InstanceLimitError, NetworkPolicyMissingError, NotFoundError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import { isUuid } from '../../shared/uuid.js';
 import { noRuntimeConfig, type RuntimeConfigLoader } from '../integrations/runtime-env.js';
@@ -12,6 +12,7 @@ import { newLease, startHeartbeat, type Lease } from './lease.js';
 import { markApplied, runtimeSpec, startOrRecreate } from './runtime-apply.js';
 import type { NodeScheduler } from './node-scheduler.js';
 import { totalLoad } from './capacity.js';
+import { trialDataUntil } from './free-trial.js';
 
 export interface InstanceView {
   id: string;
@@ -22,6 +23,9 @@ export interface InstanceView {
   statusReason: string | null;
   accessUrl: string | null;
   createdAt: Date;
+  /** Free trial: when the instance is stopped, and when its kept data is deleted. Null: no trial. */
+  trialEndsAt: Date | null;
+  trialDataUntil: Date | null;
 }
 
 export interface ProvisionInput {
@@ -35,6 +39,11 @@ export interface ProvisionInput {
   billingSubscriptionId?: string;
   waitlistEmail?: string;
   maxTotalInstances?: number;
+  /**
+   * Free trial (customer API, `FREE_TRIAL_DAYS` > 0): a new instance on the unpriced plan ends this many days from now, and
+   * the account's one trial is used up in the same transaction (`free_trial_used` when it already was). Priced plans ignore it.
+   */
+  trialDays?: number;
 }
 
 export interface InstanceServiceDeps {
@@ -70,6 +79,8 @@ export interface InstanceServiceDeps {
   localNodeId?: string;
   /** Regions where priced plans may be placed (`PAID_NODE_REGIONS`). Empty or absent: any region. */
   paidNodeRegions?: readonly string[];
+  /** `FREE_RETENTION_DAYS`: shown to the customer as the date a stopped trial's data is deleted. Default 14. */
+  freeRetentionDays?: number;
 }
 
 class HealthTimeout extends Error {}
@@ -99,7 +110,10 @@ export function decideOp(op: 'start' | 'restart' | 'stop' | 'delete', status: In
   throw new ConflictError(`Cannot ${op} an instance in state ${status}`);
 }
 
-export function toView(i: Instance): InstanceView {
+/** `FREE_RETENTION_DAYS` default: the retention after a free trial ends. */
+export const DEFAULT_FREE_RETENTION_DAYS = 14;
+
+export function toView(i: Instance, retentionDays = DEFAULT_FREE_RETENTION_DAYS): InstanceView {
   const reachable = i.hostPort !== null && (i.status === 'ACTIVE' || i.status === 'DEGRADED');
   return {
     id: i.id,
@@ -110,7 +124,14 @@ export function toView(i: Instance): InstanceView {
     statusReason: i.statusReason,
     accessUrl: reachable ? `http://127.0.0.1:${i.hostPort}` : null,
     createdAt: i.createdAt,
+    trialEndsAt: i.trialEndsAt,
+    trialDataUntil: i.trialEndsAt ? trialDataUntil(i.trialEndsAt, retentionDays) : null,
   };
+}
+
+/** Trial length for a creation: only the unpriced plan has a trial, and only when the caller asked for one. */
+function trialDaysFor(input: ProvisionInput, plan: Pick<Plan, 'monthlyPriceIdr'>): number {
+  return plan.monthlyPriceIdr === null && input.trialDays !== undefined && input.trialDays > 0 ? input.trialDays : 0;
 }
 
 export function validateName(name: string): void {
@@ -140,6 +161,7 @@ export class InstanceService {
   private readonly placement?: NodeScheduler;
   private readonly localNodeId?: string;
   private readonly paidNodeRegions?: readonly string[];
+  private readonly freeRetentionDays: number;
 
   constructor(deps: InstanceServiceDeps) {
     assertPinnedImage(deps.image, { production: deps.production });
@@ -163,6 +185,12 @@ export class InstanceService {
     this.placement = deps.placement;
     this.localNodeId = deps.localNodeId;
     this.paidNodeRegions = deps.paidNodeRegions;
+    this.freeRetentionDays = deps.freeRetentionDays ?? DEFAULT_FREE_RETENTION_DAYS;
+  }
+
+  /** The customer-facing shape of an instance, with the trial dates this deployment's retention gives. */
+  view(i: Instance): InstanceView {
+    return toView(i, this.freeRetentionDays);
   }
 
   /**
@@ -172,7 +200,7 @@ export class InstanceService {
    */
   async provision(input: ProvisionInput): Promise<InstanceView> {
     const { instance, plan, needsRun } = await this.createProvisioning(input);
-    return needsRun ? this.runProvision(instance, plan) : toView(instance);
+    return needsRun ? this.runProvision(instance, plan) : this.view(instance);
   }
 
   /**
@@ -199,9 +227,10 @@ export class InstanceService {
         tenantId: tenant.id, planId: plan.id, nodeId: node.id, name: input.name,
         idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null,
       };
-      row = input.maxInstances === undefined
+      const trialDays = trialDaysFor(input, plan);
+      row = input.maxInstances === undefined && trialDays === 0
         ? await this.prisma.instance.create({ data })
-        : await this.createWithinLimit(data, input.maxInstances);
+        : await this.createWithinLimit(data, input.maxInstances, trialDays);
     } catch (e) {
       if ((e as { code?: string }).code !== 'P2002') throw e;
       const existing = await this.prisma.instance.findFirstOrThrow({
@@ -238,6 +267,9 @@ export class InstanceService {
       }) : null;
       if (input.billingSubscriptionId && !purchase) throw new ConflictError('Purchase cannot create an instance');
       const now = this.now();
+      // The account's one trial is checked before capacity, so a second try says why instead of "full".
+      const trialDays = trialDaysFor(input, plan);
+      const trialEndsAt = trialDays > 0 ? await this.claimTrial(tx, input.tenantId, trialDays, now) : null;
       const invite = input.waitlistEmail && plan.monthlyPriceIdr === null ? await tx.waitlistEntry.findFirst({
         where: { email: input.waitlistEmail.toLowerCase().trim(), status: 'INVITED', inviteExpiresAt: { gt: now } },
         select: { id: true, email: true, reservedNodeId: true },
@@ -252,7 +284,7 @@ export class InstanceService {
         throw new CapacityFullError();
       }
       const instance = await tx.instance.create({
-        data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null },
+        data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null, trialEndsAt },
       });
       if (purchase) await tx.subscription.update({ where: { id: purchase.id }, data: { instanceId: instance.id, reservedNodeId: null } });
       if (invite) await tx.waitlistEntry.update({ where: { id: invite.id }, data: { reservedNodeId: null } });
@@ -264,28 +296,42 @@ export class InstanceService {
   }
 
   /** Count and insert under a per-tenant advisory lock, so concurrent requests cannot exceed the cap. */
-  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number): Promise<Instance> {
+  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number | undefined, trialDays = 0): Promise<Instance> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}))`;
       const replay = await tx.instance.findFirst({
         where: { tenantId: data.tenantId, idempotencyKey: data.idempotencyKey }, select: { id: true },
       });
+      let trialEndsAt: Date | null = null;
       if (!replay) {
-        const count = await tx.instance.count({ where: { tenantId: data.tenantId, status: { not: 'DELETED' } } });
-        if (count >= max) throw new InstanceLimitError();
+        if (max !== undefined) {
+          const count = await tx.instance.count({ where: { tenantId: data.tenantId, status: { not: 'DELETED' } } });
+          if (count >= max) throw new InstanceLimitError();
+        }
+        if (trialDays > 0) trialEndsAt = await this.claimTrial(tx, data.tenantId, trialDays, this.now());
       }
-      return tx.instance.create({ data });
+      return tx.instance.create({ data: { ...data, trialEndsAt } });
     });
   }
 
+  /**
+   * Uses up the account's one free trial and returns the end date. Runs in the instance's transaction under the tenant
+   * lock, so two requests cannot both get a trial, and a refused creation does not use it up.
+   */
+  private async claimTrial(tx: Prisma.TransactionClient, tenantId: string, days: number, now: Date): Promise<Date> {
+    const used = await tx.tenant.updateMany({ where: { id: tenantId, freeTrialUsedAt: null }, data: { freeTrialUsedAt: now } });
+    if (used.count === 0) throw new FreeTrialUsedError();
+    return new Date(now.getTime() + days * 86_400_000);
+  }
+
   async get(tenantId: string, instanceId: string): Promise<InstanceView> {
-    return toView(await findOwned(this.prisma, tenantId, instanceId));
+    return this.view(await findOwned(this.prisma, tenantId, instanceId));
   }
 
   async getForCommand(tenantId: string, instanceId: string): Promise<InstanceView> {
     const instance = await findOwned(this.prisma, tenantId, instanceId);
     if (instance.recoveryNodeId) throw new ConflictError('Instance is being restored by an operator');
-    return toView(instance);
+    return this.view(instance);
   }
 
   /**
@@ -303,7 +349,7 @@ export class InstanceService {
   async list(tenantId: string): Promise<InstanceView[]> {
     if (!isUuid(tenantId)) throw new NotFoundError('Tenant not found');
     const rows = await this.prisma.instance.findMany({ where: { tenantId, deletedAt: null }, orderBy: { createdAt: 'asc' } });
-    return rows.map(toView);
+    return rows.map((r) => this.view(r));
   }
 
   async events(tenantId: string, instanceId: string) {
@@ -314,7 +360,7 @@ export class InstanceService {
 
   async start(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
-    if (decideOp('start', i.status) === 'noop') return toView(i);
+    if (decideOp('start', i.status) === 'noop') return this.view(i);
     return this.startFlow(i, 'start');
   }
 
@@ -326,7 +372,7 @@ export class InstanceService {
 
   async stop(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
-    if (decideOp('stop', i.status) === 'noop') return toView(i);
+    if (decideOp('stop', i.status) === 'noop') return this.view(i);
     const from = i.status;
     const lease = this.newLease();
     await transition(this.prisma, { id: i.id, from, to: 'STOPPING', eventType: 'instance.stopping', message: 'Instance stopping', lease });
@@ -346,7 +392,7 @@ export class InstanceService {
 
   async delete(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
-    if (decideOp('delete', i.status) === 'noop') return toView(i);
+    if (decideOp('delete', i.status) === 'noop') return this.view(i);
     const from = i.status;
     const lease = this.newLease();
     await transition(this.prisma, { id: i.id, from, to: 'DELETING', eventType: 'deletion.started', message: 'Deletion started', lease });
@@ -393,7 +439,7 @@ export class InstanceService {
    */
   async runProvisionById(tenantId: string, instanceId: string): Promise<InstanceView> {
     const inst = await findOwned(this.prisma, tenantId, instanceId);
-    if (inst.status !== 'PENDING' && inst.status !== 'FAILED') return toView(inst);
+    if (inst.status !== 'PENDING' && inst.status !== 'FAILED') return this.view(inst);
     const plan = await this.prisma.plan.findUniqueOrThrow({ where: { id: inst.planId } });
     return this.runProvision(inst, plan);
   }

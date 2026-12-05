@@ -102,6 +102,10 @@ export default function KebijakanPrivasiPage() {
               Bila langganan tidak diperpanjang, instance dihentikan setelah masa tenggang dan dihapus 30 hari
               kemudian.
             </li>
+            <li>
+              Instance uji coba gratis dihentikan setelah 14 hari dan dihapus 14 hari kemudian, kecuali kamu memilih
+              paket berbayar sebelum itu.
+            </li>
             <li>Cadangan basis data disimpan paling lama sekitar 8 minggu, lalu terhapus otomatis.</li>
             <li>Data pembayaran dan invoice kami simpan selama 10 tahun untuk kewajiban perpajakan.</li>
             <li>Data akun lainnya kami simpan selama akunmu ada. Akun dapat dihapus atas permintaanmu.</li>
