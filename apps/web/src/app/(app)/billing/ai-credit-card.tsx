@@ -43,7 +43,7 @@ export function AiCreditCard() {
   const rate = ai.rate.idrPerUsd
   const maxCost = Math.max(0, ...ai.daily.map((d) => d.costIdr ?? d.costUsd))
   return (
-    <Card>
+    <Card id="ai-credit">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Sparkles className="size-4" aria-hidden="true" />

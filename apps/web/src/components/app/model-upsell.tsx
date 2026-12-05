@@ -66,7 +66,7 @@ export function ModelUpsell({
             ) : null}
             {walletOn ? (
               <Button asChild variant="outline" size="sm">
-                <Link href="/billing">{t("Buy AI credit")}</Link>
+                <Link href="/billing#ai-credit">{t("Buy AI credit")}</Link>
               </Button>
             ) : null}
           </div>

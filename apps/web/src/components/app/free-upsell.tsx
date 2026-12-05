@@ -5,24 +5,27 @@ import { Info } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import type { Plan } from "@/lib/api"
-import { formatPriceIdr } from "@/lib/format"
+import { formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { upsellPlan } from "@/lib/upsell-plan"
 
 /**
- * Shown on the overview of a free instance when the Kredit plan is available, explaining why free models can
- * feel slow and pointing to the instance's billing page.
+ * Shown on the overview of a free instance, explaining why free models can feel slow. It offers the Kredit plan, when
+ * it is for sale, and a small first purchase of AI credit from the wallet, when the caller passes `credit`.
  */
 export function FreeUpsell({
   instanceId,
   planId,
   plans,
+  credit,
   className,
 }: {
   instanceId: string
   planId: string
   plans?: Plan[]
+  /** The wallet can buy AI credit and the customer has none yet: `minIdr` is the server's smallest purchase. */
+  credit?: { minIdr: number } | null
   className?: string
 }) {
   const t = useT()
@@ -32,28 +35,46 @@ export function FreeUpsell({
   const current = plans.find((p) => p.id === planId)
   if (!current || current.monthlyPriceIdr !== null) return null
 
-  const kredit = upsellPlan(plans)
-  if (!kredit || kredit.monthlyPriceIdr === null || !kredit.includedCreditUsd) return null
+  const found = upsellPlan(plans)
+  const kredit = found && found.monthlyPriceIdr !== null && found.includedCreditUsd ? found : null
+  if (!kredit && !credit) return null
 
   return (
     <Alert className={className} aria-labelledby="free-upsell-title">
       <Info aria-hidden="true" />
       <AlertTitle id="free-upsell-title">{t("Free plan uses free AI models")}</AlertTitle>
       <AlertDescription>
-        <p>
-          {t(
-            "Free models can be slow or limited when busy. {plan} costs {price} per month and includes US${credit} AI credit every month for faster models.",
-            {
-              plan: kredit.name,
-              price: formatPriceIdr(kredit.monthlyPriceIdr, lang),
-              credit: kredit.includedCreditUsd,
-            }
-          )}
-        </p>
-        <div className="pt-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/instances/${instanceId}/billing`}>{t("See paid plans")}</Link>
-          </Button>
+        {kredit ? (
+          <p>
+            {t(
+              "Free models can be slow or limited when busy. {plan} costs {price} per month and includes US${credit} AI credit every month for faster models.",
+              {
+                plan: kredit.name,
+                price: formatPriceIdr(kredit.monthlyPriceIdr, lang),
+                credit: formatUsdAmount(kredit.includedCreditUsd!, lang),
+              }
+            )}
+          </p>
+        ) : null}
+        {credit ? (
+          <p>
+            {t(
+              "Or start small: buy AI credit from {min} with your wallet. That covers hundreds of messages on fast models, and paid models unlock while you have AI balance.",
+              { min: formatPriceIdr(credit.minIdr, lang) }
+            )}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2 pt-2">
+          {kredit ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/instances/${instanceId}/billing`}>{t("See paid plans")}</Link>
+            </Button>
+          ) : null}
+          {credit ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/billing#ai-credit">{t("Buy AI credit")}</Link>
+            </Button>
+          ) : null}
         </div>
       </AlertDescription>
     </Alert>
