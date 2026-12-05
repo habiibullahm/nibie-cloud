@@ -19,8 +19,13 @@ export type T = (text: string, vars?: Vars) => string
 const FixedLangContext = createContext<Lang | null>(null)
 export const FixedLang = FixedLangContext.Provider
 
-export function useT(): T {
+/** The language text is shown in: the pinned one (`FixedLang`) when there is one, else the viewer's switch. */
+export function useLocale(): Lang {
   const chosen = useLang()
-  const lang = useContext(FixedLangContext) ?? chosen
+  return useContext(FixedLangContext) ?? chosen
+}
+
+export function useT(): T {
+  const lang = useLocale()
   return (text, vars) => translate(lang, text, vars)
 }

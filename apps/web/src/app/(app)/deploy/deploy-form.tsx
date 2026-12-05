@@ -20,7 +20,7 @@ import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, 
 import type { CheckoutResult } from "@/lib/api"
 import { isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
-import { formatCpu, formatMb, formatPriceIdr } from "@/lib/format"
+import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { keyForBody, type KeySlot } from "./idempotency-key"
@@ -210,7 +210,7 @@ export function DeployForm() {
                     </span>
                     {p.includedCreditUsd !== null ? (
                       <span className="text-muted-foreground">
-                        {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: p.includedCreditUsd })}
+                        {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
                       </span>
                     ) : null}
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-2">
@@ -293,7 +293,7 @@ export function DeployForm() {
               ...(aiModels.data && !aiModels.isError ? [{ k: t("AI model"), v: chosen?.name ?? t("Default model") }] : []),
               ...(plan ? [{ k: t("Price"), v: formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
               ...(plan && plan.includedCreditUsd !== null
-                ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: plan.includedCreditUsd }) }]
+                ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: formatUsdAmount(plan.includedCreditUsd, lang) }) }]
                 : []),
             ]}
           />

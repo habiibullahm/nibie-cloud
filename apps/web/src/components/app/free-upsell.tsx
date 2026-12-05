@@ -5,9 +5,8 @@ import { Info } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import type { Plan } from "@/lib/api"
-import { formatPriceIdr } from "@/lib/format"
-import { useT } from "@/lib/i18n"
-import { useLang } from "@/lib/prefs"
+import { formatPriceIdr, formatUsdAmount } from "@/lib/format"
+import { useLocale, useT } from "@/lib/i18n"
 
 /**
  * Shown on the overview of a free instance when the Kredit plan is available, explaining why free models can
@@ -25,7 +24,7 @@ export function FreeUpsell({
   className?: string
 }) {
   const t = useT()
-  const lang = useLang()
+  const lang = useLocale()
 
   if (!plans) return null
   const current = plans.find((p) => p.id === planId)
@@ -45,7 +44,7 @@ export function FreeUpsell({
             {
               plan: kredit.name,
               price: formatPriceIdr(kredit.monthlyPriceIdr, lang),
-              credit: kredit.includedCreditUsd,
+              credit: formatUsdAmount(kredit.includedCreditUsd, lang),
             }
           )}
         </p>

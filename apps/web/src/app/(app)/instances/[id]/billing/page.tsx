@@ -44,7 +44,7 @@ import {
   pendingUpgradeOf,
   subscriptionOfInstance,
 } from "@/lib/billing"
-import { formatCpu, formatDate, formatMb, formatPriceIdr } from "@/lib/format"
+import { formatCpu, formatDate, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { useInstanceId } from "../instance-frame"
@@ -106,7 +106,7 @@ export default function BillingPage() {
           <CardTitle>{t("Subscription")}</CardTitle>
           <CardDescription>
             {current?.includedCreditUsd
-              ? t("Includes US${amount} AI credit with every paid period. More AI usage is paid from your AI balance or your own provider.", { amount: current.includedCreditUsd })
+              ? t("Includes US${amount} AI credit with every paid period. More AI usage is paid from your AI balance or your own provider.", { amount: formatUsdAmount(current.includedCreditUsd, lang) })
               : t("Hosting only. AI usage is billed separately by NibieRouter or your own provider.")}
           </CardDescription>
           {mock ? <PreviewNote what="Subscription" /> : null}
@@ -260,7 +260,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
                 </p>
                 <p className="text-muted-foreground">
                   {t("{price} per 30 days", { price: formatPriceIdr(p.monthlyPriceIdr, lang) })}
-                  {p.includedCreditUsd ? ` · ${t("includes US${amount} AI credit every month", { amount: p.includedCreditUsd })}` : ""}
+                  {p.includedCreditUsd ? ` · ${t("includes US${amount} AI credit every month", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}` : ""}
                 </p>
                 <Button
                   variant="outline"

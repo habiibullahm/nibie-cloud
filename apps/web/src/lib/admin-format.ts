@@ -4,6 +4,8 @@
  * output the customer screens already rely on.
  */
 
+import { formatUsdAmount } from "./format"
+
 /** Shown where a value is empty. A plain hyphen, never an em dash (antislop R-02). */
 export const EMPTY = "-"
 
@@ -42,7 +44,7 @@ export function formatIdr(amount: number | null): string {
 /** A US$ credit, or "Tidak ada" when the plan has none. */
 export function formatUsd(amount: number | null): string {
   if (amount === null) return "Tidak ada"
-  return new Intl.NumberFormat("id-ID", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(amount)
+  return `US$${formatUsdAmount(amount, "id")}`
 }
 
 // Indonesian labels for backend enums (prisma/schema.prisma). An unknown value is shown raw rather than hidden,
