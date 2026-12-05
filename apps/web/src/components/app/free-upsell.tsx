@@ -8,6 +8,7 @@ import type { Plan } from "@/lib/api"
 import { formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { upsellPlan } from "@/lib/upsell-plan"
 
 /**
  * Shown on the overview of a free instance when the Kredit plan is available, explaining why free models can
@@ -31,8 +32,8 @@ export function FreeUpsell({
   const current = plans.find((p) => p.id === planId)
   if (!current || current.monthlyPriceIdr !== null) return null
 
-  const kredit = plans.find((p) => p.slug === "hosting-kredit" || p.id === "hosting-kredit")
-  if (!kredit || !kredit.available || kredit.monthlyPriceIdr === null || !kredit.includedCreditUsd) return null
+  const kredit = upsellPlan(plans)
+  if (!kredit || kredit.monthlyPriceIdr === null || !kredit.includedCreditUsd) return null
 
   return (
     <Alert className={className} aria-labelledby="free-upsell-title">
