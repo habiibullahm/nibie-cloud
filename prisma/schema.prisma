@@ -82,6 +82,8 @@ model Plan {
   pids               Int
   storageMb          Int
   monthlyPriceIdr    Int?
+  /// Price of a tenant's first paid hosting month, set by SQL like every price. Null: no promo. At least Rp 1.000 (SumoPod minimum).
+  firstMonthPriceIdr Int?
   /// NibieRouter credit granted with every paid period, in nano-USD (US$1 = 1_000_000_000). Null: none.
   includedCreditNano BigInt?
   /// Stock of a priced plan, set from the admin panel: how many instances plus open purchases it may have. Null: no limit.
@@ -338,6 +340,8 @@ model Payment {
   fromPlanId      String?        @db.Uuid
   targetPlanId    String?        @db.Uuid
   creditNano      BigInt?
+  /// True when the amount is the plan's first month promo price, decided when the payment was created.
+  firstMonth      Boolean        @default(false)
   createdAt       DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
 
