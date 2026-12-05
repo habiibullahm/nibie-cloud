@@ -4,7 +4,9 @@ Last updated: 2026-12-05 (free-to-paid branches merged on `integrate/free-to-pai
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
 
-## Free-to-paid integration (2026-12-05, `integrate/free-to-paid`, local, not pushed or deployed)
+## Free-to-paid integration (2026-12-05, `feat/free-to-paid-funnel`, PR #146, not merged or deployed)
+
+- Handoff with next steps in order: [handoff-free-to-paid-2026-12-05.md](handoff-free-to-paid-2026-12-05.md).
 
 - Merged in order: `feat/model-picker-upsell`, `feat/upgrade-offers`, `chore/credit-and-free-disk`, `feat/first-month-promo`,
   `feat/free-trial`, on top of `main` at `2a7ee4c` (#145; `AiAccountService.models` keeps #145's `freeModelsOnly` and adds `locked`).

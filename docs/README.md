@@ -9,6 +9,7 @@ real tool output win, then CURRENT_STATE, then everything else.
 | --- | --- |
 | [prd.md](prd.md) | Product requirements v1.0, the source of truth for scope. Do not edit without the owner. |
 | [CURRENT_STATE.md](CURRENT_STATE.md) | Verified status: commits, what was tested and where, known issues, open decisions. |
+| [handoff-free-to-paid-2026-12-05.md](handoff-free-to-paid-2026-12-05.md) | Handoff for the free-to-paid funnel (PR #146): what is in it, what is verified, next steps in order, what is not built yet. |
 | [HANDOFF.md](HANDOFF.md) | Single-page handoff for a new person or session: architecture, repo map, deploy, env names, status per PR, working rules, prioritised to-do (2026-11-17). |
 | [START_PROMPT.md](START_PROMPT.md) | Paste-ready opening prompt (Indonesian) for a new session. |
 | [architecture.md](architecture.md) | What the backend builds today, the hardening table, the image contract, known gaps (refreshed 2026-11-18). |
