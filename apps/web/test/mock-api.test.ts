@@ -146,8 +146,30 @@ describe("mock model catalog", () => {
     expect(free?.models.length).toBeGreaterThan(0)
     expect(free?.models.every((model) => model.free)).toBe(true)
     expect(free?.models).toEqual(all?.models.filter((model) => model.free))
+    expect(free?.locked).toEqual(all?.models.filter((model) => !model.free))
+    expect(paid?.locked).toEqual([])
     expect(paid).toEqual(all)
     expect(paid?.models.some((model) => !model.free)).toBe(true)
+  })
+
+  it("routerModels locks paid models on a free-plan instance", async () => {
+    const api = createMockApi({ empty: true, latencyMs: 0 })
+    const i = await api.instances.create({ name: "free-one", planId: PLANS[0]!.id }, "free-k")
+    const res = await api.preview.routerModels(i.id)
+    expect(res.freeOnly).toBe(true)
+    expect(res.models.every((m) => m.free)).toBe(true)
+    expect(res.locked?.length).toBeGreaterThan(0)
+    expect(res.locked?.every((m) => !m.free)).toBe(true)
+  })
+
+  it("routerModels lists every model and locks none on a priced-plan instance", async () => {
+    const plans = [PLANS[0]!, { ...PLANS[1]!, monthlyPriceIdr: 25000 }]
+    const api = createMockApi({ empty: true, latencyMs: 0, plans })
+    const i = await api.instances.create({ name: "paid-one", planId: plans[1]!.id }, "paid-k")
+    const res = await api.preview.routerModels(i.id)
+    expect(res.freeOnly).toBe(false)
+    expect(res.models.some((m) => !m.free)).toBe(true)
+    expect(res.locked).toEqual([])
   })
 })
 

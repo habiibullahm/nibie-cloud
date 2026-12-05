@@ -134,6 +134,8 @@ export interface RouterModels {
   /** The instance is on a free plan: only free models are listed and allowed. */
   freeOnly: boolean
   models: RouterModel[]
+  /** Paid models a free plan sees but cannot choose; absent from older backends. */
+  locked?: RouterModel[]
 }
 /** GET /ai/models: the models the tenant may use (free models only without an instance on a priced plan). */
 export interface AiModels extends RouterModels {

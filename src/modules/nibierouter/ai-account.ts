@@ -275,12 +275,13 @@ export class AiAccountService {
    * The router models the tenant may use, with the same rule as `GET /instances/:id/models`: a tenant without an
    * instance on a priced plan and with a router balance of 0 gets the free models only. The keys themselves are not
    * limited to these models (owner, 2026-11-20); a balance of 0 is what refuses the paid ones.
+   * `locked` lists the paid models a free-only tenant sees but cannot use; it is empty when `freeOnly` is false.
    */
-  async models(tenantId: string, planId?: string): Promise<{ baseUrl: string; freeOnly: boolean; models: CatalogModel[] }> {
+  async models(tenantId: string, planId?: string): Promise<{ baseUrl: string; freeOnly: boolean; models: CatalogModel[]; locked: CatalogModel[] }> {
     const freeOnly = await this.freeModelsOnly(tenantId, planId);
     if (!this.d.catalog) throw new RouterUnavailableError('unreachable');
     const all = await this.d.catalog.list();
-    return { baseUrl: NIBIEROUTER_BASE_URL, freeOnly, models: freeOnly ? all.filter((m) => m.free) : all };
+    return { baseUrl: NIBIEROUTER_BASE_URL, freeOnly, models: freeOnly ? all.filter((m) => m.free) : all, locked: freeOnly ? all.filter((m) => !m.free) : [] };
   }
 
   private async freeModelsOnly(tenantId: string, planId?: string): Promise<boolean> {

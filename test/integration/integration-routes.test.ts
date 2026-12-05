@@ -175,7 +175,7 @@ describe('integration routes', () => {
     await a.inject({ method: 'PUT', url, headers: admin, payload: { apiKey: KEY2, model: 'nibierouter-free' } });
     const models = `/api/v1/instances/${u.instanceId}/models`;
     const put = `/api/v1/instances/${u.instanceId}/providers/model`;
-    expect((await a.inject({ method: 'GET', url: models, headers: u.headers })).json()).toEqual({ freeOnly: true, models: [CATALOG[0]] });
+    expect((await a.inject({ method: 'GET', url: models, headers: u.headers })).json()).toEqual({ freeOnly: true, models: [CATALOG[0]], locked: CATALOG.filter((m) => !m.free) });
     const refused = await a.inject({ method: 'PUT', url: put, headers: u.headers, payload: { model: 'paid-model' } });
     expect(refused.statusCode).toBe(400);
     expect((await a.inject({ method: 'PUT', url: put, headers: u.headers, payload: { model: 'paid-model', apiKey: KEY } })).statusCode).toBe(400);

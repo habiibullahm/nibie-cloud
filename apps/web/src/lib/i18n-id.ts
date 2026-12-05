@@ -644,4 +644,14 @@ export const ID: Record<string, string> = {
   "Free models can be slow or limited when busy. {plan} costs {price} per month and includes US${credit} AI credit every month for faster models.":
     "Model gratis bisa lambat atau terbatas saat ramai. {plan} seharga {price} per bulan dan termasuk kredit AI US${credit} setiap bulan untuk model yang lebih cepat.",
   "See paid plans": "Lihat paket berbayar",
+
+  // Model picker upsell
+  "{count} paid models are locked on the free plan": "{count} model berbayar terkunci di paket gratis",
+  "{plan} costs {price} per month and includes US${credit} AI credit every month.":
+    "{plan} seharga {price} per bulan dan termasuk kredit AI US${credit} setiap bulan.",
+  "Or buy AI credit from your wallet; paid models unlock while you have AI balance.":
+    "Atau beli kredit AI dari saldo Nibie Cloud kamu; model berbayar terbuka selama kamu punya saldo AI.",
+  "Locked paid models": "Model berbayar terkunci",
+  Locked: "Terkunci",
+  "and {n} more paid models": "dan {n} model berbayar lainnya",
 }
