@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
-import { BETA_USERS, creditText } from "@/lib/plans"
+import { BETA_USERS, FIRST_MONTH_PLANS, creditText, formatIdr } from "@/lib/plans"
 import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
@@ -44,6 +44,15 @@ export default function SyaratLayananPage() {
             <li>
               Harga beta berlaku hanya untuk pengguna beta ({BETA_USERS} pengguna pertama). Setelah beta, harga normal berlaku.
             </li>
+            {FIRST_MONTH_PLANS.length > 0 ? (
+              <li>
+                Paket {FIRST_MONTH_PLANS.map((p) => `${p.name} (${formatIdr(p.firstMonthPriceIdr!)})`).join(", ")} punya harga bulan pertama,
+                yaitu harga untuk bulan berbayar pertama sebuah akun. Setelah itu berlaku harga bulanan paket. Harga bulan
+                pertama hanya berlaku satu kali per akun, termasuk bila langganan berhenti lalu dimulai lagi, dan tidak
+                berlaku untuk perpanjangan, pergantian paket, maupun isi saldo. Kami dapat mengakhirinya kapan saja, dan
+                pesanan yang sudah dibayar tetap dihormati.
+              </li>
+            ) : null}
             <li>
               Pembayaran diproses lewat payment gateway pihak ketiga. Instance diaktifkan setelah server kami
               memverifikasi pembayaran, bukan hanya karena kamu kembali dari halaman pembayaran.

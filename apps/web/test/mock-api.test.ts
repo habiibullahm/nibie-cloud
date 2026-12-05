@@ -134,6 +134,15 @@ describe("mock preview API", () => {
   })
 })
 
+describe("mock plans", () => {
+  it("carry no first month price", async () => {
+    const api = createMockApi({ empty: true, latencyMs: 0 })
+    const plans = await api.preview.plans()
+    expect(plans.length).toBeGreaterThan(0)
+    expect(plans.every((p) => p.firstMonthPriceIdr === null)).toBe(true)
+  })
+})
+
 describe("mock model catalog", () => {
   it("filters models for a free plan and returns all models for a priced plan", async () => {
     const plans = [PLANS[0]!, { ...PLANS[1]!, monthlyPriceIdr: 25000 }]

@@ -10,6 +10,8 @@ export type Plan = {
   normalPriceIdr: number
   /** Beta price per month. */
   betaPriceIdr: number
+  /** Price of an account's first paid month; must match `Plan.firstMonthPriceIdr` in the production database. Absent: no promo. */
+  firstMonthPriceIdr?: number
   /** NibieRouter credit granted with every paid period, in US dollars (may be fractional). 0 means none. */
   creditUsd: number
   /** CPU cores, RAM and disk of the instance; must match `Plan.cpuMillis`, `memoryMb` and `storageMb` in the production database. */
@@ -25,14 +27,23 @@ export const PLAN_SPECS = {
   region: "Jakarta",
 } as const
 
-// Hosting 5 GB since 2026-11-17 (Hermes warns about low disk below 2 GiB free); Kredit 10 GB since 2026-11-20 (owner).
+// Hosting 5 GB since 2026-11-17 (Hermes warns about low disk below 2 GiB free), 10 GB since 2026-12-05 (owner); Kredit 10 GB since 2026-11-20 (owner).
 // Pro plans since 2026-11-23 (owner, deploy/sql/2026-11-23-pro-plans.sql).
 export const PLANS: readonly Plan[] = [
-  { id: "hosting", name: "Hosting", normalPriceIdr: 50_000, betaPriceIdr: 25_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 5 },
+  { id: "hosting", name: "Hosting", normalPriceIdr: 50_000, betaPriceIdr: 25_000, firstMonthPriceIdr: 10_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 10 },
   { id: "hosting-kredit", name: "Hosting + Kredit AI", normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 1.5, cpu: 1, ramGb: 1, storageGb: 10 },
   { id: "pro", name: "Pro", normalPriceIdr: 79_000, betaPriceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 },
   { id: "pro-kredit", name: "Pro + Kredit AI", normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 },
 ]
+
+/** Plans that have a first month price, for the terms page. */
+export const FIRST_MONTH_PLANS = PLANS.filter((p) => p.firstMonthPriceIdr !== undefined)
+
+/** "Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan", or null when the plan has no first month price. */
+export function firstMonthLine(plan: Pick<Plan, "betaPriceIdr" | "firstMonthPriceIdr">): string | null {
+  if (plan.firstMonthPriceIdr === undefined) return null
+  return `Bulan pertama ${formatIdr(plan.firstMonthPriceIdr)}, lalu ${formatIdr(plan.betaPriceIdr)} per bulan`
+}
 
 /** Smallest plan on sale, for the "from X" line in the intros. */
 export const MIN_CPU = Math.min(...PLANS.map((p) => p.cpu))

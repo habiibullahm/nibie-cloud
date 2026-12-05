@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { CreditValueLine, RecommendedBadge } from "@/components/app/plan-offer"
 import type { Plan } from "@/lib/api"
+import { firstMonthText } from "@/lib/billing"
 import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
@@ -36,7 +37,7 @@ export function UpgradeCard({
         {formatCpu(plan.cpuMillis)} · {formatMb(plan.memoryMb)} · {formatMb(plan.storageMb)}
       </p>
       <p className="text-muted-foreground">
-        {t("{price} per 30 days", { price: formatPriceIdr(plan.monthlyPriceIdr, lang) })}
+        {firstMonthText(plan, t, lang) ?? t("{price} per 30 days", { price: formatPriceIdr(plan.monthlyPriceIdr, lang) })}
         {plan.includedCreditUsd
           ? ` · ${t("includes US${amount} AI credit every month", { amount: formatUsdAmount(plan.includedCreditUsd, lang) })}`
           : ""}

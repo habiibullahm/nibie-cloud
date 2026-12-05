@@ -20,6 +20,7 @@ import { registerAiRoutes } from './ai-routes.js';
 import type { AiAccountService } from '../modules/nibierouter/ai-account.js';
 import type { RouterProvisioner } from '../modules/nibierouter/router-provisioner.js';
 import type { BillingService } from '../modules/billing/billing-service.js';
+import { firstMonthEligible, priceFor } from '../modules/billing/first-month.js';
 import { AppError } from '../shared/errors.js';
 import { isUuid } from '../shared/uuid.js';
 import { principalOf, registerCustomerAuth, type CustomerAuthDeps } from './customer-auth.js';
@@ -91,10 +92,14 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       });
       const now = new Date();
       const left = await Promise.all(rows.map((p) => stockLeft(prisma, p, now)));
+      // The first month price is shown only to a tenant it still applies to; checkout decides the amount again on its own.
+      const promoOpen = rows.some((p) => p.firstMonthPriceIdr !== null) && (await firstMonthEligible(prisma, principalOf(req).tenantId, now));
       return {
         plans: rows.map((p, i) => ({
           id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
           storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
+          firstMonthPriceIdr: p.monthlyPriceIdr !== null && priceFor({ monthlyPriceIdr: p.monthlyPriceIdr, firstMonthPriceIdr: p.firstMonthPriceIdr }, promoOpen).firstMonth
+            ? p.firstMonthPriceIdr : null,
           // One-time AI credit that comes with the first payment, in US$ (null: none).
           includedCreditUsd: p.includedCreditNano ? Number(p.includedCreditNano) / 1e9 : null,
           available: p.monthlyPriceIdr === null ? freeOpen : paidOpen && left[i] !== 0,

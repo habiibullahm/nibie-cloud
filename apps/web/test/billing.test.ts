@@ -252,6 +252,7 @@ describe("plan change UI", () => {
     backupRetentionDays: null,
     customDomain: null,
     monthlyPriceIdr: 25_000,
+    firstMonthPriceIdr: null,
     includedCreditUsd: null,
     available: true,
     ...over,

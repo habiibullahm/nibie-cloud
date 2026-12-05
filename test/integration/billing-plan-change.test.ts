@@ -81,6 +81,23 @@ describe('BillingService.changePlan', () => {
     })).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it('a plan change during the promo month quotes from the monthly price', async () => {
+    hosting = await prisma.plan.update({ where: { id: hosting.id }, data: { firstMonthPriceIdr: 10_000 } });
+    const { subscription, payment } = await env.billing.checkout({
+      tenantId: s.tenant.id, email: s.user.email, planId: hosting.id, name: 'agent-1', idempotencyKey: randomUUID(),
+    });
+    expect(payment.amountIdr).toBe(10_000);
+    const orderId = (await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).merchantOrderId;
+    await payOrder(orderId, 10_000);
+    env.clock.advanceDays(15);
+    const out = await env.billing.changePlan({
+      tenantId: s.tenant.id, email: s.user.email, subscriptionId: subscription.id, planId: pro.id, idempotencyKey: randomUUID(),
+    });
+    // Same quote as without a promo: half of (49.000 - 25.000), not of (49.000 - 10.000).
+    expect(out.payment).toMatchObject({ purpose: 'PLAN_CHANGE', amountIdr: 12_000 });
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: out.payment!.id } })).firstMonth).toBe(false);
+  });
+
   it('refuses while a renewal invoice is open', async () => {
     const sub = await activeSub(hosting);
     await env.billing.renew({ tenantId: s.tenant.id, email: s.user.email, subscriptionId: sub.id });
