@@ -27,6 +27,11 @@ describe("USD amounts", () => {
     expect(formatUsdAmount(2, "en")).toBe("2")
     expect(formatUsdAmount(1.256, "en")).toBe("1.26")
   })
+
+  it("shows a fractional admin plan credit without trailing zeros", () => {
+    expect(formatUsd(1.5)).toBe("US$1,5")
+    expect(formatUsd(2)).toBe("US$2")
+  })
 })
 
 describe("admin empty values", () => {

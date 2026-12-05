@@ -6,8 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import type { Plan } from "@/lib/api"
 import { formatPriceIdr, formatUsdAmount } from "@/lib/format"
-import { useT } from "@/lib/i18n"
-import { useLang } from "@/lib/prefs"
+import { useLocale, useT } from "@/lib/i18n"
 import { upsellPlan } from "@/lib/upsell-plan"
 
 /**
@@ -29,7 +28,7 @@ export function FreeUpsell({
   className?: string
 }) {
   const t = useT()
-  const lang = useLang()
+  const lang = useLocale()
 
   if (!plans) return null
   const current = plans.find((p) => p.id === planId)

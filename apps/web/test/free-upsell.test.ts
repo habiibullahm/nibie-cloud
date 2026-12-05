@@ -32,7 +32,7 @@ const KREDIT_PLAN: Plan = {
   backupRetentionDays: 7,
   customDomain: null,
   monthlyPriceIdr: 50_000,
-  includedCreditUsd: 2,
+  includedCreditUsd: 1.5,
   available: true,
 }
 
@@ -67,7 +67,7 @@ describe("FreeUpsell", () => {
     expect(html).toContain("Free plan uses free AI models")
     expect(html).toContain("Hosting + Kredit AI")
     expect(html).toContain("50.000")
-    expect(html).toContain("includes US$2 AI credit every month for faster models.")
+    expect(html).toContain("includes US$1.5 AI credit every month for faster models.")
     expect(html).toContain("See paid plans")
     expect(html).toContain('href="/instances/inst-1/billing"')
   })
@@ -193,7 +193,7 @@ describe("FreeUpsell", () => {
       )
     )
     expect(html).toContain("Paket gratis memakai model AI gratis")
-    expect(html).toContain("US$2 setiap bulan")
+    expect(html).toContain("US$1,5 setiap bulan")
     expect(html).toContain("Lihat paket berbayar")
     expect(html).toContain("Beli kredit AI")
   })

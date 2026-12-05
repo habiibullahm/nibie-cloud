@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
-import { BETA_USERS } from "@/lib/plans"
+import { BETA_USERS, creditText } from "@/lib/plans"
 import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
@@ -49,7 +49,7 @@ export default function SyaratLayananPage() {
               memverifikasi pembayaran, bukan hanya karena kamu kembali dari halaman pembayaran.
             </li>
             <li>
-              Paket Hosting + Kredit AI memberi kredit NibieRouter sebesar $2, dan paket Pro + Kredit AI sebesar $3, setiap periode
+              Paket Hosting + Kredit AI memberi kredit NibieRouter sebesar {creditText("hosting-kredit")}, dan paket Pro + Kredit AI sebesar {creditText("pro-kredit")}, setiap periode
               yang dibayar. Kredit yang tidak terpakai tetap di saldo AI.
             </li>
             <li>

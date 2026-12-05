@@ -45,7 +45,7 @@ import {
   pendingUpgradeOf,
   subscriptionOfInstance,
 } from "@/lib/billing"
-import { formatDate, formatPriceIdr } from "@/lib/format"
+import { formatDate, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { creditValueIdr } from "@/lib/credit-value"
@@ -110,7 +110,7 @@ export default function BillingPage() {
           <CardTitle>{t("Subscription")}</CardTitle>
           <CardDescription>
             {current?.includedCreditUsd
-              ? t("Includes US${amount} AI credit with every paid period. More AI usage is paid from your AI balance or your own provider.", { amount: current.includedCreditUsd })
+              ? t("Includes US${amount} AI credit with every paid period. More AI usage is paid from your AI balance or your own provider.", { amount: formatUsdAmount(current.includedCreditUsd, lang) })
               : t("Hosting only. AI usage is billed separately by NibieRouter or your own provider.")}
           </CardDescription>
           {mock ? <PreviewNote what="Subscription" /> : null}

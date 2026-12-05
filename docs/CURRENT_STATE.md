@@ -4,6 +4,17 @@ Last updated: 2026-12-04 (deploy model follow-up on `fix/deploy-model-followups`
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
 
+## Kredit credit cut and free disk 3 GB (2026-12-05, branch `chore/credit-and-free-disk`, local)
+
+- Plan: `docs/superpowers/plans/2026-12-05-credit-and-free-disk.md`. Owner decision: Hosting + Kredit AI credit US$2 to US$1.5, Pro + Kredit AI US$3 to US$2, free plan disk 1 GB to 3 GB (Hermes warns in chat below 2 GiB free).
+- **Code only, no production change.** The plan rows are changed by hand with SQL after deploy (see the plan, Task 4); until then the database still has the old credit and `beta-starter` still has 1024 MB, so the new copy runs ahead of the data. The SQL has not been run, nothing was deployed, no host quota was changed.
+- **Dashboard (`apps/web`):** `formatUsdAmount(amount, lang)` in `src/lib/format.ts` (no trailing zeros, at most 2 decimals, decimal comma in Indonesian). The Deploy form, the billing page, `FreeUpsell` and the admin Plan page (`admin-format.ts` `formatUsd`, now `US$1,5` instead of `US$1,50`) print credit through it. `useLocale()` in `src/lib/i18n.ts` returns the language including a `FixedLang` pin; `useT` uses it.
+- **Landing and docs:** `creditUsd` is 1.5 and 2 in `apps/landing/src/lib/plans.ts`; `formatUsd`, `creditText` and `CREDIT_AMOUNTS_TEXT` build the pricing card, the pricing note, the FAQ, Syarat Layanan and Kebijakan Refund copy from `PLANS`. Docs (`index.mdx`, `paket-dan-penagihan.mdx`, `provider-ai.mdx`) say US$1,5 and US$2. `docs/setup.md` SQL examples use the new values.
+- **Checks (Windows):** `apps/web` typecheck, lint, 244 tests (30 files) and build passed; `apps/landing` typecheck, lint, 79 tests (5 files) and build passed (built `/harga` shows "Kredit $1,5 atau $2"); `apps/docs` typecheck and lint passed; `git diff --check` clean. Backend untouched, so backend tests were not run.
+- **Owner steps left (Task 4):** deploy dashboard, landing and docs; check `list_subscriptions` for live Kredit subscriptions (stop if any); check node storage budget (free caps 10 GB to 30 GB); run the three `UPDATE hermes."Plan"` statements; confirm `list_plans`; confirm 3 GB quota limits on `jkt-1` and `jkt-2` within 15 minutes and record them here; confirm a free instance no longer gets "Low disk space".
+
+## Deploy model choice API (2026-12-04, `feat/deploy-model-picker`, local)
+
 ## Upgrade offers (2026-12-05, `feat/upgrade-offers`, local, based on `feat/model-picker-upsell`)
 
 - Dashboard only, no backend change. `lib/credit-value.ts`: `creditValueIdr(creditUsd, idrPerUsd)` (whole rupiah, `null` without a rate or a positive credit) and `hostingShareIdr(priceIdr, creditIdr)` (`null` unless the result is above 0). The rate is `useAiAccount().data.rate.idrPerUsd`; nothing is hard-coded.

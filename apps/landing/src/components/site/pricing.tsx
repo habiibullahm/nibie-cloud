@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { BETA_USERS, PLANS, PLAN_SPECS, PRICING_INTRO, discountPercent, formatIdr, type Plan } from "@/lib/plans"
+import { BETA_USERS, CREDIT_AMOUNTS_TEXT, PLANS, PLAN_SPECS, PRICING_INTRO, discountPercent, formatIdr, formatUsd, type Plan } from "@/lib/plans"
 import { ctaHref } from "@/lib/site"
 import { Section } from "./section"
 
@@ -14,7 +14,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
       </div>
       <p role="note" className="mt-4 max-w-[840px] rounded-md border border-input bg-elevated p-4 text-muted-foreground">
         <strong className="font-normal text-foreground">Soal pemakaian AI. </strong>
-        Kredit $2 atau $3 diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. Di luar
+        Kredit {CREDIT_AMOUNTS_TEXT} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. Di luar
         kredit itu, atau pada paket tanpa kredit, pemakaian AI ditagih terpisah oleh NibieRouter atau provider
         pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
       </p>
@@ -41,7 +41,7 @@ function PlanCard({ plan }: { plan: Plan }) {
     ["RAM", `${plan.ramGb} GB`],
     ["Penyimpanan", `${plan.storageGb} GB`],
     ["Region", PLAN_SPECS.region],
-    ["Kredit NibieRouter", plan.creditUsd > 0 ? `$${plan.creditUsd} setiap bulan` : "tidak termasuk"],
+    ["Kredit NibieRouter", plan.creditUsd > 0 ? `$${formatUsd(plan.creditUsd)} setiap bulan` : "tidak termasuk"],
   ]
   return (
     <article className="grid content-start gap-4 rounded-md border bg-card p-6">
