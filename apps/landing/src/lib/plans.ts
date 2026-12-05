@@ -10,7 +10,7 @@ export type Plan = {
   normalPriceIdr: number
   /** Beta price per month. */
   betaPriceIdr: number
-  /** NibieRouter credit granted once at the start, in US dollars. 0 means none. */
+  /** NibieRouter credit granted with every paid period, in US dollars (may be fractional). 0 means none. */
   creditUsd: number
   /** CPU cores, RAM and disk of the instance; must match `Plan.cpuMillis`, `memoryMb` and `storageMb` in the production database. */
   cpu: number
@@ -29,9 +29,9 @@ export const PLAN_SPECS = {
 // Pro plans since 2026-11-23 (owner, deploy/sql/2026-11-23-pro-plans.sql).
 export const PLANS: readonly Plan[] = [
   { id: "hosting", name: "Hosting", normalPriceIdr: 50_000, betaPriceIdr: 25_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 5 },
-  { id: "hosting-kredit", name: "Hosting + Kredit AI", normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 2, cpu: 1, ramGb: 1, storageGb: 10 },
+  { id: "hosting-kredit", name: "Hosting + Kredit AI", normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 1.5, cpu: 1, ramGb: 1, storageGb: 10 },
   { id: "pro", name: "Pro", normalPriceIdr: 79_000, betaPriceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 },
-  { id: "pro-kredit", name: "Pro + Kredit AI", normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 3, cpu: 2, ramGb: 2, storageGb: 20 },
+  { id: "pro-kredit", name: "Pro + Kredit AI", normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 },
 ]
 
 /** Smallest plan on sale, for the "from X" line in the intros. */
@@ -48,6 +48,23 @@ const idr = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 })
 export function formatIdr(amount: number): string {
   return `Rp ${idr.format(amount).replace(/[,\s ]/g, ".")}`
 }
+
+const usd = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 })
+
+/** 1.5 -> "1,5", 2 -> "2" (decimal comma, no trailing zeros, no currency sign). */
+export function formatUsd(amount: number): string {
+  return usd.format(amount)
+}
+
+/** Credit of one plan as shown in copy, from the plan data: "$1,5". */
+export function creditText(id: Plan["id"]): string {
+  return `$${formatUsd(PLANS.find((p) => p.id === id)!.creditUsd)}`
+}
+
+/** Credit amounts of the Kredit plans in plan order, from the plan data: "$1,5 atau $2". */
+export const CREDIT_AMOUNTS_TEXT = PLANS.filter((p) => p.creditUsd > 0)
+  .map((p) => `$${formatUsd(p.creditUsd)}`)
+  .join(" atau ")
 
 export function discountPercent(plan: Pick<Plan, "normalPriceIdr" | "betaPriceIdr">): number {
   return Math.round((1 - plan.betaPriceIdr / plan.normalPriceIdr) * 100)
