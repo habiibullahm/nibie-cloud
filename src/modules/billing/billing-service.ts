@@ -15,6 +15,7 @@ import type { NodeScheduler } from '../instances/node-scheduler.js';
 import type { PaymentClient } from './payment-client.js';
 import { SUMOPOD_MIN_AMOUNT_IDR } from './sumopod-client.js';
 import { verifySvixSignature, type SvixHeaders } from './svix.js';
+import { firstMonthEligible, priceFor } from './first-month.js';
 import { getInvoice, issueInvoice, listInvoices, type InvoiceView } from './invoices.js';
 import { InsufficientBalanceError, moveWallet, WalletService } from './wallet.js';
 
@@ -183,7 +184,7 @@ export class BillingService {
       if (existing) {
         // The key is bound to its original request: reuse with another payload is a client error.
         if (existing.intendedName !== i.name || existing.planId !== plan.id) throw new ConflictError('Idempotency-Key was already used with a different request');
-        return this.replay(tx, existing, price, now);
+        return this.replay(tx, existing, plan, now);
       }
       // Starting a new checkout means the customer walked away from any earlier unpaid one: release its slot now,
       // instead of locking them out until the 60 minute invoice expires. If that old invoice is paid after all, the
@@ -194,13 +195,14 @@ export class BillingService {
       });
       await this.assertCapacity(tx, i.tenantId, now);
       await this.assertStock(tx, plan, now);
+      const { amountIdr, firstMonth } = priceFor({ monthlyPriceIdr: price, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, i.tenantId, now));
       const reservedNodeId = await this.d.placement?.select(tx, plan, now, this.paidRegions ? { regions: this.paidRegions } : undefined);
       // A new purchase is refused before any invoice exists when the server is full; paying customers are never blocked here.
       if (this.d.maxTotalInstances != null && (await totalLoad(tx, now)) >= this.d.maxTotalInstances) throw new CapacityFullError();
       const subscription = await tx.subscription.create({
         data: { tenantId: i.tenantId, planId: plan.id, intendedName: i.name, intendedModel: i.model ?? null, idempotencyKey: i.idempotencyKey, reservedNodeId },
       });
-      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', price, now) });
+      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', amountIdr, now, firstMonth) });
       return { subscription, payment, needsInvoice: true };
     });
 
@@ -245,7 +247,7 @@ export class BillingService {
       if (existing) {
         if (existing.idempotencyKey === i.idempotencyKey) {
           if (existing.planId !== plan.id) throw new ConflictError('Idempotency-Key was already used with a different request');
-          return this.replay(tx, existing, price, now);
+          return this.replay(tx, existing, plan, now);
         }
         // A new upgrade request replaces the open one. Ending it and unlinking the instance means a late payment of its
         // invoice lands on an ended subscription (`paid_after_end`, logged for the operator), never on another plan. Its key
@@ -254,13 +256,14 @@ export class BillingService {
         await tx.subscription.update({ where: { id: existing.id }, data: { status: 'ENDED', instanceId: null, idempotencyKey: null } });
       }
       await this.assertStock(tx, plan, now);
+      const { amountIdr, firstMonth } = priceFor({ monthlyPriceIdr: price, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, i.tenantId, now));
       const reservedNodeId = await this.d.placement?.select(tx, plan, now, {
         fixedNodeId: inst.nodeId, currentPlan: inst.plan, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       const subscription = await tx.subscription.create({
         data: { tenantId: i.tenantId, planId: plan.id, instanceId: inst.id, intendedName: inst.name, idempotencyKey: i.idempotencyKey, reservedNodeId },
       });
-      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', price, now) });
+      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', amountIdr, now, firstMonth) });
       return { subscription, payment, needsInvoice: true };
     });
 
@@ -945,20 +948,22 @@ export class BillingService {
 
   // ---- internals -----------------------------------------------------------------------------
 
-  private newPayment(subscriptionId: string, purpose: PaymentPurpose, amountIdr: number, now: Date): Prisma.PaymentUncheckedCreateInput {
-    return { subscriptionId, merchantOrderId: newOrderId(), amountIdr, purpose, expiresAt: new Date(now.getTime() + INVOICE_EXPIRY_MINUTES * 60_000) };
+  private newPayment(subscriptionId: string, purpose: PaymentPurpose, amountIdr: number, now: Date, firstMonth = false): Prisma.PaymentUncheckedCreateInput {
+    return { subscriptionId, merchantOrderId: newOrderId(), amountIdr, purpose, firstMonth, expiresAt: new Date(now.getTime() + INVOICE_EXPIRY_MINUTES * 60_000) };
   }
 
-  /** Replays a request with a known Idempotency-Key: the still-payable invoice, or a fresh one while the purchase is unpaid. */
-  private async replay(tx: Prisma.TransactionClient, existing: Subscription, price: number, now: Date): Promise<{ subscription: Subscription; payment: Payment; needsInvoice: boolean }> {
+  /**
+   * Replays a request with a known Idempotency-Key: the still-payable invoice with its original amount, or a fresh one while
+   * the purchase is unpaid (priced again under the same lock, so a promo already used or open elsewhere is not given twice).
+   */
+  private async replay(tx: Prisma.TransactionClient, existing: Subscription, plan: Plan, now: Date): Promise<{ subscription: Subscription; payment: Payment; needsInvoice: boolean }> {
     const latest = await tx.payment.findFirst({ where: { subscriptionId: existing.id }, orderBy: { createdAt: 'desc' } });
     const live = latest && latest.status === 'PENDING' && latest.paymentUrl !== null && latest.expiresAt.getTime() > now.getTime();
     if (existing.status !== 'PENDING_PAYMENT') return { subscription: existing, payment: latest as Payment, needsInvoice: false };
     if (this.d.placement && (!live || !existing.reservedNodeId)) {
-      const [plan, inst] = await Promise.all([
-        tx.plan.findUniqueOrThrow({ where: { id: existing.planId } }),
-        existing.instanceId ? tx.instance.findUniqueOrThrow({ where: { id: existing.instanceId }, include: { plan: true } }) : null,
-      ]);
+      const inst = existing.instanceId
+        ? await tx.instance.findUniqueOrThrow({ where: { id: existing.instanceId }, include: { plan: true } })
+        : null;
       const reservedNodeId = await this.d.placement.select(tx, plan, now, {
         subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId, currentPlan: inst?.plan,
         ...(this.paidRegions ? { regions: this.paidRegions } : {}),
@@ -969,7 +974,10 @@ export class BillingService {
     if (latest && latest.status === 'PENDING' && latest.paymentUrl === null) {
       await tx.payment.update({ where: { id: latest.id }, data: { status: 'FAILED' } });
     }
-    const payment = await tx.payment.create({ data: this.newPayment(existing.id, 'NEW', price, now) });
+    const { amountIdr, firstMonth } = priceFor(
+      { monthlyPriceIdr: plan.monthlyPriceIdr!, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, existing.tenantId, now),
+    );
+    const payment = await tx.payment.create({ data: this.newPayment(existing.id, 'NEW', amountIdr, now, firstMonth) });
     return { subscription: existing, payment, needsInvoice: true };
   }
 

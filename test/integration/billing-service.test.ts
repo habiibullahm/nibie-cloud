@@ -349,6 +349,110 @@ describe('BillingService', () => {
     });
   });
 
+  describe('first month promo', () => {
+    const PROMO = 10_000;
+    beforeEach(async () => {
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: PROMO } });
+      env = makeBilling(prisma, { maxInstances: 3 });
+    });
+
+    it('the first checkout of a new tenant costs the promo price', async () => {
+      const { payment } = await checkout();
+      expect(payment).toMatchObject({ purpose: 'NEW', amountIdr: PROMO, status: 'PENDING' });
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).toMatchObject({ firstMonth: true, amountIdr: PROMO });
+      expect(env.sumopod.invoices).toHaveLength(1);
+      expect(env.sumopod.invoices[0]).toMatchObject({ amountIdr: PROMO });
+    });
+
+    it('a plan without a promo price keeps charging the monthly price', async () => {
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: null } });
+      const { payment } = await checkout();
+      expect(payment.amountIdr).toBe(PRICE);
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).firstMonth).toBe(false);
+    });
+
+    it('the webhook only accepts the promo amount for a promo invoice', async () => {
+      const { payment } = await checkout();
+      const orderId = await orderIdOf(payment.id);
+      const wrong = await webhook(orderId, { amount: PRICE });
+      expect(wrong).toMatchObject({ accepted: true, outcome: 'amount_mismatch' });
+      expect(await pay(orderId, { amount: PROMO })).toMatchObject({ accepted: true, outcome: 'activated' });
+    });
+
+    it('the renewal after a promo month costs the monthly price', async () => {
+      const { payment, subscription } = await checkout();
+      await pay(await orderIdOf(payment.id), { amount: PROMO });
+      env.clock.advanceDays(10);
+      const renewal = await env.billing.renew({ tenantId: s.tenant.id, email: s.user.email, subscriptionId: subscription.id });
+      expect(renewal.payment).toMatchObject({ purpose: 'RENEWAL', amountIdr: PRICE });
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: renewal.payment.id } })).firstMonth).toBe(false);
+    });
+
+    it('a new checkout releases the open promo invoice and takes the promo itself', async () => {
+      const first = await checkout();
+      const second = await checkout();
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: first.payment.id } })).status).toBe('EXPIRED');
+      expect(second.payment.amountIdr).toBe(PROMO);
+    });
+
+    it('a second checkout while an open promo invoice cannot be released costs the monthly price', async () => {
+      const free = await prisma.plan.create({
+        data: { slug: 'free', name: 'Free', cpuMillis: 500, memoryMb: 256, pids: 128, storageMb: 1024, monthlyPriceIdr: null },
+      });
+      const { instance } = await env.commands.provision({ tenantId: s.tenant.id, name: 'free-agent', planId: free.id, idempotencyKey: 'free-1' });
+      // An upgrade invoice is linked to its instance, so a later checkout does not expire it.
+      const upgrade = await env.billing.upgrade({ tenantId: s.tenant.id, email: s.user.email, instanceId: instance.id, planId: s.plan.id, idempotencyKey: randomUUID() });
+      expect(upgrade.payment.amountIdr).toBe(PROMO);
+      const second = await checkout();
+      expect(second.payment.amountIdr).toBe(PRICE);
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: upgrade.payment.id } })).status).toBe('PENDING');
+    });
+
+    it('replaying the same Idempotency-Key returns the promo payment unchanged, even after the promo ended', async () => {
+      const key = randomUUID();
+      const a = await checkout(key);
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: null } });
+      const b = await checkout(key);
+      expect(b.payment).toMatchObject({ id: a.payment.id, amountIdr: PROMO });
+      expect(env.sumopod.invoices).toHaveLength(1);
+    });
+
+    it('a returning tenant (a past PAID payment) pays the monthly price', async () => {
+      const first = await checkout();
+      await pay(await orderIdOf(first.payment.id), { amount: PROMO });
+      // The customer left: subscription ended, instance gone. Coming back is a new purchase.
+      await prisma.subscription.update({ where: { id: first.subscription.id }, data: { status: 'ENDED' } });
+      await prisma.instance.updateMany({ data: { status: 'DELETED' } });
+      const again = await checkout();
+      expect(again.payment.amountIdr).toBe(PRICE);
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: again.payment.id } })).firstMonth).toBe(false);
+    });
+
+    it('another tenant is eligible on its own', async () => {
+      const first = await checkout();
+      await pay(await orderIdOf(first.payment.id), { amount: PROMO });
+      const other = await env.billing.checkout({ tenantId: s.other.id, email: 'o@example.test', planId: s.plan.id, name: 'x', idempotencyKey: randomUUID() });
+      expect(other.payment.amountIdr).toBe(PROMO);
+    });
+
+    it('paid after expiry: an expired promo invoice paid late is honored and no second promo is issued', async () => {
+      const first = await checkout();
+      env.clock.advanceDays(1);
+      const r = await pay(await orderIdOf(first.payment.id), { amount: PROMO });
+      expect(r).toMatchObject({ accepted: true });
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: first.payment.id } })).status).toBe('PAID');
+      const second = await checkout();
+      expect(second.payment.amountIdr).toBe(PRICE);
+    });
+
+    it('a failed invoice call does not use up the promo', async () => {
+      env.sumopod.failNext = true;
+      await expect(checkout()).rejects.toBeInstanceOf(PaymentProviderUnavailableError);
+      const retry = await checkout();
+      expect(retry.payment.amountIdr).toBe(PROMO);
+    });
+  });
+
   describe('renewal and cancel', () => {
     async function active() {
       const { payment, subscription } = await checkout();

@@ -78,6 +78,48 @@ describe('BillingService.upgrade', () => {
     await expect(upgrade()).rejects.toMatchObject({ code: 'already_subscribed' });
   });
 
+  describe('first month promo', () => {
+    beforeEach(async () => {
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: 10_000 } });
+    });
+
+    it('a free-to-paid upgrade of a never-paid tenant gets the promo price', async () => {
+      const { payment } = await upgrade();
+      expect(payment).toMatchObject({ purpose: 'NEW', amountIdr: 10_000 });
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).toMatchObject({ firstMonth: true, amountIdr: 10_000 });
+      expect(env.sumopod.invoices[0]).toMatchObject({ amountIdr: 10_000 });
+      const { merchantOrderId } = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      const r = await env.billing.handleSumoPodWebhook({ token: WEBHOOK_TOKEN }, webhookBody({ orderId: merchantOrderId, amount: 10_000 }));
+      expect(r).toMatchObject({ accepted: true, outcome: 'activated' });
+    });
+
+    it('replaying the same key returns the promo payment unchanged after the promo ended', async () => {
+      const key = randomUUID();
+      const a = await upgrade(key);
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: null } });
+      const b = await upgrade(key);
+      expect(b.payment).toMatchObject({ id: a.payment.id, amountIdr: 10_000 });
+      expect(env.sumopod.invoices).toHaveLength(1);
+    });
+
+    it('a second upgrade request releases the first promo invoice and takes the promo itself', async () => {
+      const first = await upgrade();
+      const second = await upgrade();
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: first.payment.id } })).status).toBe('EXPIRED');
+      expect(second.payment.amountIdr).toBe(10_000);
+    });
+
+    it('a tenant that already paid for hosting upgrades at the monthly price', async () => {
+      const sub = await prisma.subscription.create({ data: { tenantId: s.tenant.id, planId: s.plan.id, intendedName: 'old', status: 'ENDED', idempotencyKey: randomUUID() } });
+      await prisma.payment.create({
+        data: { subscriptionId: sub.id, merchantOrderId: `nc-${randomUUID()}`, amountIdr: 10_000, purpose: 'NEW', status: 'PAID', firstMonth: true, expiresAt: new Date(), paidAt: new Date() },
+      });
+      const { payment } = await upgrade();
+      expect(payment.amountIdr).toBe(50_000);
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).firstMonth).toBe(false);
+    });
+  });
+
   it('refuses an instance that is already on a priced plan', async () => {
     await prisma.instance.update({ where: { id: freeInstanceId }, data: { planId: s.plan.id } });
     await expect(upgrade()).rejects.toMatchObject({ code: 'not_free' });
