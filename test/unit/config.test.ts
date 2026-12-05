@@ -568,6 +568,25 @@ describe('operator alerting settings', () => {
   });
 });
 
+describe('loadConfig: free trial', () => {
+  it('is off by default with a 14 day retention', () => {
+    const cfg = loadConfig(base);
+    expect(cfg.freeTrialDays).toBe(0);
+    expect(cfg.freeRetentionDays).toBe(14);
+  });
+
+  it('reads both settings', () => {
+    const cfg = loadConfig({ ...base, FREE_TRIAL_DAYS: '14', FREE_RETENTION_DAYS: '7' });
+    expect(cfg.freeTrialDays).toBe(14);
+    expect(cfg.freeRetentionDays).toBe(7);
+  });
+
+  it.each(['FREE_TRIAL_DAYS', 'FREE_RETENTION_DAYS'])('refuses a negative or fractional %s', (key) => {
+    expect(() => loadConfig({ ...base, [key]: '-1' })).toThrow(key);
+    expect(() => loadConfig({ ...base, [key]: '1.5' })).toThrow(key);
+  });
+});
+
 describe('PAID_NODE_REGIONS', () => {
   it('is undefined when unset or empty, and parses a trimmed comma-separated list', () => {
     expect(loadConfig(base).paidNodeRegions).toBeUndefined();

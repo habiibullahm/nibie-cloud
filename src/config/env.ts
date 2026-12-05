@@ -116,6 +116,10 @@ const schema = z.object({
   MAX_TOTAL_INSTANCES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100000).optional()),
   /** Free beta preview: how many instances on the unpriced plan any signed-in user may take, first come first served. 0: only invited accounts. */
   FREE_BETA_SLOTS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(100000).default(0)),
+  /** Free trial: days a free instance runs before it is stopped. 0: no trial, the free plan never ends. */
+  FREE_TRIAL_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(3650).default(0)),
+  /** Days the data of a stopped free trial is kept before the instance is deleted. */
+  FREE_RETENTION_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(3650).default(14)),
   /**
    * Cloudflare Turnstile secret key for the public waiting-list form (same widget as the dashboard sign-up). When set, a
    * join must carry a valid `captchaToken`. Required in production while the waiting list is on (free slots and email).
@@ -307,6 +311,8 @@ export interface Config {
   maxTotalInstances: number | null;
   /** Free beta preview slots on the unpriced plan (0: invited accounts only). */
   freeBetaSlots: number;
+  freeTrialDays: number;
+  freeRetentionDays: number;
   /** False: priced plans and checkout are for invited accounts only. */
   paidCheckoutOpen: boolean;
   /** Node regions where paid plans may be placed and upgraded. Undefined when unset or empty (any region). */
@@ -373,6 +379,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     maxInstancesPerTenant: e.MAX_INSTANCES_PER_TENANT,
     maxTotalInstances: e.MAX_TOTAL_INSTANCES ?? null,
     freeBetaSlots: e.FREE_BETA_SLOTS,
+    freeTrialDays: e.FREE_TRIAL_DAYS,
+    freeRetentionDays: e.FREE_RETENTION_DAYS,
     paidCheckoutOpen: e.PAID_CHECKOUT_OPEN === 'true',
     paidNodeRegions: paidNodeRegions.length > 0 ? paidNodeRegions : undefined,
     walletEnabled: e.WALLET_ENABLED === 'true',
