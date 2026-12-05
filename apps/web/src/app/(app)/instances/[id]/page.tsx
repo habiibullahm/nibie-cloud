@@ -15,6 +15,7 @@ import { isTransitional, presentStatus, provisionStepIndex } from "@/lib/api/sta
 import { billingNotice, subscriptionOfInstance } from "@/lib/billing"
 import type { Instance } from "@/lib/api/types"
 import { copyWithToast } from "@/lib/copy"
+import { creditOffer } from "@/lib/credit-offer"
 import { formatDateTime, formatRelative } from "@/lib/format"
 import { useInstanceId } from "./instance-frame"
 
@@ -22,10 +23,7 @@ export default function OverviewPage() {
   const id = useInstanceId()
   const { data: instance } = useInstance(id)
   const plans = usePlans()
-  const wallet = useWallet().data
-  const ai = useAiAccount().data
-  // Paid models unlock while there is AI balance, so a customer who already has some is not offered the first purchase.
-  const credit = wallet && ai?.buy && !(ai.balanceUsd > 0) ? { minIdr: ai.buy.minIdr } : null
+  const credit = creditOffer(useWallet().data, useAiAccount().data)
   if (!instance) return <Skeleton className="h-64 bg-card" />
 
   const provisioning = provisionStepIndex(instance.status) >= 0 && instance.status !== "ACTIVE" && instance.status !== "DEGRADED"

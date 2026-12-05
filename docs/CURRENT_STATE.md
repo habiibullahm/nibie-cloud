@@ -1,8 +1,26 @@
 # Current State — Hermes Cloud
 
-Last updated: 2026-12-04 (deploy model follow-up on `fix/deploy-model-followups`, local). Earlier entries below keep their own dates, and
+Last updated: 2026-12-05 (free-to-paid branches merged on `integrate/free-to-paid`, local). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
+
+## Free-to-paid integration (2026-12-05, `integrate/free-to-paid`, local, not pushed or deployed)
+
+- Merged in order: `feat/model-picker-upsell`, `feat/upgrade-offers`, `chore/credit-and-free-disk`, `feat/first-month-promo`,
+  `feat/free-trial`, on top of `main` at `2a7ee4c` (#145; `AiAccountService.models` keeps #145's `freeModelsOnly` and adds `locked`).
+  The billing page's `UpgradeCard` shows the first-month price and pays `firstChargeIdr`; landing and docs carry Hosting 10 GB,
+  the Rp 10.000 first month and Kredit credit US$1,5 / US$2 together.
+- Fixes after the merge:
+  - `firstMonthEligible` no longer counts an open promo invoice whose subscription is `ENDED` (an upgrade the customer replaced),
+    so the new request gets the promo; a `PAID` payment on an ended subscription still blocks.
+  - The free-instance AI credit offer uses `creditOffer` (`apps/web/src/lib/credit-offer.ts`): wallet on, buying on, a router
+    account and a known rate (the AI balance card's own buy rule), and no AI balance yet.
+  - `totalLoad` (`MAX_TOTAL_INSTANCES`, plan stock) leaves out ended free trials, like `FREE_BETA_SLOTS` and `NodeScheduler`; an
+    open upgrade invoice of one is still counted as a purchase in progress.
+- Checks (Windows): backend `pnpm build` passed, `test/unit` 616 passed, 2 failed (`egress-canary`, known on Windows), 6 skipped;
+  dashboard typecheck, lint, 299 tests and build passed; landing typecheck, lint, 85 tests and build passed; docs typecheck and lint passed.
+- **Not run: every backend integration test** (no Docker or Postgres on this machine), including the new cases in
+  `test/integration/first-month.test.ts` and `free-trial-capacity.test.ts`. Run `pnpm test:integration` before merging to `main`.
 
 ## Free trial (2026-12-05, `feat/free-trial`, local, not pushed or deployed)
 

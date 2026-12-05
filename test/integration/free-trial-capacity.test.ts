@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
+import { totalLoad } from '../../src/modules/instances/capacity.js';
 import { NodeScheduler } from '../../src/modules/instances/node-scheduler.js';
 import { CapacityFullError } from '../../src/shared/errors.js';
 import { resetDb } from '../helpers/db.js';
@@ -59,5 +60,15 @@ describe('NodeScheduler: ended free trials hold only their disk', () => {
     // The paid plan needs 2000m CPU. A node with 1500m cannot hold it, even though the ended trial's free plan has 1000m on paper.
     await expect(select({ cpuMillis: 1500, memoryMb: 2048, storageMb: 8192 }, paid, { fixedNodeId: nodeId, currentPlan: current })).rejects.toBeInstanceOf(CapacityFullError);
     await expect(select({ cpuMillis: 2000, memoryMb: 1024, storageMb: 8192 }, paid, { fixedNodeId: nodeId, currentPlan: current })).resolves.toBe(nodeId);
+  });
+
+  // MAX_TOTAL_INSTANCES must agree with FREE_BETA_SLOTS: an ended trial gave its slot back, so it is not a running instance.
+  it('totalLoad leaves out ended free trials but counts live trials, free instances without a trial and paid ones', async () => {
+    await addInstance(free.id, new Date(NOW.getTime() - DAY), 'STOPPED');
+    expect(await totalLoad(prisma, NOW)).toBe(0);
+    await addInstance(free.id, new Date(NOW.getTime() + DAY));
+    await addInstance(free.id, null);
+    await addInstance(paid.id, new Date(NOW.getTime() - DAY));
+    expect(await totalLoad(prisma, NOW)).toBe(3);
   });
 });

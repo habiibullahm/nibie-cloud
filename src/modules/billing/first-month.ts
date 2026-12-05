@@ -4,14 +4,19 @@ export type PlanPromoTerms = { monthlyPriceIdr: number; firstMonthPriceIdr: numb
 
 /**
  * Whether a tenant may still get a plan's first month price: it has never had a hosting payment verified (any
- * purpose, so a returning customer is not eligible), and has no unexpired open invoice at the promo price. Wallet
- * top-ups and AI credit are not hosting payments and do not count. Call it inside the per-tenant advisory lock.
+ * purpose, so a returning customer is not eligible), and has no unexpired open invoice at the promo price. An open promo
+ * invoice of a subscription that already ENDED (an upgrade the customer replaced with another one) does not block: the
+ * new request takes the promo. Wallet top-ups and AI credit are not hosting payments and do not count. Call it inside the
+ * per-tenant advisory lock.
  */
 export async function firstMonthEligible(tx: Prisma.TransactionClient, tenantId: string, now: Date = new Date()): Promise<boolean> {
   const blocking = await tx.payment.findFirst({
     where: {
       subscription: { tenantId },
-      OR: [{ status: 'PAID' }, { status: 'PENDING', firstMonth: true, expiresAt: { gt: now } }],
+      OR: [
+        { status: 'PAID' },
+        { status: 'PENDING', firstMonth: true, expiresAt: { gt: now }, subscription: { status: { not: 'ENDED' } } },
+      ],
     },
     select: { id: true },
   });

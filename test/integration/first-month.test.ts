@@ -11,9 +11,9 @@ const NOW = new Date('2026-12-05T00:00:00.000Z');
 const HOUR = 3_600_000;
 let s: Awaited<ReturnType<typeof seedBilling>>;
 
-async function payment(o: { tenantId?: string; purpose?: 'NEW' | 'RENEWAL' | 'PLAN_CHANGE'; status?: 'PENDING' | 'PAID' | 'EXPIRED' | 'FAILED'; firstMonth?: boolean; expiresAt?: Date }) {
+async function payment(o: { tenantId?: string; purpose?: 'NEW' | 'RENEWAL' | 'PLAN_CHANGE'; status?: 'PENDING' | 'PAID' | 'EXPIRED' | 'FAILED'; firstMonth?: boolean; expiresAt?: Date; subStatus?: 'PENDING_PAYMENT' | 'ENDED' }) {
   const sub = await prisma.subscription.create({
-    data: { tenantId: o.tenantId ?? s.tenant.id, planId: s.plan.id, intendedName: 'agent', idempotencyKey: randomUUID() },
+    data: { tenantId: o.tenantId ?? s.tenant.id, planId: s.plan.id, intendedName: 'agent', idempotencyKey: randomUUID(), status: o.subStatus ?? 'PENDING_PAYMENT' },
   });
   return prisma.payment.create({
     data: {
@@ -62,6 +62,16 @@ describe('firstMonthEligible', () => {
     expect(await eligible()).toBe(true);
     await payment({ firstMonth: true, expiresAt: new Date(NOW.getTime() - HOUR) });
     expect(await eligible()).toBe(true);
+  });
+
+  it('ignores an open promo invoice of an upgrade that was replaced (its subscription ENDED)', async () => {
+    await payment({ firstMonth: true, subStatus: 'ENDED' });
+    expect(await eligible()).toBe(true);
+  });
+
+  it('still counts a PAID payment on an ENDED subscription (a returning customer)', async () => {
+    await payment({ status: 'PAID', subStatus: 'ENDED' });
+    expect(await eligible()).toBe(false);
   });
 
   it('is not affected by an open normal-price payment or a failed promo payment', async () => {
