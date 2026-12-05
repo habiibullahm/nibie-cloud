@@ -25,10 +25,10 @@ export const PLAN_SPECS = {
   region: "Jakarta",
 } as const
 
-// Hosting 5 GB since 2026-11-17 (Hermes warns about low disk below 2 GiB free); Kredit 10 GB since 2026-11-20 (owner).
+// Hosting 5 GB since 2026-11-17 (Hermes warns about low disk below 2 GiB free), 10 GB since 2026-12-05 (owner); Kredit 10 GB since 2026-11-20 (owner).
 // Pro plans since 2026-11-23 (owner, deploy/sql/2026-11-23-pro-plans.sql).
 export const PLANS: readonly Plan[] = [
-  { id: "hosting", name: "Hosting", normalPriceIdr: 50_000, betaPriceIdr: 25_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 5 },
+  { id: "hosting", name: "Hosting", normalPriceIdr: 50_000, betaPriceIdr: 25_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 10 },
   { id: "hosting-kredit", name: "Hosting + Kredit AI", normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 2, cpu: 1, ramGb: 1, storageGb: 10 },
   { id: "pro", name: "Pro", normalPriceIdr: 79_000, betaPriceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 },
   { id: "pro-kredit", name: "Pro + Kredit AI", normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 3, cpu: 2, ramGb: 2, storageGb: 20 },
