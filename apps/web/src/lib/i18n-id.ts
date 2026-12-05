@@ -654,4 +654,10 @@ export const ID: Record<string, string> = {
   "Locked paid models": "Model berbayar terkunci",
   Locked: "Terkunci",
   "and {n} more paid models": "dan {n} model berbayar lainnya",
+
+  // Upgrade offers
+  "Recommended to start": "Disarankan untuk mulai",
+  "US${credit} AI credit is worth about {creditIdr}.": "Kredit AI US${credit} senilai sekitar {creditIdr}.",
+  "US${credit} AI credit is worth about {creditIdr}, so hosting costs about {hostingIdr}.":
+    "Kredit AI US${credit} senilai sekitar {creditIdr}, jadi hosting hanya sekitar {hostingIdr}.",
 }
