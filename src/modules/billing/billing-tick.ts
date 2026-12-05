@@ -169,8 +169,8 @@ export class BillingTick {
       await this.d.billing.restartIfPending(sub.id);
       sum.repaired += 1;
     }
-    // A paid upgrade whose plan change a crash left undone.
-    if (sub.instance && sub.instance.planId !== sub.planId) {
+    // A paid upgrade whose plan change a crash left undone, or whose free trial was not cleared yet (stopped trial not restarted).
+    if (sub.instance && (sub.instance.planId !== sub.planId || sub.instance.trialEndsAt !== null)) {
       await this.d.billing.applyPlanChange(sub.id);
       sum.repaired += 1;
     }

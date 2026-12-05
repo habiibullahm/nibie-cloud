@@ -864,40 +864,55 @@ export class BillingService {
    * so a crash before the plan change is repaired by the billing tick, which calls this again. The new CPU, memory and
    * process limits apply when the container is recreated: a running instance is restarted now, a stopped one on its next
    * start. The volume's quota is raised by the host job hermes-volume-quota (ops/host), which reads `GET /volume-quotas`.
+   *
+   * A free trial ends with the upgrade: an instance the trial tick already stopped is started again (the same instance and
+   * volume, now on the paid plan), and `trialEndsAt` is cleared last, after that start. So a crash in between leaves the
+   * trial end set and the billing tick calls this again to finish. The trial tick ignores an instance on a paid plan.
    * Idempotent.
    */
   async applyPlanChange(subscriptionId: string): Promise<void> {
     const sub = await this.d.prisma.subscription.findUnique({ where: { id: subscriptionId }, include: { instance: true } });
     const inst = sub?.instance;
     if (!sub || !inst || sub.status === 'PENDING_PAYMENT' || sub.status === 'ENDED') return;
-    if (inst.planId === sub.planId) return;
+    const planChanging = inst.planId !== sub.planId;
+    // Already on the plan and no trial left over: nothing to do.
+    if (!planChanging && inst.trialEndsAt === null) return;
     if (inst.status === 'DELETING' || inst.status === 'DELETED') {
       // Deleted outside the customer route (which ends an unpaid upgrade first) and paid afterwards.
-      this.d.logger.error({ subscriptionId: sub.id, instanceId: inst.id }, 'upgrade paid for a deleted instance: operator must refund');
+      if (planChanging) this.d.logger.error({ subscriptionId: sub.id, instanceId: inst.id }, 'upgrade paid for a deleted instance: operator must refund');
       return;
     }
-    await this.d.router?.begin({ tenantId: sub.tenantId, instanceId: inst.id, subscriptionId: sub.id });
-    const changed = await this.d.prisma.$transaction(async (tx) => {
-      if (this.d.placement) {
-        const [current, plan] = await Promise.all([
-          tx.plan.findUniqueOrThrow({ where: { id: inst.planId } }),
-          tx.plan.findUniqueOrThrow({ where: { id: sub.planId } }),
-        ]);
-        await this.d.placement.select(tx, plan, this.now(), {
-          fixedNodeId: inst.nodeId, currentPlan: current, subscriptionId, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
-        });
-      }
-      const n = await tx.instance.updateMany({ where: { id: inst.id, planId: inst.planId, recoveryNodeId: null }, data: { planId: sub.planId, configRevision: { increment: 1 } } });
-      if (n.count === 1) {
-        if (this.d.placement) await tx.subscription.update({ where: { id: sub.id }, data: { reservedNodeId: null } });
-        await tx.instanceEvent.create({ data: { instanceId: inst.id, type: 'plan.changed', message: 'Plan changed after payment' } });
-      }
-      return n.count === 1;
-    });
-    if (!changed) return;
-    // The volume keeps its old quota until the host job hermes-volume-quota (ops/host, every minute) raises it.
-    this.d.logger.info({ instanceId: inst.id, planId: sub.planId }, 'plan upgraded; the host raises the volume quota');
-    if (inst.status === 'ACTIVE' || inst.status === 'DEGRADED') await this.d.commands.restart(sub.tenantId, inst.id);
+    const now = this.now();
+    if (planChanging) {
+      await this.d.router?.begin({ tenantId: sub.tenantId, instanceId: inst.id, subscriptionId: sub.id });
+      const changed = await this.d.prisma.$transaction(async (tx) => {
+        if (this.d.placement) {
+          const [current, plan] = await Promise.all([
+            tx.plan.findUniqueOrThrow({ where: { id: inst.planId } }),
+            tx.plan.findUniqueOrThrow({ where: { id: sub.planId } }),
+          ]);
+          await this.d.placement.select(tx, plan, now, {
+            fixedNodeId: inst.nodeId, currentPlan: heldCapacity(current, inst, now), subscriptionId, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
+          });
+        }
+        const n = await tx.instance.updateMany({ where: { id: inst.id, planId: inst.planId, recoveryNodeId: null }, data: { planId: sub.planId, configRevision: { increment: 1 } } });
+        if (n.count === 1) {
+          if (this.d.placement) await tx.subscription.update({ where: { id: sub.id }, data: { reservedNodeId: null } });
+          await tx.instanceEvent.create({ data: { instanceId: inst.id, type: 'plan.changed', message: 'Plan changed after payment' } });
+        }
+        return n.count === 1;
+      });
+      if (!changed) return;
+      // The volume keeps its old quota until the host job hermes-volume-quota (ops/host, every minute) raises it.
+      this.d.logger.info({ instanceId: inst.id, planId: sub.planId }, 'plan upgraded; the host raises the volume quota');
+    }
+    if (inst.status === 'STOPPED' && isEndedTrial(inst, now)) {
+      // The trial tick stopped it. A suspended subscription must stay stopped, so only an ACTIVE or GRACE one starts it.
+      if (sub.status === 'ACTIVE' || sub.status === 'GRACE') await this.d.commands.start(sub.tenantId, inst.id);
+    } else if (planChanging && (inst.status === 'ACTIVE' || inst.status === 'DEGRADED')) {
+      await this.d.commands.restart(sub.tenantId, inst.id);
+    }
+    if (inst.trialEndsAt !== null) await this.d.prisma.instance.updateMany({ where: { id: inst.id, trialEndsAt: { not: null } }, data: { trialEndsAt: null } });
   }
 
   // ---- email ---------------------------------------------------------------------------------
