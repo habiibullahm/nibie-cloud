@@ -415,6 +415,15 @@ admin adjusts the wallet by hand if a grant is ever given up.
   `UPDATE hermes."Plan" SET "monthlyPriceIdr" = 50000, "includedCreditNano" = 2000000000 WHERE slug = '<hosting+credit slug>';`
   (US$1 = 1_000_000_000 nano; `GET /plans` shows it as `includedCreditUsd`). Put the credit plan on sale only after the
   live check above passed.
+- **First month price** (`Plan.firstMonthPriceIdr`, nullable, at least 1000 by a CHECK) is the price of a tenant's first
+  paid hosting month; it is set by SQL, never by a migration. Go live (after the backend, dashboard and landing are
+  deployed): `UPDATE hermes."Plan" SET "firstMonthPriceIdr" = 10000 WHERE slug = '<hosting slug>';`. Stop:
+  `UPDATE hermes."Plan" SET "firstMonthPriceIdr" = NULL WHERE slug = '<hosting slug>';`. A tenant gets it when it has never
+  had a verified hosting payment (any purpose; wallet top-ups and AI credit do not count) and has no open promo invoice;
+  `checkout` and `upgrade` decide it on the server under the per-tenant lock and record `Payment.firstMonth`. Renewals,
+  auto-renew and plan changes always use `monthlyPriceIdr`. Do not set it on a plan with `includedCreditNano`: the credit is
+  granted in full on the first payment. Stock (`Plan.stockLimit`) caps how many promo months can be sold. The landing
+  copy (`apps/landing/src/lib/plans.ts`) must match the column; deploy the landing together with the SQL.
 - **Key limits:** every instance key gets `rpm_limit` 20 (`KEY_RPM_LIMIT` in `router-provisioner.ts`) when it is created.
   Keys made before that get it once per backend start from the billing tick (`runPending`); a limit already set in the
   router dashboard is left alone, and the key's other settings are sent back unchanged. The free models' daily request

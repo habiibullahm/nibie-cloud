@@ -1,8 +1,18 @@
 # Current State — Hermes Cloud
 
-Last updated: 2026-12-04 (deploy model picker on `feat/deploy-model-picker`, local). Earlier entries below keep their own dates, and
+Last updated: 2026-12-05 (first month promo on `feat/first-month-promo`, local; before it, deploy model picker on `feat/deploy-model-picker`). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
+
+## First month promo and Hosting 10 GB (2026-12-05, `feat/first-month-promo`, local)
+
+- Plan: `docs/superpowers/plans/2026-12-05-first-month-promo.md`. Migration `20261205200000_first_month_promo`: nullable `Plan.firstMonthPriceIdr` (CHECK >= 1000) and `Payment.firstMonth BOOLEAN NOT NULL DEFAULT false`; no price in the migration.
+- `src/modules/billing/first-month.ts`: `firstMonthEligible(tx, tenantId, now)` (no `PAID` payment on any subscription of the tenant, no unexpired `PENDING` promo payment) and `priceFor(plan, eligible)` (promo only when set and lower than the monthly price). `BillingService.checkout` and `upgrade` decide the amount inside the existing per-tenant advisory lock, after any earlier unpaid checkout was released, and store `firstMonth`. `replay` of a live invoice returns it unchanged; a replay that must make a fresh invoice prices again under the lock. `renew`, auto-renew and `changePlan` never use the promo (the plan change quote still reads `monthlyPriceIdr`).
+- `GET /plans` adds `firstMonthPriceIdr` per plan: the promo price for a tenant it still applies to, else `null`. Dashboard: Deploy plan card, Summary, pay confirmation and the free-to-paid upgrade cards show "First month X, then Y per month" and pass the promo amount to the payment confirmation (`firstChargeIdr`, `firstMonthText` in `apps/web/src/lib/billing.ts`). Landing: Hosting card line, pricing note and terms paragraph (legal copy, owner to review); docs: `paket-dan-penagihan.mdx` and the `GET /plans` reference row (no amounts, as that page requires).
+- Hosting disk is 10 GB on the landing (`plans.ts`, `site.test.ts`) and in the docs plan table. The database column `Plan.storageMb` for `hosting` is still an owner SQL step.
+- Interaction: the beta price lock (`2026-12-05-beta-price-lock.md`) must lock the plan's `monthlyPriceIdr`, never `payment.amountIdr`, so a promo month never locks Rp 10.000.
+- Owner steps, not done here: (1) capacity check of the Hosting 10 GB worst case against the node `storageMb` budget in the host-private fleet file; (2) `UPDATE hermes."Plan" SET "storageMb" = 10240 WHERE slug = 'hosting';`; (3) set `hosting` stock (admin Plan page or `set_plan_stock`, with a reason); (4) after deploying backend, dashboard and landing: `UPDATE hermes."Plan" SET "firstMonthPriceIdr" = 10000 WHERE slug = 'hosting';` (stop: `NULL`); (5) check the first real promo payment (invoice Rp 10.000 `HOSTING_NEW`, the instance, next renewal amount in the admin panel).
+- Checks (Windows): root `pnpm build` (tsc) passed; `pnpm test:unit` 565 passed, 2 failed (`egress-canary` shell tests, known on Windows), 6 skipped. Integration tests (new `first-month.test.ts`, extended `billing-service`, `billing-upgrade`, `billing-plan-change`, `billing-api`, `customer-api`) are type-checked by `pnpm build` but were not run: no Postgres on 127.0.0.1:5433 and the Docker daemon was not running. They need a run on a machine with Docker before merge. `apps/web` typecheck, lint, 246 tests and build passed; `apps/landing` typecheck, lint, 78 tests and build passed; `apps/docs` typecheck and lint passed.
 
 ## Deploy model choice API (2026-12-04, `feat/deploy-model-picker`, local)
 
