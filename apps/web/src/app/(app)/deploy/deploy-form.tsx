@@ -18,7 +18,7 @@ import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
 import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
-import { isPendingPurchase, payableUrl } from "@/lib/billing"
+import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
 import { formatCpu, formatMb, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
@@ -71,7 +71,7 @@ export function DeployForm() {
   const confirmAction = useActionConfirmation()
   // After a balance payment the backend has already created the instance: open its overview.
   const openPaid = (r: CheckoutResult) => router.push(r.subscription.instanceId ? `/instances/${r.subscription.instanceId}` : "/instances")
-  const fromBalance = priced && covers(plan?.monthlyPriceIdr)
+  const fromBalance = priced && covers(plan ? firstChargeIdr(plan) : null)
   const busy = create.isPending || checkout.isPending || paying
   const failure = create.error ?? checkout.error
 
@@ -85,7 +85,7 @@ export function DeployForm() {
       // A paid plan: the backend creates the instance only after the first payment (QRIS confirmed, or the balance).
       // The same Idempotency-Key makes a retried confirmation reuse the order instead of starting another.
       pay({
-        amountIdr: plan.monthlyPriceIdr,
+        amountIdr: firstChargeIdr(plan),
         purpose: t("Deploy {name} on {plan}", { name: name.trim(), plan: plan.name }),
         warning: openOrder ? t("This replaces the open invoice for {name}.", { name: openOrder.name }) : undefined,
         create: async () => (await checkout.mutateAsync({ input: { name: name.trim(), planId: plan.id, ...(chosenModel ? { model: chosenModel } : {}) }, idempotencyKey })).payment,
@@ -205,8 +205,12 @@ export function DeployForm() {
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">
-                      {formatPriceIdr(p.monthlyPriceIdr, lang)}
-                      {p.monthlyPriceIdr !== null ? <span className="text-muted-foreground"> {t("per month")}</span> : null}
+                      {firstMonthText(p, t, lang) ?? (
+                        <>
+                          {formatPriceIdr(p.monthlyPriceIdr, lang)}
+                          {p.monthlyPriceIdr !== null ? <span className="text-muted-foreground"> {t("per month")}</span> : null}
+                        </>
+                      )}
                     </span>
                     {p.includedCreditUsd !== null ? (
                       <span className="text-muted-foreground">
@@ -291,7 +295,7 @@ export function DeployForm() {
                 : []),
               ...(priced ? [{ k: t("Billing"), v: t("Monthly") }] : []),
               ...(aiModels.data && !aiModels.isError ? [{ k: t("AI model"), v: chosen?.name ?? t("Default model") }] : []),
-              ...(plan ? [{ k: t("Price"), v: formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
+              ...(plan ? [{ k: t("Price"), v: firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
               ...(plan && plan.includedCreditUsd !== null
                 ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: plan.includedCreditUsd }) }]
                 : []),
@@ -343,7 +347,7 @@ export function DeployForm() {
                   : t("Preparing payment…")
                 : t("Deploying…")
               : priced
-                ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan?.monthlyPriceIdr ?? null, lang) })
+                ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan ? firstChargeIdr(plan) : null, lang) })
                 : t("Deploy instance")}
           </Button>
         </aside>

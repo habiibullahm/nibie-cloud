@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { BETA_USERS, PLANS, PLAN_SPECS, PRICING_INTRO, discountPercent, formatIdr, type Plan } from "@/lib/plans"
+import { BETA_USERS, FIRST_MONTH_PLANS, PLANS, PLAN_SPECS, PRICING_INTRO, discountPercent, firstMonthLine, formatIdr, type Plan } from "@/lib/plans"
 import { ctaHref } from "@/lib/site"
 import { Section } from "./section"
 
@@ -20,7 +20,8 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
       </p>
       <p className="mt-4 max-w-[840px] text-[0.8125rem] text-muted-foreground">
         Harga beta khusus untuk pengguna beta ({BETA_USERS} pengguna pertama). Setelah beta, harga normal yang dicoret
-        berlaku. Seluruh harga dalam Rupiah (IDR) per bulan. Lihat <a href="/kebijakan-refund" className="text-foreground underline underline-offset-4">Kebijakan Refund</a> dan{" "}
+        berlaku. Seluruh harga dalam Rupiah (IDR) per bulan.
+        {FIRST_MONTH_PLANS.length > 0 ? " Harga bulan pertama berlaku untuk bulan berbayar pertama setiap akun, bulan berikutnya memakai harga biasa." : ""} Lihat <a href="/kebijakan-refund" className="text-foreground underline underline-offset-4">Kebijakan Refund</a> dan{" "}
         <a href="/syarat-layanan" className="text-foreground underline underline-offset-4">Syarat Layanan</a>.
       </p>
     </>
@@ -61,6 +62,7 @@ function PlanCard({ plan }: { plan: Plan }) {
         {formatIdr(plan.betaPriceIdr)}{" "}
         <small className="font-sans text-sm font-normal tracking-normal text-muted-foreground">/ bulan</small>
       </p>
+      {firstMonthLine(plan) ? <p className="font-medium text-foreground">{firstMonthLine(plan)}</p> : null}
       <dl className="grid gap-2">
         {specs.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 border-b pb-2">

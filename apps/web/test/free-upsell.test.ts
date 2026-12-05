@@ -17,6 +17,7 @@ const FREE_PLAN: Plan = {
   backupRetentionDays: null,
   customDomain: null,
   monthlyPriceIdr: null,
+  firstMonthPriceIdr: null,
   includedCreditUsd: null,
   available: true,
 }
@@ -32,6 +33,7 @@ const KREDIT_PLAN: Plan = {
   backupRetentionDays: 7,
   customDomain: null,
   monthlyPriceIdr: 50_000,
+  firstMonthPriceIdr: null,
   includedCreditUsd: 2,
   available: true,
 }
@@ -47,6 +49,7 @@ const PAID_PLAN: Plan = {
   backupRetentionDays: 7,
   customDomain: null,
   monthlyPriceIdr: 25_000,
+  firstMonthPriceIdr: null,
   includedCreditUsd: null,
   available: true,
 }

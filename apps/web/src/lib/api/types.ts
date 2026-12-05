@@ -75,6 +75,8 @@ export interface Plan {
   customDomain: boolean | null
   /** null until pricing is approved. */
   monthlyPriceIdr: number | null
+  /** Price of this account's first paid month; null when the plan has no promo or the account already paid. */
+  firstMonthPriceIdr: number | null
   /** One-time AI credit (US$) that comes with the first payment; null when the plan has none. */
   includedCreditUsd: number | null
   /** Whether this account can take the plan now; the deploy page shows the others as out of stock. */

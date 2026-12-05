@@ -564,6 +564,7 @@ export const ID: Record<string, string> = {
   "Upgrade to a paid plan": "Upgrade ke paket berbayar",
   "No paid plan is for sale right now.": "Belum ada paket berbayar yang dijual saat ini.",
   "{price} per 30 days": "{price} per 30 hari",
+  "First month {promo}, then {price} per month": "Bulan pertama {promo}, lalu {price} per bulan",
   "includes US${amount} AI credit every month": "termasuk kredit AI US${amount} setiap bulan",
   "Not available yet": "Belum tersedia",
   "Upgrade to {plan} from balance": "Upgrade ke {plan} dari saldo",

@@ -39,6 +39,8 @@ import {
   billingStatusLabel,
   canCancelRenewal,
   canRenew,
+  firstChargeIdr,
+  firstMonthText,
   payableUrl,
   paymentText,
   pendingUpgradeOf,
@@ -259,7 +261,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
                   {formatCpu(p.cpuMillis)} · {formatMb(p.memoryMb)} · {formatMb(p.storageMb)}
                 </p>
                 <p className="text-muted-foreground">
-                  {t("{price} per 30 days", { price: formatPriceIdr(p.monthlyPriceIdr, lang) })}
+                  {firstMonthText(p, t, lang) ?? t("{price} per 30 days", { price: formatPriceIdr(p.monthlyPriceIdr, lang) })}
                   {p.includedCreditUsd ? ` · ${t("includes US${amount} AI credit every month", { amount: p.includedCreditUsd })}` : ""}
                 </p>
                 <Button
@@ -268,7 +270,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
                   disabled={!p.available || upgrade.isPending || paying}
                   onClick={() =>
                     pay({
-                      amountIdr: p.monthlyPriceIdr,
+                      amountIdr: firstChargeIdr(p),
                       purpose: t("Upgrade to {plan}", { plan: p.name }),
                       warning: pendingUrl && pending && pending.planId !== p.id
                         ? t("This replaces the open invoice for {name}.", { name: pending.planName })
@@ -281,7 +283,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
                     ? t("Not available yet")
                     : (upgrade.isPending || paying) && upgrade.variables?.planId === p.id
                       ? t("Preparing payment…")
-                      : covers(p.monthlyPriceIdr)
+                      : covers(firstChargeIdr(p))
                         ? t("Upgrade to {plan} from balance", { plan: p.name })
                         : t("Upgrade to {plan}", { plan: p.name })}
                 </Button>

@@ -131,6 +131,8 @@ describe("customer API client", () => {
     expect(toPlan({ id: ID, slug: "s", name: "S", cpuMillis: 1, memoryMb: 2, storageMb: 3, pids: 4, monthlyPriceIdr: 50000, includedCreditUsd: 2 }).includedCreditUsd).toBe(2)
     expect(toPlan({ id: ID, slug: "s", name: "S", cpuMillis: 1, memoryMb: 2, storageMb: 3, pids: 4, monthlyPriceIdr: null }).includedCreditUsd).toBeNull()
     expect(toPlan({ id: ID, slug: "s", name: "S", cpuMillis: 1, memoryMb: 2, storageMb: 3, pids: 4, monthlyPriceIdr: null, available: false }).available).toBe(false)
+    expect(toPlan({ id: ID, slug: "s", name: "S", cpuMillis: 1, memoryMb: 2, storageMb: 3, pids: 4, monthlyPriceIdr: 25000, firstMonthPriceIdr: 10000 }).firstMonthPriceIdr).toBe(10000)
+    expect(toPlan({ id: ID, slug: "s", name: "S", cpuMillis: 1, memoryMb: 2, storageMb: 3, pids: 4, monthlyPriceIdr: 25000 }).firstMonthPriceIdr).toBeNull()
     // An older backend sends no flag and lists only plans the account may take.
     expect(toPlan({ id: ID, slug: "s", name: "S", cpuMillis: 1, memoryMb: 2, storageMb: 3, pids: 4, monthlyPriceIdr: null }).available).toBe(true)
   })

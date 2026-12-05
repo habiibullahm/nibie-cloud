@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { BETA_USERS, PLANS, PRICING_INTRO, discountPercent, formatIdr } from "@/lib/plans"
+import { BETA_USERS, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, discountPercent, firstMonthLine, formatIdr } from "@/lib/plans"
 import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
 
 describe("dashboardBase", () => {
@@ -38,6 +38,13 @@ describe("plans", () => {
     expect(PLANS.find((p) => p.id === "pro")).toMatchObject({ normalPriceIdr: 79_000, betaPriceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 })
     expect(PLANS.find((p) => p.id === "pro-kredit")).toMatchObject({ normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 3, cpu: 2, ramGb: 2, storageGb: 20 })
     expect(PRICING_INTRO).toBe("Hermes Agent mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta.")
+  })
+
+  it("gives only Hosting a first month price, stated from data", () => {
+    expect(FIRST_MONTH_PLANS.map((p) => p.id)).toEqual(["hosting"])
+    expect(PLANS.find((p) => p.id === "hosting")).toMatchObject({ firstMonthPriceIdr: 10_000 })
+    expect(firstMonthLine(PLANS.find((p) => p.id === "hosting")!)).toBe("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    expect(firstMonthLine(PLANS.find((p) => p.id === "hosting-kredit")!)).toBeNull()
   })
 
   it("computes the displayed discount", () => {
