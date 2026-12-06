@@ -15,6 +15,7 @@ const ids: string[] = [];
 const KEY = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
 
 async function boots(id: string): Promise<number> {
+  await expect.poll(async () => (await manager.checkHealth(id, KEY)).ok, { timeout: 15_000 }).toBe(true);
   const i = await manager.inspect(id);
   const res = await fetch(`http://127.0.0.1:${i.hostPort}/state`, { headers: { Authorization: `Bearer ${KEY}` } });
   return ((await res.json()) as { boots: number }).boots;

@@ -376,7 +376,7 @@ describe('BillingService', () => {
       const orderId = await orderIdOf(payment.id);
       const wrong = await webhook(orderId, { amount: PRICE });
       expect(wrong).toMatchObject({ accepted: true, outcome: 'amount_mismatch' });
-      expect(await pay(orderId, { amount: PROMO })).toMatchObject({ accepted: true, outcome: 'activated' });
+      expect(await pay(orderId, { amount: PROMO, reference: 'REF-2' })).toMatchObject({ accepted: true, outcome: 'activated' });
     });
 
     it('the renewal after a promo month costs the monthly price', async () => {

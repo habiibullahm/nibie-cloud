@@ -160,6 +160,7 @@ describe('BillingService.upgrade', () => {
 
   it('the billing tick ends an upgrade left unpaid for 7 days and lets the instance be upgraded again', async () => {
     const { subscription } = await upgrade();
+    await prisma.subscription.update({ where: { id: subscription.id }, data: { createdAt: env.clock.now } });
     const tick = new BillingTick({ prisma, billing: env.billing, commands: env.commands, mailer: env.mailer, logger: env.logger, now: () => env.clock.now });
     env.clock.advanceDays(8);
     expect((await tick.runOnce()).abandoned).toBe(1);

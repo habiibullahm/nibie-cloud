@@ -6,6 +6,8 @@ several still describe branches as "not committed" or billing as "OFF" that have
 
 ## Free-to-paid integration (2026-12-05, `feat/free-to-paid-funnel`, PR #146, not merged or deployed)
 
+- 2026-12-06: PR CI passed on `3ecb587` (backend, web, landing, docs and T0; T1 and T2 skipped). Both new migrations applied to a fresh local test database. On Windows with Docker, Postgres and Redis, 58 integration files passed in the suite run; `safe-fetch` and `persistence` passed separately after fixing local OpenSSL PATH and a container readiness race. `reap-pending` passed separately. The run was interrupted in `job-shutdown`: its private `redis-server` executable was absent, so those three cases remain unverified. Two Linux egress-canary cases were skipped. Local test fixture fixes use distinct webhook references, align a database timestamp with the injected clock, and wait for container readiness. Full integration suite is not yet green.
+
 - Handoff with next steps in order: [handoff-free-to-paid-2026-12-05.md](handoff-free-to-paid-2026-12-05.md).
 
 - Merged in order: `feat/model-picker-upsell`, `feat/upgrade-offers`, `chore/credit-and-free-disk`, `feat/first-month-promo`,
