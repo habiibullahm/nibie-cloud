@@ -36,13 +36,26 @@ export function FreeUpsell({
 
   const found = upsellPlan(plans)
   const kredit = found && found.monthlyPriceIdr !== null && found.includedCreditUsd ? found : null
-  if (!kredit && !credit) return null
+  const promo =
+    plans.find(
+      (p) => p.available && p.monthlyPriceIdr !== null && p.firstMonthPriceIdr !== null && p.firstMonthPriceIdr < p.monthlyPriceIdr
+    ) ?? null
+  if (!kredit && !promo && !credit) return null
 
   return (
     <Alert className={className} aria-labelledby="free-upsell-title">
       <Info aria-hidden="true" />
       <AlertTitle id="free-upsell-title">{t("Free plan uses free AI models")}</AlertTitle>
       <AlertDescription>
+        {promo ? (
+          <p>
+            {t("Upgrade to {plan} for {promo} in the first month (then {price} per month), keeping your agent and data.", {
+              plan: promo.name,
+              promo: formatPriceIdr(promo.firstMonthPriceIdr, lang),
+              price: formatPriceIdr(promo.monthlyPriceIdr, lang),
+            })}
+          </p>
+        ) : null}
         {kredit ? (
           <p>
             {t(
@@ -64,7 +77,7 @@ export function FreeUpsell({
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2 pt-2">
-          {kredit ? (
+          {kredit || promo ? (
             <Button asChild variant="outline" size="sm">
               <Link href={`/instances/${instanceId}/billing`}>{t("See paid plans")}</Link>
             </Button>

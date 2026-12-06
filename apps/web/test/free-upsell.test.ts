@@ -182,6 +182,25 @@ describe("FreeUpsell", () => {
     expect(html).toBe("")
   })
 
+  it("shows the first-month promo offer on a free instance", () => {
+    const promoPlan: Plan = { ...PAID_PLAN, firstMonthPriceIdr: 10_000 }
+    const html = renderToStaticMarkup(
+      createElement(
+        FixedLang,
+        { value: "id" },
+        createElement(FreeUpsell, {
+          instanceId: "inst-1",
+          planId: FREE_PLAN.id,
+          plans: [FREE_PLAN, promoPlan],
+        })
+      )
+    )
+    expect(html).toContain("10.000")
+    expect(html).toContain("25.000")
+    expect(html).toContain("Lihat paket berbayar")
+    expect(html).toContain('href="/instances/inst-1/billing"')
+  })
+
   it("renders Indonesian copy when language is id", () => {
     const html = renderToStaticMarkup(
       createElement(

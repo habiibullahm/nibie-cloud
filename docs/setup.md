@@ -188,9 +188,9 @@ Plan: [superpowers/plans/2026-11-20-wallet-topup.md](superpowers/plans/2026-11-2
   `POST /subscriptions/:id/auto-renew { enabled }`, shown on the instance's Billing tab) and the balance covers the price. One
   charge per period (order id `ar-<subscription>-<period end>`); an open QRIS renewal invoice is marked expired. A short balance
   changes nothing: the usual reminders and grace follow.
-- **Not refundable:** the dashboard and the receipt say the balance is not cash and cannot be refunded or withdrawn.
-- **Before turning it on:** verify one real SumoPod payment end to end, and add the non-refundable line to the landing
-  terms page (owner wording).
+- **QRIS expiry:** `INVOICE_EXPIRY_MINUTES` (default `360` = 6 hours, range `60` to `1440`) sets how long hosting QRIS invoices
+  and wallet top-ups stay payable before expiring. SumoPod receives `expires_in_hours = ceil(INVOICE_EXPIRY_MINUTES / 60)`.
+- **Not refundable:** the dashboard, receipt, Syarat Layanan and Kebijakan Refund state that the balance is not cash and cannot be refunded or withdrawn.
 
 ## Waiting list (automatic beta invitations)
 
