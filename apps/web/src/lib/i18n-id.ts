@@ -555,6 +555,16 @@ export const ID: Record<string, string> = {
   "Pay or let the open renewal invoice expire first.": "Bayar dulu tagihan perpanjangan yang terbuka atau tunggu sampai kedaluwarsa.",
   "You cannot switch to this plan.": "Kamu tidak bisa pindah ke paket ini.",
   "This subscription cannot change plan right now.": "Langganan ini tidak bisa ganti paket sekarang.",
+  "Your free trial has ended. Choose a paid plan to keep this instance running.": "Uji coba gratis kamu sudah berakhir. Pilih paket berbayar supaya instance ini tetap berjalan.",
+  "This account has already used its free trial. Choose a paid plan to continue.": "Akun ini sudah memakai uji coba gratisnya. Pilih paket berbayar untuk melanjutkan.",
+  "Free trial": "Uji coba gratis",
+  "Free trial ended": "Uji coba gratis berakhir",
+  "Free trial ends on {date} ({days} days left).": "Uji coba gratis berakhir pada {date} (sisa {days} hari).",
+  "Free trial ends on {date} (less than a day left).": "Uji coba gratis berakhir pada {date} (sisa kurang dari sehari).",
+  "Your free trial has ended. The agent is stopped and your data is kept until {date}.": "Uji coba gratis kamu sudah berakhir. Agen dihentikan dan datamu disimpan sampai {date}.",
+  "{plan} costs {price} per month.": "{plan} harganya {price} per bulan.",
+  "Keep it running": "Tetap jalankan",
+  "Continue with {plan}": "Lanjutkan dengan {plan}",
   "Free beta instance": "Instance beta gratis",
   "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your Telegram bot.": "Instance ini memakai beta gratis. Upgrade ke paket berbayar agar tetap berjalan setelah beta, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan bot Telegram kamu.",
   "Upgrade to {plan} is waiting for payment": "Upgrade ke {plan} menunggu pembayaran",
@@ -564,6 +574,7 @@ export const ID: Record<string, string> = {
   "Upgrade to a paid plan": "Upgrade ke paket berbayar",
   "No paid plan is for sale right now.": "Belum ada paket berbayar yang dijual saat ini.",
   "{price} per 30 days": "{price} per 30 hari",
+  "First month {promo}, then {price} per month": "Bulan pertama {promo}, lalu {price} per bulan",
   "includes US${amount} AI credit every month": "termasuk kredit AI US${amount} setiap bulan",
   "Not available yet": "Belum tersedia",
   "Upgrade to {plan} from balance": "Upgrade ke {plan} dari saldo",
@@ -644,4 +655,22 @@ export const ID: Record<string, string> = {
   "Free models can be slow or limited when busy. {plan} costs {price} per month and includes US${credit} AI credit every month for faster models.":
     "Model gratis bisa lambat atau terbatas saat ramai. {plan} seharga {price} per bulan dan termasuk kredit AI US${credit} setiap bulan untuk model yang lebih cepat.",
   "See paid plans": "Lihat paket berbayar",
+
+  // Model picker upsell
+  "{count} paid models are locked on the free plan": "{count} model berbayar terkunci di paket gratis",
+  "{plan} costs {price} per month and includes US${credit} AI credit every month.":
+    "{plan} seharga {price} per bulan dan termasuk kredit AI US${credit} setiap bulan.",
+  "Or buy AI credit from your wallet; paid models unlock while you have AI balance.":
+    "Atau beli kredit AI dari saldo Nibie Cloud kamu; model berbayar terbuka selama kamu punya saldo AI.",
+  "Locked paid models": "Model berbayar terkunci",
+  Locked: "Terkunci",
+  "and {n} more paid models": "dan {n} model berbayar lainnya",
+
+  // Upgrade offers
+  "Or start small: buy AI credit from {min} with your wallet. That covers hundreds of messages on fast models, and paid models unlock while you have AI balance.":
+    "Atau mulai kecil: beli kredit AI mulai dari {min} dari saldo Nibie Cloud kamu. Cukup untuk ratusan pesan di model cepat, dan model berbayar terbuka selama kamu punya saldo AI.",
+  "Recommended to start": "Disarankan untuk mulai",
+  "US${credit} AI credit is worth about {creditIdr}.": "Kredit AI US${credit} senilai sekitar {creditIdr}.",
+  "US${credit} AI credit is worth about {creditIdr}, so hosting costs about {hostingIdr}.":
+    "Kredit AI US${credit} senilai sekitar {creditIdr}, jadi hosting hanya sekitar {hostingIdr}.",
 }

@@ -5,8 +5,9 @@ import { AppError, CapacityFullError, ConflictError, InstanceLimitError, NotFoun
 import type { Logger } from '../../shared/logger.js';
 import { isUuid } from '../../shared/uuid.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
+import { heldCapacity, isEndedTrial } from '../instances/free-trial.js';
 import { validateName } from '../instances/instance-service.js';
-import { renderEmail, type EmailKind } from './email-templates.js';
+import { renderEmail, type EmailKind, type TrialOffer } from './email-templates.js';
 import { periodAfterPayment } from './lifecycle.js';
 import type { Mailer } from './mailer.js';
 import { canChangePlan, quotePlanChange, type PlanTerms } from './plan-change.js';
@@ -15,6 +16,7 @@ import type { NodeScheduler } from '../instances/node-scheduler.js';
 import type { PaymentClient } from './payment-client.js';
 import { SUMOPOD_MIN_AMOUNT_IDR } from './sumopod-client.js';
 import { verifySvixSignature, type SvixHeaders } from './svix.js';
+import { firstMonthEligible, priceFor } from './first-month.js';
 import { getInvoice, issueInvoice, listInvoices, type InvoiceView } from './invoices.js';
 import { InsufficientBalanceError, moveWallet, WalletService } from './wallet.js';
 
@@ -183,7 +185,7 @@ export class BillingService {
       if (existing) {
         // The key is bound to its original request: reuse with another payload is a client error.
         if (existing.intendedName !== i.name || existing.planId !== plan.id) throw new ConflictError('Idempotency-Key was already used with a different request');
-        return this.replay(tx, existing, price, now);
+        return this.replay(tx, existing, plan, now);
       }
       // Starting a new checkout means the customer walked away from any earlier unpaid one: release its slot now,
       // instead of locking them out until the 60 minute invoice expires. If that old invoice is paid after all, the
@@ -194,13 +196,14 @@ export class BillingService {
       });
       await this.assertCapacity(tx, i.tenantId, now);
       await this.assertStock(tx, plan, now);
+      const { amountIdr, firstMonth } = priceFor({ monthlyPriceIdr: price, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, i.tenantId, now));
       const reservedNodeId = await this.d.placement?.select(tx, plan, now, this.paidRegions ? { regions: this.paidRegions } : undefined);
       // A new purchase is refused before any invoice exists when the server is full; paying customers are never blocked here.
       if (this.d.maxTotalInstances != null && (await totalLoad(tx, now)) >= this.d.maxTotalInstances) throw new CapacityFullError();
       const subscription = await tx.subscription.create({
         data: { tenantId: i.tenantId, planId: plan.id, intendedName: i.name, intendedModel: i.model ?? null, idempotencyKey: i.idempotencyKey, reservedNodeId },
       });
-      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', price, now) });
+      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', amountIdr, now, firstMonth) });
       return { subscription, payment, needsInvoice: true };
     });
 
@@ -245,7 +248,7 @@ export class BillingService {
       if (existing) {
         if (existing.idempotencyKey === i.idempotencyKey) {
           if (existing.planId !== plan.id) throw new ConflictError('Idempotency-Key was already used with a different request');
-          return this.replay(tx, existing, price, now);
+          return this.replay(tx, existing, plan, now);
         }
         // A new upgrade request replaces the open one. Ending it and unlinking the instance means a late payment of its
         // invoice lands on an ended subscription (`paid_after_end`, logged for the operator), never on another plan. Its key
@@ -254,13 +257,14 @@ export class BillingService {
         await tx.subscription.update({ where: { id: existing.id }, data: { status: 'ENDED', instanceId: null, idempotencyKey: null } });
       }
       await this.assertStock(tx, plan, now);
+      const { amountIdr, firstMonth } = priceFor({ monthlyPriceIdr: price, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, i.tenantId, now));
       const reservedNodeId = await this.d.placement?.select(tx, plan, now, {
-        fixedNodeId: inst.nodeId, currentPlan: inst.plan, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
+        fixedNodeId: inst.nodeId, currentPlan: heldCapacity(inst.plan, inst, now), ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       const subscription = await tx.subscription.create({
         data: { tenantId: i.tenantId, planId: plan.id, instanceId: inst.id, intendedName: inst.name, idempotencyKey: i.idempotencyKey, reservedNodeId },
       });
-      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', price, now) });
+      const payment = await tx.payment.create({ data: this.newPayment(subscription.id, 'NEW', amountIdr, now, firstMonth) });
       return { subscription, payment, needsInvoice: true };
     });
 
@@ -863,40 +867,55 @@ export class BillingService {
    * so a crash before the plan change is repaired by the billing tick, which calls this again. The new CPU, memory and
    * process limits apply when the container is recreated: a running instance is restarted now, a stopped one on its next
    * start. The volume's quota is raised by the host job hermes-volume-quota (ops/host), which reads `GET /volume-quotas`.
+   *
+   * A free trial ends with the upgrade: an instance the trial tick already stopped is started again (the same instance and
+   * volume, now on the paid plan), and `trialEndsAt` is cleared last, after that start. So a crash in between leaves the
+   * trial end set and the billing tick calls this again to finish. The trial tick ignores an instance on a paid plan.
    * Idempotent.
    */
   async applyPlanChange(subscriptionId: string): Promise<void> {
     const sub = await this.d.prisma.subscription.findUnique({ where: { id: subscriptionId }, include: { instance: true } });
     const inst = sub?.instance;
     if (!sub || !inst || sub.status === 'PENDING_PAYMENT' || sub.status === 'ENDED') return;
-    if (inst.planId === sub.planId) return;
+    const planChanging = inst.planId !== sub.planId;
+    // Already on the plan and no trial left over: nothing to do.
+    if (!planChanging && inst.trialEndsAt === null) return;
     if (inst.status === 'DELETING' || inst.status === 'DELETED') {
       // Deleted outside the customer route (which ends an unpaid upgrade first) and paid afterwards.
-      this.d.logger.error({ subscriptionId: sub.id, instanceId: inst.id }, 'upgrade paid for a deleted instance: operator must refund');
+      if (planChanging) this.d.logger.error({ subscriptionId: sub.id, instanceId: inst.id }, 'upgrade paid for a deleted instance: operator must refund');
       return;
     }
-    await this.d.router?.begin({ tenantId: sub.tenantId, instanceId: inst.id, subscriptionId: sub.id });
-    const changed = await this.d.prisma.$transaction(async (tx) => {
-      if (this.d.placement) {
-        const [current, plan] = await Promise.all([
-          tx.plan.findUniqueOrThrow({ where: { id: inst.planId } }),
-          tx.plan.findUniqueOrThrow({ where: { id: sub.planId } }),
-        ]);
-        await this.d.placement.select(tx, plan, this.now(), {
-          fixedNodeId: inst.nodeId, currentPlan: current, subscriptionId, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
-        });
-      }
-      const n = await tx.instance.updateMany({ where: { id: inst.id, planId: inst.planId, recoveryNodeId: null }, data: { planId: sub.planId, configRevision: { increment: 1 } } });
-      if (n.count === 1) {
-        if (this.d.placement) await tx.subscription.update({ where: { id: sub.id }, data: { reservedNodeId: null } });
-        await tx.instanceEvent.create({ data: { instanceId: inst.id, type: 'plan.changed', message: 'Plan changed after payment' } });
-      }
-      return n.count === 1;
-    });
-    if (!changed) return;
-    // The volume keeps its old quota until the host job hermes-volume-quota (ops/host, every minute) raises it.
-    this.d.logger.info({ instanceId: inst.id, planId: sub.planId }, 'plan upgraded; the host raises the volume quota');
-    if (inst.status === 'ACTIVE' || inst.status === 'DEGRADED') await this.d.commands.restart(sub.tenantId, inst.id);
+    const now = this.now();
+    if (planChanging) {
+      await this.d.router?.begin({ tenantId: sub.tenantId, instanceId: inst.id, subscriptionId: sub.id });
+      const changed = await this.d.prisma.$transaction(async (tx) => {
+        if (this.d.placement) {
+          const [current, plan] = await Promise.all([
+            tx.plan.findUniqueOrThrow({ where: { id: inst.planId } }),
+            tx.plan.findUniqueOrThrow({ where: { id: sub.planId } }),
+          ]);
+          await this.d.placement.select(tx, plan, now, {
+            fixedNodeId: inst.nodeId, currentPlan: heldCapacity(current, inst, now), subscriptionId, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
+          });
+        }
+        const n = await tx.instance.updateMany({ where: { id: inst.id, planId: inst.planId, recoveryNodeId: null }, data: { planId: sub.planId, configRevision: { increment: 1 } } });
+        if (n.count === 1) {
+          if (this.d.placement) await tx.subscription.update({ where: { id: sub.id }, data: { reservedNodeId: null } });
+          await tx.instanceEvent.create({ data: { instanceId: inst.id, type: 'plan.changed', message: 'Plan changed after payment' } });
+        }
+        return n.count === 1;
+      });
+      if (!changed) return;
+      // The volume keeps its old quota until the host job hermes-volume-quota (ops/host, every minute) raises it.
+      this.d.logger.info({ instanceId: inst.id, planId: sub.planId }, 'plan upgraded; the host raises the volume quota');
+    }
+    if (inst.status === 'STOPPED' && isEndedTrial(inst, now)) {
+      // The trial tick stopped it. A suspended subscription must stay stopped, so only an ACTIVE or GRACE one starts it.
+      if (sub.status === 'ACTIVE' || sub.status === 'GRACE') await this.d.commands.start(sub.tenantId, inst.id);
+    } else if (planChanging && (inst.status === 'ACTIVE' || inst.status === 'DEGRADED')) {
+      await this.d.commands.restart(sub.tenantId, inst.id);
+    }
+    if (inst.trialEndsAt !== null) await this.d.prisma.instance.updateMany({ where: { id: inst.id, trialEndsAt: { not: null } }, data: { trialEndsAt: null } });
   }
 
   // ---- email ---------------------------------------------------------------------------------
@@ -914,7 +933,10 @@ export class BillingService {
     ctx: {
       /** Absent for mail that is not about one subscription (a wallet top-up). */
       subscriptionId?: string;
+      /** Free trial mail: the instance it is about (its name is used when there is no subscription). */
+      instanceId?: string;
       periodEnd: Date | null; graceEndsAt?: Date | null; retentionEndsAt?: Date | null; amountIdr?: number; balanceIdr?: number;
+      trialEndsAt?: Date | null; dataUntil?: Date | null; offer?: TrialOffer | null;
       /** Dashboard page the button opens. Default: the instance list. */
       dashboardPath?: string;
     },
@@ -929,8 +951,14 @@ export class BillingService {
       const sub = ctx.subscriptionId
         ? await this.d.prisma.subscription.findUnique({ where: { id: ctx.subscriptionId }, select: { intendedName: true } })
         : null;
+      const inst = !sub && ctx.instanceId
+        ? await this.d.prisma.instance.findFirst({ where: { id: ctx.instanceId, tenantId }, select: { name: true } })
+        : null;
       const msg = renderEmail(kind, {
-        instanceName: sub?.intendedName ?? '', periodEnd: ctx.periodEnd, graceEndsAt: ctx.graceEndsAt, retentionEndsAt: ctx.retentionEndsAt,
+        instanceName: sub?.intendedName ?? inst?.name ?? '', periodEnd: ctx.periodEnd, graceEndsAt: ctx.graceEndsAt, retentionEndsAt: ctx.retentionEndsAt,
+        ...(ctx.trialEndsAt !== undefined ? { trialEndsAt: ctx.trialEndsAt } : {}),
+        ...(ctx.dataUntil !== undefined ? { dataUntil: ctx.dataUntil } : {}),
+        ...(ctx.offer !== undefined ? { offer: ctx.offer } : {}),
         ...(ctx.amountIdr !== undefined ? { amountIdr: ctx.amountIdr } : {}),
         ...(ctx.balanceIdr !== undefined ? { balanceIdr: ctx.balanceIdr } : {}),
         dashboardUrl: `${this.d.dashboardOrigin}${ctx.dashboardPath ?? '/dashboard/instances'}`,
@@ -945,22 +973,24 @@ export class BillingService {
 
   // ---- internals -----------------------------------------------------------------------------
 
-  private newPayment(subscriptionId: string, purpose: PaymentPurpose, amountIdr: number, now: Date): Prisma.PaymentUncheckedCreateInput {
-    return { subscriptionId, merchantOrderId: newOrderId(), amountIdr, purpose, expiresAt: new Date(now.getTime() + INVOICE_EXPIRY_MINUTES * 60_000) };
+  private newPayment(subscriptionId: string, purpose: PaymentPurpose, amountIdr: number, now: Date, firstMonth = false): Prisma.PaymentUncheckedCreateInput {
+    return { subscriptionId, merchantOrderId: newOrderId(), amountIdr, purpose, firstMonth, expiresAt: new Date(now.getTime() + INVOICE_EXPIRY_MINUTES * 60_000) };
   }
 
-  /** Replays a request with a known Idempotency-Key: the still-payable invoice, or a fresh one while the purchase is unpaid. */
-  private async replay(tx: Prisma.TransactionClient, existing: Subscription, price: number, now: Date): Promise<{ subscription: Subscription; payment: Payment; needsInvoice: boolean }> {
+  /**
+   * Replays a request with a known Idempotency-Key: the still-payable invoice with its original amount, or a fresh one while
+   * the purchase is unpaid (priced again under the same lock, so a promo already used or open elsewhere is not given twice).
+   */
+  private async replay(tx: Prisma.TransactionClient, existing: Subscription, plan: Plan, now: Date): Promise<{ subscription: Subscription; payment: Payment; needsInvoice: boolean }> {
     const latest = await tx.payment.findFirst({ where: { subscriptionId: existing.id }, orderBy: { createdAt: 'desc' } });
     const live = latest && latest.status === 'PENDING' && latest.paymentUrl !== null && latest.expiresAt.getTime() > now.getTime();
     if (existing.status !== 'PENDING_PAYMENT') return { subscription: existing, payment: latest as Payment, needsInvoice: false };
     if (this.d.placement && (!live || !existing.reservedNodeId)) {
-      const [plan, inst] = await Promise.all([
-        tx.plan.findUniqueOrThrow({ where: { id: existing.planId } }),
-        existing.instanceId ? tx.instance.findUniqueOrThrow({ where: { id: existing.instanceId }, include: { plan: true } }) : null,
-      ]);
+      const inst = existing.instanceId
+        ? await tx.instance.findUniqueOrThrow({ where: { id: existing.instanceId }, include: { plan: true } })
+        : null;
       const reservedNodeId = await this.d.placement.select(tx, plan, now, {
-        subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId, currentPlan: inst?.plan,
+        subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId, currentPlan: inst ? heldCapacity(inst.plan, inst, now) : undefined,
         ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       existing = await tx.subscription.update({ where: { id: existing.id }, data: { reservedNodeId } });
@@ -969,7 +999,10 @@ export class BillingService {
     if (latest && latest.status === 'PENDING' && latest.paymentUrl === null) {
       await tx.payment.update({ where: { id: latest.id }, data: { status: 'FAILED' } });
     }
-    const payment = await tx.payment.create({ data: this.newPayment(existing.id, 'NEW', price, now) });
+    const { amountIdr, firstMonth } = priceFor(
+      { monthlyPriceIdr: plan.monthlyPriceIdr!, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, existing.tenantId, now),
+    );
+    const payment = await tx.payment.create({ data: this.newPayment(existing.id, 'NEW', amountIdr, now, firstMonth) });
     return { subscription: existing, payment, needsInvoice: true };
   }
 

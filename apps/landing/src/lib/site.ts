@@ -22,7 +22,7 @@ export const SITE = {
   registerUrl: `${DASHBOARD}/register`,
   docsUrl: "/docs",
   /** Date shown on the legal pages. Update it whenever their text changes. */
-  legalUpdated: "21 November 2026",
+  legalUpdated: "6 Desember 2026",
 } as const
 
 /**
@@ -50,6 +50,22 @@ export function signupOpen(raw: string | undefined = process.env.NEXT_PUBLIC_SIG
  */
 export function freeBetaOpen(raw: string | undefined = process.env.NEXT_PUBLIC_FREE_BETA_OPEN): boolean {
   return raw?.trim().toLowerCase() === "true"
+}
+
+/**
+ * Free trial length shown on the page, in days. Build variable NEXT_PUBLIC_FREE_TRIAL_DAYS, set to the same value as the
+ * backend's FREE_TRIAL_DAYS when that is switched on; unset or invalid is 0, which keeps the page as it was. Changing it
+ * needs a rebuild.
+ */
+export function freeTrialDays(raw: string | undefined = process.env.NEXT_PUBLIC_FREE_TRIAL_DAYS): number {
+  const v = raw?.trim() ?? ""
+  if (!/^\d{1,3}$/.test(v)) return 0
+  return Number(v)
+}
+
+/** "Coba gratis 14 hari", or null when there is no trial. */
+export function trialLabel(days: number): string | null {
+  return days > 0 ? `Coba gratis ${days} hari` : null
 }
 
 /** Public counter endpoint, or null when the API address is not configured (the page then shows no number). */

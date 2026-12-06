@@ -32,6 +32,9 @@ export interface WaitlistInviterDeps {
   slots: number;
   /** Where the invitation sends the person, e.g. `https://cloud.nibie.app/dashboard/register`. */
   registerUrl: string;
+  /** `FREE_TRIAL_DAYS` and `FREE_RETENTION_DAYS`, so the invitation says how long the free instance runs. */
+  trialDays?: number;
+  retentionDays?: number;
   now?: () => Date;
   /** `run()` does nothing when called again sooner than this (the scheduler ticks every 15 s). Default 1 minute. */
   minIntervalMs?: number;
@@ -100,7 +103,7 @@ export class WaitlistInviter {
     const expiresAt = new Date(now.getTime() + CLAIM_WINDOW_MS);
     const claimed = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('waitlist-invite'))`;
-      const room = this.d.slots - (await freeBetaUsed(tx)) - (await reservedInvites(tx, now));
+      const room = this.d.slots - (await freeBetaUsed(tx, now)) - (await reservedInvites(tx, now));
       if (room <= 0) return [];
       const freePlan = await this.d.placement?.freeDemand(tx);
       if (this.d.placement && !freePlan) return [];
@@ -126,7 +129,7 @@ export class WaitlistInviter {
     for (const e of claimed) {
       let sent = false;
       try {
-        await mailer.send({ to: e.email, ...renderWaitlistInvite({ name: e.name, claimUntil: expiresAt, registerUrl: this.d.registerUrl }) });
+        await mailer.send({ to: e.email, ...renderWaitlistInvite({ name: e.name, claimUntil: expiresAt, registerUrl: this.d.registerUrl, ...(this.d.trialDays ? { trialDays: this.d.trialDays } : {}), ...(this.d.retentionDays !== undefined ? { retentionDays: this.d.retentionDays } : {}) }) });
         sent = true;
       } catch (err) {
         logger.warn({ errName: (err as Error).name }, 'waiting list invitation not sent');

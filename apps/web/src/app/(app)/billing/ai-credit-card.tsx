@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { CircleX, Sparkles } from "lucide-react"
 import { KeyValue } from "@/components/app/key-value"
 import { Turnstile, turnstileSiteKey, type TurnstileProblem } from "@/components/auth/turnstile"
@@ -38,12 +38,17 @@ export function AiCreditCard() {
   const ai = useAiAccount().data
   const wallet = useWallet().data
   const [buying, setBuying] = useState(false)
+  const loaded = !!ai
+  // The card only mounts once /ai answers, after the browser already tried to jump to #ai-credit (links from the upsell cards).
+  useEffect(() => {
+    if (loaded && window.location.hash === "#ai-credit") document.getElementById("ai-credit")?.scrollIntoView()
+  }, [loaded])
   if (!ai) return null
 
   const rate = ai.rate.idrPerUsd
   const maxCost = Math.max(0, ...ai.daily.map((d) => d.costIdr ?? d.costUsd))
   return (
-    <Card>
+    <Card id="ai-credit">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Sparkles className="size-4" aria-hidden="true" />

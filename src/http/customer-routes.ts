@@ -6,7 +6,8 @@ import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
-import { BetaFullError, CapacityFullError, ForbiddenError, ValidationError } from '../shared/errors.js';
+import { BetaFullError, CapacityFullError, ForbiddenError, FreeTrialEndedError, ValidationError } from '../shared/errors.js';
+import { isEndedTrial } from '../modules/instances/free-trial.js';
 import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
@@ -20,6 +21,7 @@ import { registerAiRoutes } from './ai-routes.js';
 import type { AiAccountService } from '../modules/nibierouter/ai-account.js';
 import type { RouterProvisioner } from '../modules/nibierouter/router-provisioner.js';
 import type { BillingService } from '../modules/billing/billing-service.js';
+import { firstMonthEligible, priceFor } from '../modules/billing/first-month.js';
 import { AppError } from '../shared/errors.js';
 import { isUuid } from '../shared/uuid.js';
 import { principalOf, registerCustomerAuth, type CustomerAuthDeps } from './customer-auth.js';
@@ -91,10 +93,14 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       });
       const now = new Date();
       const left = await Promise.all(rows.map((p) => stockLeft(prisma, p, now)));
+      // The first month price is shown only to a tenant it still applies to; checkout decides the amount again on its own.
+      const promoOpen = rows.some((p) => p.firstMonthPriceIdr !== null) && (await firstMonthEligible(prisma, principalOf(req).tenantId, now));
       return {
         plans: rows.map((p, i) => ({
           id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
           storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
+          firstMonthPriceIdr: p.monthlyPriceIdr !== null && priceFor({ monthlyPriceIdr: p.monthlyPriceIdr, firstMonthPriceIdr: p.firstMonthPriceIdr }, promoOpen).firstMonth
+            ? p.firstMonthPriceIdr : null,
           // One-time AI credit that comes with the first payment, in US$ (null: none).
           includedCreditUsd: p.includedCreditNano ? Number(p.includedCreditNano) / 1e9 : null,
           available: p.monthlyPriceIdr === null ? freeOpen : paidOpen && left[i] !== 0,
@@ -139,6 +145,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         tenantId: p.tenantId, name: body.name, planId: body.planId, idempotencyKey: key,
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
         ...(model ? { model } : {}),
+        ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
         ...(deps.customer.fleet && config.freeBetaSlots > 0 ? { waitlistEmail: p.email } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
       });
@@ -173,6 +180,13 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
           await service.get(tenantId, req.params.instanceId);
           if ((await deps.billing.subscriptionOfInstance(req.params.instanceId))?.status === 'SUSPENDED') {
             throw new AppError('This instance is suspended until the subscription is renewed', 409, 'subscription_suspended');
+          }
+        }
+        // An ended free trial comes back only through a paid plan (the upgrade starts the instance itself).
+        if (config.freeTrialDays > 0 && action !== 'stop') {
+          const view = await service.get(tenantId, req.params.instanceId);
+          if (isEndedTrial(view, new Date()) && (await prisma.plan.findUnique({ where: { id: view.planId }, select: { monthlyPriceIdr: true } }))?.monthlyPriceIdr === null) {
+            throw new FreeTrialEndedError();
           }
         }
         const { instance, jobId } = await commands[action](tenantId, req.params.instanceId);

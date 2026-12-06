@@ -42,6 +42,9 @@ model Tenant {
   walletEntries     WalletEntry[]
   walletTopups      WalletTopup[]
   invoices          Invoice[]
+  /// Set when the account first created a free instance under the free trial. One trial per account: it is never cleared,
+  /// also not when the instance is deleted.
+  freeTrialUsedAt   DateTime?       @db.Timestamptz(3)
 }
 
 /// Customer identity. `id` is the Supabase Auth user id (the token's `sub`); it is not generated here.
@@ -82,6 +85,8 @@ model Plan {
   pids               Int
   storageMb          Int
   monthlyPriceIdr    Int?
+  /// Price of a tenant's first paid hosting month, set by SQL like every price. Null: no promo. At least Rp 1.000 (SumoPod minimum).
+  firstMonthPriceIdr Int?
   /// NibieRouter credit granted with every paid period, in nano-USD (US$1 = 1_000_000_000). Null: none.
   includedCreditNano BigInt?
   /// Stock of a priced plan, set from the admin panel: how many instances plus open purchases it may have. Null: no limit.
@@ -136,6 +141,9 @@ model Instance {
   createdAt           DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime       @updatedAt @db.Timestamptz(3)
   deletedAt           DateTime?      @db.Timestamptz(3)
+  /// Free trial: when the free instance is stopped (data is kept until this plus FREE_RETENTION_DAYS). Null: no trial
+  /// (paid instance, or created while FREE_TRIAL_DAYS was 0). Cleared when the instance is upgraded to a paid plan.
+  trialEndsAt         DateTime?      @db.Timestamptz(3)
 
   tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   plan         Plan                @relation(fields: [planId], references: [id], onDelete: Restrict)
@@ -147,6 +155,7 @@ model Instance {
   telegram     TelegramConnection?
   subscription Subscription?
   tickets      SupportTicket[]
+  trialNotices TrialNotice[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([status])
@@ -338,6 +347,8 @@ model Payment {
   fromPlanId      String?        @db.Uuid
   targetPlanId    String?        @db.Uuid
   creditNano      BigInt?
+  /// True when the amount is the plan's first month promo price, decided when the payment was created.
+  firstMonth      Boolean        @default(false)
   createdAt       DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
 
@@ -373,6 +384,19 @@ model BillingNotice {
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
 
   @@unique([subscriptionId, kind, periodEnd])
+}
+
+/// One free-trial reminder email per instance and kind (`trial_7d`, `trial_1d`, `trial_ended`, `trial_deletion_warning`,
+/// `trial_deleted`). The row is the claim taken before the mail is sent and is released when sending fails.
+model TrialNotice {
+  id         String   @id @default(uuid()) @db.Uuid
+  instanceId String   @db.Uuid
+  kind       String
+  sentAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+
+  @@unique([instanceId, kind])
 }
 
 /// Nibie Cloud balance (saldo) of a tenant, in whole rupiah. Changed only together with a `WalletEntry` in one

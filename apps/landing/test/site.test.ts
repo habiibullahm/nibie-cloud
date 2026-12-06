@@ -1,6 +1,9 @@
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { BETA_USERS, PLANS, PRICING_INTRO, discountPercent, formatIdr } from "@/lib/plans"
-import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
+import { Hero } from "@/components/site/hero"
+import { BETA_USERS, CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, discountPercent, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
+import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTrialDays, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
 
 describe("dashboardBase", () => {
   it("stays relative by default, as in production", () => {
@@ -25,19 +28,38 @@ describe("formatIdr", () => {
   })
 })
 
+describe("formatUsd", () => {
+  it("uses a decimal comma and no trailing zeros", () => {
+    expect(formatUsd(1.5)).toBe("1,5")
+    expect(formatUsd(2)).toBe("2")
+    expect(formatUsd(1.256)).toBe("1,26")
+  })
+})
+
 describe("plans", () => {
   it("matches the owner's decided prices (2026-11-14)", () => {
     const hosting = PLANS.find((p) => p.id === "hosting")
     const bundle = PLANS.find((p) => p.id === "hosting-kredit")
-    expect(hosting).toMatchObject({ normalPriceIdr: 50_000, betaPriceIdr: 25_000, creditUsd: 0 })
-    expect(bundle).toMatchObject({ normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 2 })
+    expect(hosting).toMatchObject({ normalPriceIdr: 50_000, betaPriceIdr: 25_000, creditUsd: 0, storageGb: 10 })
+    expect(bundle).toMatchObject({ normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 1.5 })
     expect(BETA_USERS).toBe(100)
   })
 
   it("matches the Pro plans in deploy/sql/2026-11-23-pro-plans.sql (owner, 2026-11-23)", () => {
     expect(PLANS.find((p) => p.id === "pro")).toMatchObject({ normalPriceIdr: 79_000, betaPriceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 })
-    expect(PLANS.find((p) => p.id === "pro-kredit")).toMatchObject({ normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 3, cpu: 2, ramGb: 2, storageGb: 20 })
-    expect(PRICING_INTRO).toBe("Hermes Agent mulai 1 CPU, 1 GB RAM, dan penyimpanan 5 GB di region Jakarta.")
+    expect(PLANS.find((p) => p.id === "pro-kredit")).toMatchObject({ normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 })
+    expect(PRICING_INTRO).toBe("Hermes Agent mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta.")
+  })
+
+  it("gives only Hosting a first month price, stated from data", () => {
+    expect(FIRST_MONTH_PLANS.map((p) => p.id)).toEqual(["hosting"])
+    expect(PLANS.find((p) => p.id === "hosting")).toMatchObject({ firstMonthPriceIdr: 10_000 })
+    expect(firstMonthLine(PLANS.find((p) => p.id === "hosting")!)).toBe("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    expect(firstMonthLine(PLANS.find((p) => p.id === "hosting-kredit")!)).toBeNull()
+  })
+
+  it("names the credit amounts from the plan data", () => {
+    expect(CREDIT_AMOUNTS_TEXT).toBe("$1,5 atau $2")
   })
 
   it("computes the displayed discount", () => {
@@ -109,5 +131,35 @@ describe("free beta mode", () => {
     for (const body of [null, 5, "x", {}, { total: 10 }, { total: "10", remaining: 3 }, { total: 10, remaining: 11 }, { total: 10, remaining: -1 }, { total: 1.5, remaining: 1 }]) {
       expect(parseBetaSlots(body)).toBeNull()
     }
+  })
+})
+
+describe("free trial label", () => {
+  it("reads the length from the build variable, and is off for anything else", () => {
+    expect(freeTrialDays("14")).toBe(14)
+    expect(freeTrialDays(" 7 ")).toBe(7)
+    for (const v of [undefined, "", "0", "abc", "-1", "1.5", "14 hari", "1000"]) expect(freeTrialDays(v)).toBe(0)
+  })
+
+  it("says Coba gratis 14 hari only when there is a trial", () => {
+    expect(trialLabel(14)).toBe("Coba gratis 14 hari")
+    expect(trialLabel(0)).toBeNull()
+  })
+})
+
+describe("hero", () => {
+  const html = (trialDays: number) => renderToStaticMarkup(createElement(Hero, { trialDays }))
+
+  it("says Coba gratis 14 hari when the trial is on", () => {
+    expect(html(14)).toContain("Coba gratis 14 hari")
+  })
+
+  it("is unchanged without a trial", () => {
+    expect(html(0)).not.toContain("Coba gratis")
+    expect(html(0)).toContain("Beta terbuka")
+  })
+
+  it("has no em or en dash", () => {
+    expect(html(14)).not.toMatch(/[–—]/)
   })
 })

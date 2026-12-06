@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { BillingTick } from '../../src/modules/billing/billing-tick.js';
+import { TrialTick } from '../../src/modules/instances/trial-tick.js';
 import { NotFoundError } from '../../src/shared/errors.js';
 import { resetDb } from '../helpers/db.js';
 import { WEBHOOK_TOKEN, makeBilling, seedBilling, webhookBody } from '../helpers/billing-env.js';
@@ -78,6 +79,48 @@ describe('BillingService.upgrade', () => {
     await expect(upgrade()).rejects.toMatchObject({ code: 'already_subscribed' });
   });
 
+  describe('first month promo', () => {
+    beforeEach(async () => {
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: 10_000 } });
+    });
+
+    it('a free-to-paid upgrade of a never-paid tenant gets the promo price', async () => {
+      const { payment } = await upgrade();
+      expect(payment).toMatchObject({ purpose: 'NEW', amountIdr: 10_000 });
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).toMatchObject({ firstMonth: true, amountIdr: 10_000 });
+      expect(env.sumopod.invoices[0]).toMatchObject({ amountIdr: 10_000 });
+      const { merchantOrderId } = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      const r = await env.billing.handleSumoPodWebhook({ token: WEBHOOK_TOKEN }, webhookBody({ orderId: merchantOrderId, amount: 10_000 }));
+      expect(r).toMatchObject({ accepted: true, outcome: 'activated' });
+    });
+
+    it('replaying the same key returns the promo payment unchanged after the promo ended', async () => {
+      const key = randomUUID();
+      const a = await upgrade(key);
+      await prisma.plan.update({ where: { id: s.plan.id }, data: { firstMonthPriceIdr: null } });
+      const b = await upgrade(key);
+      expect(b.payment).toMatchObject({ id: a.payment.id, amountIdr: 10_000 });
+      expect(env.sumopod.invoices).toHaveLength(1);
+    });
+
+    it('a second upgrade request releases the first promo invoice and takes the promo itself', async () => {
+      const first = await upgrade();
+      const second = await upgrade();
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: first.payment.id } })).status).toBe('EXPIRED');
+      expect(second.payment.amountIdr).toBe(10_000);
+    });
+
+    it('a tenant that already paid for hosting upgrades at the monthly price', async () => {
+      const sub = await prisma.subscription.create({ data: { tenantId: s.tenant.id, planId: s.plan.id, intendedName: 'old', status: 'ENDED', idempotencyKey: randomUUID() } });
+      await prisma.payment.create({
+        data: { subscriptionId: sub.id, merchantOrderId: `nc-${randomUUID()}`, amountIdr: 10_000, purpose: 'NEW', status: 'PAID', firstMonth: true, expiresAt: new Date(), paidAt: new Date() },
+      });
+      const { payment } = await upgrade();
+      expect(payment.amountIdr).toBe(50_000);
+      expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).firstMonth).toBe(false);
+    });
+  });
+
   it('refuses an instance that is already on a priced plan', async () => {
     await prisma.instance.update({ where: { id: freeInstanceId }, data: { planId: s.plan.id } });
     await expect(upgrade()).rejects.toMatchObject({ code: 'not_free' });
@@ -117,6 +160,7 @@ describe('BillingService.upgrade', () => {
 
   it('the billing tick ends an upgrade left unpaid for 7 days and lets the instance be upgraded again', async () => {
     const { subscription } = await upgrade();
+    await prisma.subscription.update({ where: { id: subscription.id }, data: { createdAt: env.clock.now } });
     const tick = new BillingTick({ prisma, billing: env.billing, commands: env.commands, mailer: env.mailer, logger: env.logger, now: () => env.clock.now });
     env.clock.advanceDays(8);
     expect((await tick.runOnce()).abandoned).toBe(1);
@@ -128,6 +172,78 @@ describe('BillingService.upgrade', () => {
     const { subscription } = await upgrade();
     await env.billing.endForInstance(s.tenant.id, freeInstanceId);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } })).status).toBe('ENDED');
+  });
+
+  describe('a free trial', () => {
+    const DAY = 86_400_000;
+    const instance = () => prisma.instance.findUniqueOrThrow({ where: { id: freeInstanceId } });
+    const trialTick = () => new TrialTick({
+      prisma, commands: env.commands, billing: env.billing, mailerEnabled: true, retentionDays: 14, logger: env.logger, offer: async () => null,
+    });
+    /** The free instance gets a trial of 14 days from the clock's start. */
+    const startTrial = () => prisma.instance.update({ where: { id: freeInstanceId }, data: { trialEndsAt: new Date(env.clock.now.getTime() + 14 * DAY) } });
+
+    it('upgrade of an ended trial: after payment the instance is ACTIVE on the paid plan, trialEndsAt is null, the data volume is untouched', async () => {
+      await startTrial();
+      env.clock.advanceDays(15);
+      await trialTick().runOnce(env.clock.now);
+      expect((await instance()).status).toBe('STOPPED');
+
+      const removed: unknown[] = [];
+      const remove = env.runtime.remove.bind(env.runtime);
+      env.runtime.remove = async (id) => { removed.push(id); return remove(id); };
+      const { subscription, payment } = await upgrade();
+      expect(subscription.instanceId).toBe(freeInstanceId);
+      await pay(payment.id);
+
+      const after = await instance();
+      expect(after).toMatchObject({ status: 'ACTIVE', planId: s.plan.id, trialEndsAt: null });
+      expect(await prisma.instance.count()).toBe(1);
+      expect(removed).toEqual([]);
+      expect(env.runtime.recreated.some((spec) => spec.instanceId === freeInstanceId)).toBe(true);
+    });
+
+    it('upgrade during the trial clears trialEndsAt and restarts the running instance', async () => {
+      await startTrial();
+      env.clock.advanceDays(3);
+      const { payment } = await upgrade();
+      await pay(payment.id);
+      expect(await instance()).toMatchObject({ status: 'ACTIVE', planId: s.plan.id, trialEndsAt: null });
+    });
+
+    it('upgrade of a trial the customer stopped during the trial leaves it stopped', async () => {
+      await startTrial();
+      await env.commands.stop(s.tenant.id, freeInstanceId);
+      const { payment } = await upgrade();
+      await pay(payment.id);
+      expect(await instance()).toMatchObject({ status: 'STOPPED', planId: s.plan.id, trialEndsAt: null });
+    });
+
+    it('the trial tick ignores an instance once it is on a paid plan', async () => {
+      await startTrial();
+      const { payment } = await upgrade();
+      await pay(payment.id);
+      // Even with a stale trial end, a paid instance is never stopped or deleted by the trial.
+      await prisma.instance.update({ where: { id: freeInstanceId }, data: { trialEndsAt: new Date(env.clock.now.getTime() - DAY) } });
+      env.clock.advanceDays(60);
+      expect(await trialTick().runOnce(env.clock.now)).toEqual({ stopped: 0, deleted: 0, emails: 0 });
+      expect((await instance()).status).toBe('ACTIVE');
+    });
+
+    it('the billing tick finishes an upgrade that was cut off after the plan changed', async () => {
+      await startTrial();
+      env.clock.advanceDays(15);
+      await trialTick().runOnce(env.clock.now);
+      const { subscription, payment } = await upgrade();
+      await pay(payment.id);
+      // As if the process died after the plan change but before the start: back to stopped with the trial end still set.
+      await env.commands.stop(s.tenant.id, freeInstanceId);
+      await prisma.instance.update({ where: { id: freeInstanceId }, data: { trialEndsAt: new Date(env.clock.now.getTime() - DAY) } });
+      const tick = new BillingTick({ prisma, billing: env.billing, commands: env.commands, mailer: env.mailer, logger: env.logger, now: () => env.clock.now });
+      expect((await tick.runOnce()).repaired).toBe(1);
+      expect(await instance()).toMatchObject({ status: 'ACTIVE', planId: s.plan.id, trialEndsAt: null });
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } })).status).toBe('ACTIVE');
+    });
   });
 
   it('upgrade of a free instance on a Singapore node is refused', async () => {

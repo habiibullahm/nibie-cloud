@@ -11,6 +11,8 @@ const inst = (id: string, status: InstanceStatus): Instance => ({
   statusReason: null,
   accessUrl: null,
   createdAt: "2026-11-19T00:00:00Z",
+  trialEndsAt: null,
+  trialDataUntil: null,
 })
 
 describe("quickstartInstance", () => {

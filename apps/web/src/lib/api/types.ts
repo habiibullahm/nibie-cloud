@@ -35,6 +35,10 @@ export interface Instance {
   statusReason: string | null
   accessUrl: string | null
   createdAt: string
+  /** Free trial: when the instance is stopped (ISO). Null: no trial. */
+  trialEndsAt: string | null
+  /** Free trial: when the kept data of a stopped trial is deleted (ISO). Null: no trial. */
+  trialDataUntil: string | null
 }
 
 export interface InstanceStatusView {
@@ -75,6 +79,8 @@ export interface Plan {
   customDomain: boolean | null
   /** null until pricing is approved. */
   monthlyPriceIdr: number | null
+  /** Price of this account's first paid month; null when the plan has no promo or the account already paid. */
+  firstMonthPriceIdr: number | null
   /** One-time AI credit (US$) that comes with the first payment; null when the plan has none. */
   includedCreditUsd: number | null
   /** Whether this account can take the plan now; the deploy page shows the others as out of stock. */
@@ -134,6 +140,8 @@ export interface RouterModels {
   /** The instance is on a free plan: only free models are listed and allowed. */
   freeOnly: boolean
   models: RouterModel[]
+  /** Paid models a free plan sees but cannot choose; absent from older backends. */
+  locked?: RouterModel[]
 }
 /** GET /ai/models: the models the tenant may use (free models only without an instance on a priced plan). */
 export interface AiModels extends RouterModels {

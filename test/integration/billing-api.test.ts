@@ -148,6 +148,30 @@ describe('billing API', () => {
       expect(res.json().plans[0].monthlyPriceIdr).toBe(PRICE);
     });
 
+    it('plans show the first month price to a tenant it applies to, and null once it paid', async () => {
+      await prisma.plan.update({ where: { id: planId }, data: { firstMonthPriceIdr: 10_000 } });
+      const a = app();
+      const h = await user();
+      const before = await a.inject({ method: 'GET', url: '/api/v1/plans', headers: h });
+      expect(before.json().plans[0]).toMatchObject({ monthlyPriceIdr: PRICE, firstMonthPriceIdr: 10_000 });
+
+      const res = await checkout(a, h);
+      expect(res.statusCode).toBe(201);
+      expect(res.json().payment.amountIdr).toBe(10_000);
+      const orderId = (await prisma.payment.findFirstOrThrow()).merchantOrderId;
+      const paid = await post(a, webhookBody({ orderId, amount: 10_000 }));
+      expect(paid.statusCode).toBe(200);
+      await settle();
+
+      const after = await a.inject({ method: 'GET', url: '/api/v1/plans', headers: h });
+      expect(after.json().plans[0]).toMatchObject({ monthlyPriceIdr: PRICE, firstMonthPriceIdr: null });
+      // Another tenant still sees it, and a plan without a promo never shows one.
+      const other = await a.inject({ method: 'GET', url: '/api/v1/plans', headers: await user('other@example.test') });
+      expect(other.json().plans[0].firstMonthPriceIdr).toBe(10_000);
+      await prisma.plan.update({ where: { id: planId }, data: { firstMonthPriceIdr: null } });
+      expect((await a.inject({ method: 'GET', url: '/api/v1/plans', headers: await user('other@example.test') })).json().plans[0].firstMonthPriceIdr).toBeNull();
+    });
+
     it('checkout returns 201 with a payment URL, replays by key, and does not leak provider fields', async () => {
       const a = app();
       const h = await user();

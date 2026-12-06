@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
-import { BETA_USERS } from "@/lib/plans"
+import { BETA_USERS, FIRST_MONTH_PLANS, creditText, formatIdr } from "@/lib/plans"
 import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
@@ -44,17 +44,51 @@ export default function SyaratLayananPage() {
             <li>
               Harga beta berlaku hanya untuk pengguna beta ({BETA_USERS} pengguna pertama). Setelah beta, harga normal berlaku.
             </li>
+            {FIRST_MONTH_PLANS.length > 0 ? (
+              <li>
+                Paket {FIRST_MONTH_PLANS.map((p) => `${p.name} (${formatIdr(p.firstMonthPriceIdr!)})`).join(", ")} punya harga bulan pertama,
+                yaitu harga untuk bulan berbayar pertama sebuah akun. Setelah itu berlaku harga bulanan paket. Harga bulan
+                pertama hanya berlaku satu kali per akun, termasuk bila langganan berhenti lalu dimulai lagi, dan tidak
+                berlaku untuk perpanjangan, pergantian paket, maupun isi saldo. Kami dapat mengakhirinya kapan saja, dan
+                pesanan yang sudah dibayar tetap dihormati.
+              </li>
+            ) : null}
             <li>
               Pembayaran diproses lewat payment gateway pihak ketiga. Instance diaktifkan setelah server kami
               memverifikasi pembayaran, bukan hanya karena kamu kembali dari halaman pembayaran.
             </li>
             <li>
-              Paket Hosting + Kredit AI memberi kredit NibieRouter sebesar $2, dan paket Pro + Kredit AI sebesar $3, setiap periode
+              Paket Hosting + Kredit AI memberi kredit NibieRouter sebesar {creditText("hosting-kredit")}, dan paket Pro + Kredit AI sebesar {creditText("pro-kredit")}, setiap periode
               yang dibayar. Kredit yang tidak terpakai tetap di saldo AI.
             </li>
             <li>
               Pemakaian AI di luar kredit tersebut ditagih terpisah oleh NibieRouter atau provider yang kamu pilih.
               Kami tidak menjanjikan pemakaian AI tanpa batas.
+            </li>
+          </ul>
+        </section>
+        <section>
+          <h2>3a. Uji coba gratis</h2>
+          <ul>
+            <li>
+              Instance pada paket gratis berjalan selama 14 hari sejak dibuat. Setiap akun mendapat satu uji coba gratis,
+              termasuk bila instance-nya kamu hapus sebelum waktunya.
+            </li>
+            <li>
+              Setelah 14 hari, instance dihentikan. Data di dalamnya tetap kami simpan 14 hari lagi. Selama masa itu kamu
+              dapat memilih paket berbayar, lalu instance yang sama berjalan kembali dengan datanya.
+            </li>
+            <li>
+              Bila sampai akhir masa penyimpanan itu kamu tidak memilih paket berbayar, instance dan datanya dihapus
+              permanen dan tidak dapat dipulihkan.
+            </li>
+            <li>
+              Kami mengirim pengingat lewat email sebelum uji coba berakhir dan sebelum data dihapus. Pengingat bukan
+              syarat berlakunya aturan ini.
+            </li>
+            <li>
+              Instance gratis yang sudah ada sebelum aturan ini berlaku berakhir pada satu tanggal yang kami umumkan lewat
+              email, paling sedikit 14 hari sebelum tanggal itu.
             </li>
           </ul>
         </section>
