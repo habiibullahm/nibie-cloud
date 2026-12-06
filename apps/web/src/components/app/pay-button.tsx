@@ -14,12 +14,12 @@ import {
 import { KeyValue } from "@/components/app/key-value"
 import { useWallet, useWalletPay } from "@/hooks/use-hermes"
 import type { BillingPayment, CheckoutResult } from "@/lib/api"
-import { formatPriceIdr } from "@/lib/format"
+import { formatDateTime, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { startPayment } from "@/lib/pay"
 import { useLang } from "@/lib/prefs"
 
-type Payable = Pick<BillingPayment, "id" | "amountIdr" | "paymentUrl">
+type Payable = Pick<BillingPayment, "id" | "amountIdr" | "paymentUrl"> & { expiresAt?: string }
 
 interface PayRequest {
   /** What will be charged; decides between the balance and QRIS. */
@@ -28,6 +28,7 @@ interface PayRequest {
   create: () => Promise<Payable>
   purpose?: string
   warning?: string
+  expiresAt?: string
   qrisOnly?: boolean
   onPaid?: (r: CheckoutResult) => void
 }
@@ -117,13 +118,14 @@ export function usePay() {
             <DialogDescription>
               {request.fromBalance
                 ? t("The amount is taken from your Nibie Cloud balance right away.")
-                : t("You’ll complete the QRIS payment on SumoPod.")}
+                : t("You’ll complete the QRIS payment on SumoPod. The QRIS code stays valid for 6 hours.")}
             </DialogDescription>
           </DialogHeader>
           <KeyValue
             items={[
               ...(request.purpose ? [{ k: t("Description"), v: request.purpose }] : []),
               { k: t("Amount"), v: <span className="tabular-nums">{amount == null ? t("Shown after invoice is prepared") : formatPriceIdr(amount, lang)}</span> },
+              ...(!request.fromBalance && request.expiresAt ? [{ k: t("Valid until"), v: <span className="tabular-nums">{formatDateTime(request.expiresAt)}</span> }] : []),
               ...(request.fromBalance && wallet && amount != null ? [
                 { k: t("Balance now"), v: <span className="tabular-nums">{formatPriceIdr(wallet.balanceIdr, lang)}</span> },
                 ...(covers(amount) ? [{ k: t("Balance after"), v: <span className="tabular-nums">{formatPriceIdr(wallet.balanceIdr - amount, lang)}</span> }] : []),
@@ -185,7 +187,7 @@ export function PayButton({
         size="sm"
         variant={variant}
         disabled={paying}
-        onClick={() => pay({ amountIdr: payment.amountIdr, create: async () => payment, purpose, qrisOnly, onPaid })}
+        onClick={() => pay({ amountIdr: payment.amountIdr, create: async () => payment, purpose, expiresAt: payment.expiresAt, qrisOnly, onPaid })}
       >
         {paying ? t("Paying…") : !qrisOnly && covers(payment.amountIdr) ? (walletLabel ?? t("Pay from balance")) : label}
       </Button>

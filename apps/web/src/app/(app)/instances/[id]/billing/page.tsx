@@ -46,7 +46,7 @@ import {
   pendingUpgradeOf,
   subscriptionOfInstance,
 } from "@/lib/billing"
-import { formatDate, formatPriceIdr, formatUsdAmount } from "@/lib/format"
+import { formatDate, formatDateTime, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { creditValueIdr } from "@/lib/credit-value"
@@ -222,6 +222,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
   const recommended = upsellPlan(plans)
   const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
   const pendingUrl = pending ? payableUrl(pending.latestPayment) : null
+  const pendingPlan = pending ? forSale.find((p) => p.id === pending.planId && p.available) ?? null : null
 
   return (
     <div className="grid gap-6">
@@ -237,13 +238,34 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
           <AlertTitle>{t("Upgrade to {plan} is waiting for payment", { plan: pending.planName })}</AlertTitle>
           <AlertDescription>
             <p>
-              {pendingUrl
-                ? t("Finish the payment to apply the new plan. This page updates by itself once it is paid.")
+              {pendingUrl && pending.latestPayment
+                ? t("Finish the payment before {until} to apply the new plan. This page updates by itself once it is paid.", {
+                    until: formatDateTime(pending.latestPayment.expiresAt),
+                  })
                 : t("The invoice expired. Choose a plan below to get a new one.")}
             </p>
             {pendingUrl && pending?.latestPayment ? (
               <div className="mt-2">
                 <PayButton payment={pending.latestPayment} label={t("Continue payment")} purpose={t("Upgrade to {plan}", { plan: pending.planName })} />
+              </div>
+            ) : pendingPlan ? (
+              <div className="mt-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={upgrade.isPending || paying}
+                  onClick={() =>
+                    pay({
+                      amountIdr: firstChargeIdr(pendingPlan),
+                      purpose: t("Upgrade to {plan}", { plan: pendingPlan.name }),
+                      create: async () =>
+                        (await upgrade.mutateAsync({ instanceId, planId: pendingPlan.id, idempotencyKey: `${visit}:retry:${crypto.randomUUID()}` })).payment,
+                    })
+                  }
+                >
+                  {t("Create new invoice")}
+                </Button>
               </div>
             ) : null}
           </AlertDescription>

@@ -49,7 +49,7 @@ describe('BillingService', () => {
       expect(payment.amountIdr).toBe(PRICE);
       expect(payment.paymentUrl).toMatch(/^https:\/\/sandbox\.sumopod\.test\/pay\/nc-/);
       expect(env.sumopod.invoices).toHaveLength(1);
-      expect(env.sumopod.invoices[0]).toMatchObject({ amountIdr: PRICE, email: 'owner@example.test', expiryMinutes: 60 });
+      expect(env.sumopod.invoices[0]).toMatchObject({ amountIdr: PRICE, email: 'owner@example.test', expiryMinutes: 360 });
       expect(env.sumopod.invoices[0]!.returnUrl).toMatch(/^https:\/\/cloud\.example\.test\/dashboard\/instances\?payment=nc-/);
       expect(env.sumopod.invoices[0]!.merchantOrderId.length).toBeLessThanOrEqual(50);
       expect(await prisma.instance.count()).toBe(0);

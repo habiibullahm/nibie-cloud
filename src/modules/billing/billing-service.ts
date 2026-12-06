@@ -20,8 +20,8 @@ import { firstMonthEligible, priceFor } from './first-month.js';
 import { getInvoice, issueInvoice, listInvoices, type InvoiceView } from './invoices.js';
 import { InsufficientBalanceError, moveWallet, WalletService } from './wallet.js';
 
-/** How long an invoice stays payable. QRIS allows 60 minutes at most. */
-export const INVOICE_EXPIRY_MINUTES = 60;
+/** Default how long a hosting QRIS invoice stays payable (6 hours; SumoPod allows up to 24h). */
+export const INVOICE_EXPIRY_MINUTES = 360;
 
 export class PlanNotForSaleError extends AppError {
   constructor() {
@@ -84,6 +84,8 @@ export interface BillingDeps {
   walletEnabled?: boolean;
   /** `WALLET_AUTO_RENEW` (with the wallet on): shown to the dashboard; the billing tick does the renewing. */
   walletAutoRenew?: boolean;
+  /** How long a QRIS invoice (and wallet top-up) stays payable, in minutes. Default: `INVOICE_EXPIRY_MINUTES` (360). */
+  invoiceExpiryMinutes?: number;
   now?: () => Date;
 }
 
@@ -144,13 +146,18 @@ function subscriptionView(s: Subscription & { plan: Plan; payments: Payment[] },
 
 export class BillingService {
   private readonly now: () => Date;
+  private readonly expiryMinutes: number;
   /** Customer wallet (top-up saldo), or null when `WALLET_ENABLED` is off. */
   readonly wallet: WalletService | null;
 
   constructor(private readonly d: BillingDeps) {
     this.now = d.now ?? (() => new Date());
+    this.expiryMinutes = d.invoiceExpiryMinutes ?? INVOICE_EXPIRY_MINUTES;
     this.wallet = d.walletEnabled
-      ? new WalletService({ prisma: d.prisma, paymentClient: d.paymentClient, dashboardOrigin: d.dashboardOrigin, autoRenew: d.walletAutoRenew, now: this.now })
+      ? new WalletService({
+          prisma: d.prisma, paymentClient: d.paymentClient, dashboardOrigin: d.dashboardOrigin,
+          autoRenew: d.walletAutoRenew, topupExpiryMinutes: this.expiryMinutes, now: this.now,
+        })
       : null;
   }
 
@@ -536,8 +543,15 @@ export class BillingService {
     }
     const { activation, topup } = result;
     let postActions = none;
-    if (activation) postActions = () => this.afterActivation(activation);
-    else if (topup) postActions = () => this.afterTopup(topup);
+    if (activation) {
+      this.d.logger.info(
+        { merchantOrderId: order_id, subscriptionId: activation.subscriptionId, instanceId: activation.instanceId, amountIdr: activation.amountIdr, outcome: result.outcome },
+        'sumopod webhook activated subscription',
+      );
+      postActions = () => this.afterActivation(activation);
+    } else if (topup) {
+      postActions = () => this.afterTopup(topup);
+    }
     return { accepted: true, outcome: result.outcome, merchantOrderId: order_id, postActions };
   }
 
@@ -974,7 +988,7 @@ export class BillingService {
   // ---- internals -----------------------------------------------------------------------------
 
   private newPayment(subscriptionId: string, purpose: PaymentPurpose, amountIdr: number, now: Date, firstMonth = false): Prisma.PaymentUncheckedCreateInput {
-    return { subscriptionId, merchantOrderId: newOrderId(), amountIdr, purpose, firstMonth, expiresAt: new Date(now.getTime() + INVOICE_EXPIRY_MINUTES * 60_000) };
+    return { subscriptionId, merchantOrderId: newOrderId(), amountIdr, purpose, firstMonth, expiresAt: new Date(now.getTime() + this.expiryMinutes * 60_000) };
   }
 
   /**
@@ -1026,7 +1040,7 @@ export class BillingService {
         productDetails: `Nibie Cloud ${plan.name} (30 hari)`.slice(0, 255),
         email,
         returnUrl: `${this.d.dashboardOrigin}${returnPath}?payment=${payment.merchantOrderId}`,
-        expiryMinutes: INVOICE_EXPIRY_MINUTES,
+        expiryMinutes: this.expiryMinutes,
       });
       return await this.d.prisma.payment.update({ where: { id: payment.id }, data: { reference: invoice.reference, paymentUrl: invoice.paymentUrl } });
     } catch (e) {

@@ -118,6 +118,7 @@ const billing = config.billing && config.dashboardOrigin
       ...(router ? { router } : {}),
       walletEnabled: config.walletEnabled === true,
       walletAutoRenew: config.walletEnabled === true && config.walletAutoRenew === true,
+      invoiceExpiryMinutes: config.invoiceExpiryMinutes,
     })
   : null;
 // Free trial enforcement (reminders, stop, deletion) rides on the billing tick. FREE_TRIAL_DAYS 0 leaves it off.
@@ -143,7 +144,7 @@ const waitlistInviter = customer && config.freeBetaSlots > 0
 // Captcha on the public waiting-list form (the same Turnstile widget as the dashboard sign-up).
 const captcha = config.turnstileSecret ? createTurnstileVerifier({ secret: config.turnstileSecret }) : null;
 logger.info({ waitlist: waitlistInviter !== null, mail: mailer.enabled, captcha: captcha !== null }, 'waiting list');
-logger.info({ billing: billing !== null, mail: mailer.enabled }, 'billing');
+logger.info({ billing: billing !== null, mail: mailer.enabled, walletAutoRenew: config.walletEnabled === true && config.walletAutoRenew === true, invoiceExpiryMinutes: config.invoiceExpiryMinutes }, 'billing');
 // The admin API exists only when a Supabase project is configured: it authenticates the same tokens
 // the customer API does. An empty ADMIN_EMAILS opens it to nobody (fail closed).
 const admin = customer
