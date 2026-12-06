@@ -197,8 +197,8 @@ export function DeployForm() {
                   <AlertTitle>{t("No plan is open for your account")}</AlertTitle>
                   <AlertDescription>
                     {t("Every plan is out of stock for your account right now. Ask for beta access on")}{" "}
-                    <a href="https://cloud.nibie.app" className="text-foreground underline underline-offset-4">
-                      cloud.nibie.app
+                    <a href="https://cloud.nibie.app/#daftar-tunggu" className="text-foreground underline underline-offset-4">
+                      cloud.nibie.app/#daftar-tunggu
                     </a>{" "}
                     {t("and we will email you when a plan opens for you.")}
                   </AlertDescription>

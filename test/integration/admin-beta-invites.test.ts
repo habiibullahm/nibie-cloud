@@ -80,7 +80,7 @@ describe('admin beta invites', () => {
     const rows = await prisma.auditLog.findMany({ where: { targetType: 'beta_invite' } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ actorEmail: BOSS, action: 'POST /beta-invites', reason: 'asked on telegram', targetId: res.json().invite.id });
-    expect(rows[0]!.detail).toEqual({ email: 'new.person@example.test' });
+    expect(rows[0]!.detail).toEqual({ email: 'new.person@example.test', expiresAt: expect.any(String) });
   });
 
   it('emails the invited address and reports it; a failed or missing mailer still saves the invite', async () => {

@@ -75,6 +75,17 @@ describe('beta invite list', () => {
       expect(await isInvited(prisma, TABLE_ONLY)).toBe(true);
     });
 
+    it('sets a 14-day default expiry, blocks expired invites, and refreshes expiry on re-invite', async () => {
+      const t0 = new Date('2026-12-01T00:00:00.000Z');
+      const row = await addInvite(prisma, { email: TABLE_ONLY, now: t0 });
+      expect(row.expiresAt?.toISOString()).toBe('2026-12-15T00:00:00.000Z');
+      expect(await isInvited(prisma, TABLE_ONLY, new Date('2026-12-14T23:59:59.000Z'))).toBe(true);
+      expect(await isInvited(prisma, TABLE_ONLY, new Date('2026-12-15T00:00:00.000Z'))).toBe(false);
+      const renewed = await addInvite(prisma, { email: TABLE_ONLY, expiresInDays: 7, now: new Date('2026-12-16T00:00:00.000Z') });
+      expect(renewed.expiresAt?.toISOString()).toBe('2026-12-23T00:00:00.000Z');
+      expect(await isInvited(prisma, TABLE_ONLY, new Date('2026-12-16T00:00:01.000Z'))).toBe(true);
+    });
+
     it('lists active invites newest first, and revoked ones only on request', async () => {
       await addInvite(prisma, { email: 'a@example.test' });
       await new Promise((r) => setTimeout(r, 5));

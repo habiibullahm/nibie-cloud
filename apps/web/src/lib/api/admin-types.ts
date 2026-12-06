@@ -300,6 +300,8 @@ export interface AdminBetaInvite {
   /** Admin who added it; null for a row made by hand. */
   addedBy: string | null
   createdAt: string
+  /** Null: never expires. Defaults to 14 days from creation. */
+  expiresAt: string | null
   /** Set once revoked; the row stays for the history. */
   revokedAt: string | null
 }

@@ -3,7 +3,7 @@ import { createAdminApi } from "../src/lib/api/admin"
 import { addInviteProblem, inviteErrorMessage, inviteStatusLabel, looksLikeEmail } from "../src/lib/admin-beta"
 
 const BASE = "https://api.cloud.nibie.app"
-const INVITE = { id: "i1", email: "a@example.test", note: null, addedBy: "boss@nibie.app", createdAt: "2026-11-18T00:00:00.000Z", revokedAt: null }
+const INVITE = { id: "i1", email: "a@example.test", note: null, addedBy: "boss@nibie.app", createdAt: "2026-11-18T00:00:00.000Z", expiresAt: "2026-12-02T00:00:00.000Z", revokedAt: null }
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -62,9 +62,12 @@ describe("beta invite form rules", () => {
     expect(addInviteProblem({ email: "a@example.test", reason: "asked" })).toBeNull()
   })
 
-  it("says Aktif or Dicabut in words", () => {
-    expect(inviteStatusLabel({ revokedAt: null })).toBe("Aktif")
-    expect(inviteStatusLabel({ revokedAt: "2026-11-18T01:00:00.000Z" })).toBe("Dicabut")
+  it("says Aktif, Kedaluwarsa or Dicabut in words", () => {
+    const now = Date.parse("2026-12-06T00:00:00.000Z")
+    expect(inviteStatusLabel({ revokedAt: null, expiresAt: null }, now)).toBe("Aktif")
+    expect(inviteStatusLabel({ revokedAt: null, expiresAt: "2026-12-20T00:00:00.000Z" }, now)).toBe("Aktif")
+    expect(inviteStatusLabel({ revokedAt: null, expiresAt: "2026-12-05T00:00:00.000Z" }, now)).toBe("Kedaluwarsa")
+    expect(inviteStatusLabel({ revokedAt: "2026-11-18T01:00:00.000Z", expiresAt: "2026-12-05T00:00:00.000Z" }, now)).toBe("Dicabut")
   })
 
   it("picks Indonesian text by status and never repeats a backend message", () => {

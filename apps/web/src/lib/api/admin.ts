@@ -76,7 +76,7 @@ export interface AdminApi {
   betaInvites(): Promise<AdminBetaInvites>
   /** Changes data: the backend needs a second factor and keeps `reason` in the audit trail. */
   /** `emailSent` is false when the backend has no mail settings or the send failed; the invite is saved either way. */
-  addBetaInvite(input: { email: string; note?: string; reason: string }): Promise<AdminBetaInvite & { emailSent: boolean }>
+  addBetaInvite(input: { email: string; note?: string; expiresInDays?: number | null; reason: string }): Promise<AdminBetaInvite & { emailSent: boolean }>
   revokeBetaInvite(id: string, reason: string): Promise<AdminBetaInvite>
   /** Admin keys for scripts and the admin MCP. Only a panel session can manage them, never a key. */
   apiKeys(): Promise<AdminApiKey[]>
