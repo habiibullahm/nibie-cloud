@@ -21,7 +21,7 @@ import { useActionConfirmation } from "@/components/app/action-confirmation"
 import { AdminTable, TableCell, TableHead, TableRow } from "@/components/app/admin-table"
 import { useAddBetaInvite, useAdminBetaInvites, useRevokeBetaInvite } from "@/hooks/use-admin"
 import { formatDateTimeId } from "@/lib/admin-format"
-import { MIN_REASON, addInviteProblem, inviteErrorMessage, inviteStatusLabel } from "@/lib/admin-beta"
+import { DEFAULT_INVITE_EXPIRY_DAYS, MIN_REASON, addInviteProblem, inviteErrorMessage, inviteStatusLabel, isInviteExpired } from "@/lib/admin-beta"
 import type { AdminBetaInvite } from "@/lib/api/admin-types"
 
 export function AdminBetaView() {
@@ -112,7 +112,7 @@ export function AdminBetaView() {
         <CardHeader>
           <CardTitle>Tambah undangan</CardTitle>
           <CardDescription>
-            Orangnya tetap harus mendaftar dan mengonfirmasi email yang sama di dashboard.
+            Undangan berlaku {DEFAULT_INVITE_EXPIRY_DAYS} hari. Orangnya tetap harus mendaftar dan mengonfirmasi email yang sama di dashboard.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -184,32 +184,37 @@ export function AdminBetaView() {
             <TableHead scope="col">Catatan</TableHead>
             <TableHead scope="col">Ditambah oleh</TableHead>
             <TableHead scope="col">Ditambah</TableHead>
+            <TableHead scope="col">Berlaku sampai</TableHead>
             <TableHead scope="col">Status</TableHead>
             <TableHead scope="col">
               <span className="sr-only">Aksi</span>
             </TableHead>
           </>
         }
-        row={(i) => (
-          <TableRow key={i.id}>
-            <TableCell className="type-mono">{i.email}</TableCell>
-            <TableCell className="max-w-xs whitespace-normal break-words text-muted-foreground">{i.note ?? "-"}</TableCell>
-            <TableCell className="type-mono">{i.addedBy ?? "-"}</TableCell>
-            <TableCell className="type-mono">{formatDateTimeId(i.createdAt)}</TableCell>
-            <TableCell className="type-label">
-              {inviteStatusLabel(i)}
-              {i.revokedAt ? ` · ${formatDateTimeId(i.revokedAt)}` : ""}
-            </TableCell>
-            <TableCell>
-              {i.revokedAt ? null : (
-                <Button type="button" variant="outline" size="xs" onClick={() => setTarget(i)}>
-                  Cabut
-                  <span className="sr-only"> undangan {i.email}</span>
-                </Button>
-              )}
-            </TableCell>
-          </TableRow>
-        )}
+        row={(i) => {
+          const expired = isInviteExpired(i)
+          return (
+            <TableRow key={i.id}>
+              <TableCell className="type-mono">{i.email}</TableCell>
+              <TableCell className="max-w-xs whitespace-normal break-words text-muted-foreground">{i.note ?? "-"}</TableCell>
+              <TableCell className="type-mono">{i.addedBy ?? "-"}</TableCell>
+              <TableCell className="type-mono">{formatDateTimeId(i.createdAt)}</TableCell>
+              <TableCell className="type-mono">{i.expiresAt ? formatDateTimeId(i.expiresAt) : "-"}</TableCell>
+              <TableCell className="type-label">
+                {inviteStatusLabel(i)}
+                {i.revokedAt ? ` · ${formatDateTimeId(i.revokedAt)}` : ""}
+              </TableCell>
+              <TableCell>
+                {i.revokedAt || expired ? null : (
+                  <Button type="button" variant="outline" size="xs" onClick={() => setTarget(i)}>
+                    Cabut
+                    <span className="sr-only"> undangan {i.email}</span>
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          )
+        }}
       />
 
       <AlertDialog open={target !== null} onOpenChange={(o) => !o && closeRevoke()}>

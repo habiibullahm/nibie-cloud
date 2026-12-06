@@ -30,6 +30,7 @@ export default function KebijakanRefundPage() {
           <ul>
             <li>Pembayaran langganan yang sudah berjalan, di luar ketentuan 7 hari di atas.</li>
             <li>Perpanjangan langganan bulanan.</li>
+            <li>Isi saldo (top-up) Nibie Cloud; saldo hanya dipakai untuk layanan Nibie Cloud dan tidak dapat ditarik atau dikembalikan.</li>
             <li>Pemakaian AI lewat NibieRouter, termasuk kredit paket ({CREDIT_AMOUNTS_TEXT}) yang sudah terpakai.</li>
             <li>Akun yang ditutup karena melanggar Syarat Layanan.</li>
           </ul>

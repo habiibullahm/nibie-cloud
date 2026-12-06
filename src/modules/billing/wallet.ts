@@ -11,8 +11,8 @@ export const TOPUP_MAX_IDR = 2_000_000;
 export const WALLET_MAX_IDR = 5_000_000;
 /** Largest single admin adjustment, either way. */
 export const ADJUST_MAX_IDR = 2_000_000;
-/** Same window as hosting invoices: QRIS allows 60 minutes at most. */
-export const TOPUP_EXPIRY_MINUTES = 60;
+/** Default window for wallet top-up QRIS invoices (6 hours; SumoPod supports up to 24h). */
+export const TOPUP_EXPIRY_MINUTES = 360;
 
 export class InsufficientBalanceError extends AppError {
   constructor() {
@@ -132,15 +132,18 @@ export interface WalletDeps {
   paymentClient: PaymentClient;
   dashboardOrigin: string;
   autoRenew?: boolean;
+  topupExpiryMinutes?: number;
   now?: () => Date;
 }
 
 /** Customer side of the wallet: the balance, its history, and top-ups paid by QRIS. The webhook credits them. */
 export class WalletService {
   private readonly now: () => Date;
+  private readonly expiryMinutes: number;
 
   constructor(private readonly d: WalletDeps) {
     this.now = d.now ?? (() => new Date());
+    this.expiryMinutes = d.topupExpiryMinutes ?? TOPUP_EXPIRY_MINUTES;
   }
 
   async view(tenantId: string): Promise<WalletView> {
@@ -186,7 +189,7 @@ export class WalletService {
         data: {
           tenantId: i.tenantId, amountIdr: i.amountIdr, idempotencyKey: i.idempotencyKey,
           merchantOrderId: `nw-${randomUUID().replaceAll('-', '')}`,
-          expiresAt: new Date(now.getTime() + TOPUP_EXPIRY_MINUTES * 60_000),
+          expiresAt: new Date(now.getTime() + this.expiryMinutes * 60_000),
         },
       });
       return { topup, needsInvoice: true };
@@ -204,7 +207,7 @@ export class WalletService {
         productDetails: 'Nibie Cloud top-up saldo',
         email,
         returnUrl: `${this.d.dashboardOrigin}/dashboard/billing?topup=${t.id}`,
-        expiryMinutes: TOPUP_EXPIRY_MINUTES,
+        expiryMinutes: this.expiryMinutes,
       });
       return await this.d.prisma.walletTopup.update({ where: { id: t.id }, data: { reference: invoice.reference, paymentUrl: invoice.paymentUrl } });
     } catch (e) {

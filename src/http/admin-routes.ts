@@ -73,6 +73,7 @@ const reason = z.string().trim().min(3).max(500);
 const inviteBody = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   note: z.string().trim().max(200).optional(),
+  expiresInDays: z.number().int().min(1).max(90).nullable().optional(),
   reason,
 }).strict();
 const revokeBody = z.object({ reason }).strict();
@@ -657,10 +658,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       const admin = req.admin!;
       const body = inviteBody.parse(req.body);
       const invite = await prisma.$transaction(async (tx) => {
-        const row = await addInvite(tx, { email: body.email, note: body.note ?? null, addedBy: admin.email });
+        const row = await addInvite(tx, {
+          email: body.email, note: body.note ?? null, addedBy: admin.email,
+          ...(body.expiresInDays !== undefined ? { expiresInDays: body.expiresInDays } : {}),
+        });
         await audit.record({
           actorEmail: admin.email, action: 'POST /beta-invites', targetType: 'beta_invite', targetId: row.id,
-          reason: body.reason, detail: { email: row.email, ...via(req) },
+          reason: body.reason, detail: { email: row.email, expiresAt: row.expiresAt?.toISOString() ?? null, ...via(req) },
         }, tx);
         return row;
       });
@@ -672,7 +676,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           // Reply-To is the panel's support contact only, never an admin's own address: it would reach every invitee.
           const replyTo = (await readSupportContact(prisma)).email ?? undefined;
           const registerUrl = `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/register`;
-          await mailer.send({ to: invite.email, replyTo, ...renderBetaInvite({ email: invite.email, registerUrl, canReply: !!replyTo }) });
+          await mailer.send({ to: invite.email, replyTo, ...renderBetaInvite({ email: invite.email, registerUrl, canReply: !!replyTo, expiresAt: invite.expiresAt }) });
           emailSent = true;
         } catch { /* the mailer already logged the failure by class name */ }
       }

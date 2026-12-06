@@ -58,6 +58,14 @@ export default function SyaratLayananPage() {
               memverifikasi pembayaran, bukan hanya karena kamu kembali dari halaman pembayaran.
             </li>
             <li>
+              Saldo Nibie Cloud hanya dapat dipakai untuk membayar layanan di Nibie Cloud, bukan uang tunai atau uang
+              elektronik, dan tidak dapat ditarik maupun diuangkan kembali.
+            </li>
+            <li>
+              Bila perpanjangan otomatis dari saldo diaktifkan dan saldo mencukupi, biaya perpanjangan dipotong pada hari
+              terakhir periode langganan. Kamu dapat mematikan perpanjangan otomatis kapan saja di halaman Billing instance.
+            </li>
+            <li>
               Paket Hosting + Kredit AI memberi kredit NibieRouter sebesar {creditText("hosting-kredit")}, dan paket Pro + Kredit AI sebesar {creditText("pro-kredit")}, setiap periode
               yang dibayar. Kredit yang tidak terpakai tetap di saldo AI.
             </li>

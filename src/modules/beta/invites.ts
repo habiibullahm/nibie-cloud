@@ -2,17 +2,22 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
+const DAY_MS = 86_400_000;
+/** Default validity window for a manual beta invite, in days. */
+export const DEFAULT_INVITE_EXPIRY_DAYS = 14;
+
 export interface BetaInviteRow {
   id: string;
   email: string;
   note: string | null;
   addedBy: string | null;
   createdAt: Date;
+  expiresAt: Date | null;
   revokedAt: Date | null;
 }
 
 /** The columns an invite row is served with. Named, so a column added later is not returned until someone decides it should be. */
-export const INVITE_SELECT = { id: true, email: true, note: true, addedBy: true, createdAt: true, revokedAt: true } as const;
+export const INVITE_SELECT = { id: true, email: true, note: true, addedBy: true, createdAt: true, expiresAt: true, revokedAt: true } as const;
 
 /** Invites are matched on the trimmed, lowercased address, the same way `BETA_ALLOWED_EMAILS` is read. */
 export function normalizeEmail(email: string): string {
@@ -36,21 +41,36 @@ export function maskInvite(row: BetaInviteRow): BetaInviteRow {
   return { ...row, email: maskEmail(row.email), addedBy: row.addedBy ? maskEmail(row.addedBy) : null };
 }
 
-/** True while the address has an invite that has not been revoked. */
-export async function isInvited(db: Db, email: string): Promise<boolean> {
-  const n = await db.betaInvite.count({ where: { email: normalizeEmail(email), revokedAt: null } });
+/** True while the address has an invite that has not been revoked or expired. */
+export async function isInvited(db: Db, email: string, now: Date = new Date()): Promise<boolean> {
+  const n = await db.betaInvite.count({
+    where: {
+      email: normalizeEmail(email),
+      revokedAt: null,
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    },
+  });
   return n > 0;
 }
 
-/** Adds an invite. Inviting an address again keeps its row, clears a revocation and refreshes the note and author. */
-export async function addInvite(db: Db, input: { email: string; note?: string | null; addedBy?: string | null }): Promise<BetaInviteRow> {
+/**
+ * Adds an invite. Defaults to 14 days (`DEFAULT_INVITE_EXPIRY_DAYS`); pass `expiresInDays: null` for no expiry.
+ * Inviting an address again keeps its row, clears a revocation, and refreshes the expiry, note and author.
+ */
+export async function addInvite(
+  db: Db,
+  input: { email: string; note?: string | null; addedBy?: string | null; expiresInDays?: number | null; now?: Date },
+): Promise<BetaInviteRow> {
   const email = normalizeEmail(input.email);
   const note = input.note ?? null;
   const addedBy = input.addedBy ?? null;
+  const now = input.now ?? new Date();
+  const days = input.expiresInDays === undefined ? DEFAULT_INVITE_EXPIRY_DAYS : input.expiresInDays;
+  const expiresAt = days === null ? null : new Date(now.getTime() + days * DAY_MS);
   return db.betaInvite.upsert({
     where: { email },
-    create: { email, note, addedBy },
-    update: { revokedAt: null, note, addedBy },
+    create: { email, note, addedBy, expiresAt },
+    update: { revokedAt: null, note, addedBy, expiresAt },
     select: INVITE_SELECT,
   });
 }

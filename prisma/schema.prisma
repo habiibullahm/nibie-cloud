@@ -655,7 +655,11 @@ model BetaInvite {
   /// Admin who added it (Supabase email from the verified token); null for rows made by hand.
   addedBy   String?
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  /// Null: never expires (legacy rows before 2026-12-06 or explicit no-expiry); new invites default to 14 days.
+  expiresAt DateTime? @db.Timestamptz(3)
   revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([expiresAt])
 }
 
 /// Admin API keys for scripts and the admin MCP server (`/api/v1/admin/mcp`). A key skips the MFA step, so only an admin

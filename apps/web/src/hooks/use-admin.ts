@@ -197,7 +197,7 @@ function useRefreshAfterInviteChange() {
 export function useAddBetaInvite() {
   const refresh = useRefreshAfterInviteChange()
   return useMutation({
-    mutationFn: (input: { email: string; note?: string; reason: string }) => getAdminApi().addBetaInvite(input),
+    mutationFn: (input: { email: string; note?: string; expiresInDays?: number | null; reason: string }) => getAdminApi().addBetaInvite(input),
     onSuccess: refresh,
   })
 }

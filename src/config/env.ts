@@ -133,6 +133,8 @@ const schema = z.object({
   WALLET_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
   /** `true` lets the billing tick renew subscriptions from the wallet (with WALLET_ENABLED). Default: off. */
   WALLET_AUTO_RENEW: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
+  /** How long a QRIS invoice or top-up stays payable, in minutes (60..1440; SumoPod cap is 24h). Default: 360 (6 hours). */
+  INVOICE_EXPIRY_MINUTES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(60).max(1440).default(360)),
   /** Outbound email over SumoPod SMTP. All unset: the backend sends no email. Set together or not at all. */
   SUMOPOD_SMTP_HOST: optionalText,
   SUMOPOD_SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).optional()),
@@ -321,6 +323,8 @@ export interface Config {
   walletEnabled?: boolean;
   /** True: the billing tick renews from the wallet (only together with `walletEnabled`). */
   walletAutoRenew?: boolean;
+  /** How long a QRIS hosting invoice or wallet top-up stays payable, in minutes (default 360 = 6 hours). */
+  invoiceExpiryMinutes?: number;
   /** Turnstile secret for the waiting-list form, or null/absent (no captcha check). A secret: never log it. */
   turnstileSecret?: string | null;
   /** Operator alerting. Absent or `telegram: null`: alerts are recorded but not delivered. `botToken` is a secret: never log it. */
@@ -385,6 +389,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     paidNodeRegions: paidNodeRegions.length > 0 ? paidNodeRegions : undefined,
     walletEnabled: e.WALLET_ENABLED === 'true',
     walletAutoRenew: e.WALLET_AUTO_RENEW === 'true',
+    invoiceExpiryMinutes: e.INVOICE_EXPIRY_MINUTES,
     turnstileSecret: e.TURNSTILE_SECRET_KEY ?? null,
     ops: { telegram: e.OPS_TELEGRAM_BOT_TOKEN && e.OPS_TELEGRAM_CHAT_ID ? { botToken: e.OPS_TELEGRAM_BOT_TOKEN, chatId: e.OPS_TELEGRAM_CHAT_ID } : null },
     redisUrl: e.REDIS_URL ?? null,

@@ -246,6 +246,8 @@ export interface BetaInviteContext {
   registerUrl: string;
   /** True when the mail carries a monitored Reply-To, so the copy may ask for a reply. */
   canReply: boolean;
+  /** When the invite expires; omitted or null leaves out the deadline line. */
+  expiresAt?: Date | null;
 }
 
 /**
@@ -261,6 +263,7 @@ export function renderBetaInvite(ctx: BetaInviteContext): { subject: string; tex
     '',
     'Nibie Cloud adalah layanan hosting agen Hermes AI. Daftar atau masuk dengan alamat email ini, lalu buat instance Hermes Anda dari dashboard:',
     ctx.registerUrl,
+    ...(ctx.expiresAt ? ['', `Undangan ini berlaku sampai ${fmtDate(ctx.expiresAt)}.`] : []),
     '',
     ctx.canReply
       ? 'Ada pertanyaan? Balas email ini, tim kami yang menjawab. Kalau Anda tidak meminta akses ini, abaikan saja email ini.'
@@ -270,6 +273,49 @@ export function renderBetaInvite(ctx: BetaInviteContext): { subject: string; tex
     'Tim Nibie Cloud',
   ].join('\n');
   return { subject: `Akses beta Nibie Cloud untuk ${ctx.email}`, text };
+}
+
+export interface BetaUpgradeOfferContext {
+  instanceName: string;
+  /** Direct link to `/dashboard/instances/<id>/billing`. */
+  billingUrl: string;
+  /** First-month promo plan when eligible (e.g. Hosting Rp 10.000 -> Rp 25.000/bulan). */
+  promo?: { planName: string; firstIdr: number; monthlyIdr: number } | null;
+  /** Credited plan offer (e.g. Hosting + Kredit AI Rp 50.000/bulan, US$1,5). */
+  kredit?: { planName: string; monthlyIdr: number; creditUsd: number } | null;
+  canReply: boolean;
+}
+
+/**
+ * Plain-text upgrade offer for existing free `beta-starter` tenants. Kept plain text (same deliverability rationale as
+ * `renderBetaInvite`) and carries no customer PII beyond the instance name.
+ */
+export function renderBetaUpgradeOffer(ctx: BetaUpgradeOfferContext): { subject: string; text: string } {
+  const fmtUsd = (n: number) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(n);
+  const lines = [
+    'Halo,',
+    '',
+    `Terima kasih sudah menjalankan instance "${ctx.instanceName}" di beta gratis Nibie Cloud.`,
+    '',
+    'Paket berbayar Nibie Cloud sekarang sudah dibuka dan kamu bisa upgrade langsung tanpa memindahkan data atau bot Telegram kamu:',
+    ...(ctx.promo
+      ? [`- ${ctx.promo.planName}: ${fmtIdr(ctx.promo.firstIdr)} di bulan pertama, lalu ${fmtIdr(ctx.promo.monthlyIdr)} per bulan.`]
+      : []),
+    ...(ctx.kredit
+      ? [`- ${ctx.kredit.planName}: ${fmtIdr(ctx.kredit.monthlyIdr)} per bulan, sudah termasuk kredit AI US$${fmtUsd(ctx.kredit.creditUsd)} setiap bulan.`]
+      : []),
+    '',
+    'Setelah pembayaran QRIS terverifikasi, instance yang sama otomatis naik ke paket pilihanmu:',
+    ctx.billingUrl,
+    '',
+    ctx.canReply
+      ? 'Kalau ada kendala atau pertanyaan, balas saja email ini.'
+      : 'Kalau ada kendala, hubungi kami lewat halaman Bantuan di dashboard.',
+    '',
+    'Salam,',
+    'Tim Nibie Cloud',
+  ];
+  return { subject: `Penawaran upgrade untuk instance ${ctx.instanceName} di Nibie Cloud`, text: lines.join('\n') };
 }
 
 /** Long messages are cut in emails; the full text is in the dashboard. */

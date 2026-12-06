@@ -119,6 +119,46 @@ describe('BillingService.upgrade', () => {
       expect(payment.amountIdr).toBe(50_000);
       expect((await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } })).firstMonth).toBe(false);
     });
+
+    it('upgrades a starter instance via webhook at promo price, then renews via webhook at monthly price and supports late payment + wallet auto-renew', async () => {
+      const { subscription, payment: firstPay } = await upgrade();
+      expect(firstPay.amountIdr).toBe(10_000);
+      expect(env.sumopod.invoices[0]!.expiryMinutes).toBe(360);
+
+      // Even if paid after the 6h window (marked EXPIRED by tick), the webhook still honors the starter upgrade.
+      env.clock.advanceDays(1);
+      await prisma.payment.update({ where: { id: firstPay.id }, data: { status: 'EXPIRED' } });
+      const { merchantOrderId: firstOrder } = await prisma.payment.findUniqueOrThrow({ where: { id: firstPay.id } });
+      const upRes = await env.billing.handleSumoPodWebhook({ token: WEBHOOK_TOKEN }, webhookBody({ orderId: firstOrder, amount: 10_000 }));
+      expect(upRes).toMatchObject({ accepted: true, outcome: 'activated' });
+      if (upRes.accepted) await upRes.postActions();
+      expect((await prisma.instance.findUniqueOrThrow({ where: { id: freeInstanceId } })).planId).toBe(s.plan.id);
+      const firstInv = await prisma.invoice.findFirstOrThrow({ where: { paymentId: firstPay.id } });
+      expect(firstInv).toMatchObject({ kind: 'HOSTING_NEW', amountIdr: 10_000 });
+
+      // Subsequent manual renewal of the converted starter instance charges full monthly price via webhook.
+      const beforeEnd = (await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } })).currentPeriodEnd!;
+      const { payment: renewPay } = await env.billing.renew({ tenantId: s.tenant.id, subscriptionId: subscription.id, email: s.user.email });
+      expect(renewPay).toMatchObject({ purpose: 'RENEWAL', amountIdr: 50_000 });
+      const { merchantOrderId: renewOrder } = await prisma.payment.findUniqueOrThrow({ where: { id: renewPay.id } });
+      const renRes = await env.billing.handleSumoPodWebhook({ token: WEBHOOK_TOKEN }, webhookBody({ orderId: renewOrder, amount: 50_000 }));
+      expect(renRes).toMatchObject({ accepted: true, outcome: 'activated' });
+      if (renRes.accepted) await renRes.postActions();
+
+      const afterRenew = await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } });
+      expect(afterRenew.currentPeriodEnd!.getTime()).toBeGreaterThan(beforeEnd.getTime());
+      const renewInv = await prisma.invoice.findFirstOrThrow({ where: { paymentId: renewPay.id } });
+      expect(renewInv).toMatchObject({ kind: 'HOSTING_RENEWAL', amountIdr: 50_000 });
+
+      // On the last day of the renewed period, wallet auto-renew charges monthly price automatically.
+      await prisma.wallet.create({ data: { tenantId: s.tenant.id, balanceIdr: 100_000 } });
+      const nextPeriodEnd = afterRenew.currentPeriodEnd!;
+      env.clock.advanceDays((nextPeriodEnd.getTime() - env.clock.now.getTime()) / 86_400_000 - 0.5);
+      expect(await env.billing.autoRenew(subscription.id, env.clock.now)).toBe(true);
+      const afterAuto = await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } });
+      expect(afterAuto.currentPeriodEnd!.getTime()).toBeGreaterThan(nextPeriodEnd.getTime());
+      expect((await prisma.wallet.findUniqueOrThrow({ where: { tenantId: s.tenant.id } })).balanceIdr).toBe(50_000);
+    });
   });
 
   it('refuses an instance that is already on a priced plan', async () => {

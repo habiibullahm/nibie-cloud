@@ -8,24 +8,30 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Section } from "@/components/site/section"
 import { Turnstile, turnstileSiteKey, type TurnstileProblem } from "@/components/site/turnstile"
-import { freeBetaOpen, signupOpen } from "@/lib/site"
+import { signupOpen } from "@/lib/site"
 import { useBetaSlots } from "@/lib/use-beta-slots"
 import { submitWaitlist, validateWaitlist, waitlistUrl, WAITLIST_LIMITS, type WaitlistField } from "@/lib/waitlist"
 
 /**
- * Waiting list, shown only in free beta mode once the counter reports no free slot. Everything the page promises here is
- * done by the backend without a person: when a slot opens the oldest entry is invited by email and has 48 hours to register.
+ * Official waiting list, shown once the API counter reports no free slot left (both in free-beta-only mode and while
+ * paid checkout is open). Everything the page promises here is done by the backend without a person: when a slot opens
+ * the oldest entry is invited by email and has 48 hours to register.
  */
 export function WaitlistSection() {
   const slots = useBetaSlots()
   const url = waitlistUrl()
-  if (!freeBetaOpen() || signupOpen() || !url || !slots || slots.remaining > 0) return null
+  const paidOpen = signupOpen()
+  if (!url || !slots || slots.remaining > 0) return null
   return (
     <Section
       id="daftar-tunggu"
       label="Daftar tunggu"
       title={`Semua ${slots.total} slot gratis sedang terpakai`}
-      intro="Isi formulir ini lalu konfirmasi lewat tautan yang kami kirim ke emailmu. Begitu ada slot kosong, kami kirim undangan dengan urutan siapa yang masuk lebih dulu. Slot dipegang untukmu selama 48 jam."
+      intro={
+        paidOpen
+          ? "Isi formulir ini lalu konfirmasi lewat tautan yang kami kirim ke emailmu. Begitu ada slot kosong, kami kirim undangan otomatis sesuai urutan (berlaku 48 jam). Mau mulai sekarang tanpa antre? Langsung pilih paket berbayar mulai Rp 10.000 di bulan pertama."
+          : "Isi formulir ini lalu konfirmasi lewat tautan yang kami kirim ke emailmu. Begitu ada slot kosong, kami kirim undangan dengan urutan siapa yang masuk lebih dulu. Slot dipegang untukmu selama 48 jam."
+      }
     >
       <WaitlistForm url={url} />
     </Section>
