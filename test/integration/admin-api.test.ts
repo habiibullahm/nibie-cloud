@@ -114,6 +114,54 @@ describe('admin read API', () => {
     expect((await read(a, `/api/v1/admin/instances/${randomUUID()}`, await boss())).statusCode).toBe(404);
   });
 
+  it('exposes trial expiry, trial notices, tenant freeTrialUsedAt and subscription autoRenew', async () => {
+    const a = app({ freeTrialDays: 14, freeRetentionDays: 14 });
+    const inst = await provision(a);
+    const trialEndsAt = new Date('2026-12-15T00:00:00.000Z');
+    const trialUsedAt = new Date('2026-12-01T00:00:00.000Z');
+    const noticeSentAt = new Date('2026-12-08T00:00:00.000Z');
+    await prisma.instance.update({ where: { id: inst.id }, data: { trialEndsAt } });
+    await prisma.tenant.update({ where: { id: inst.tenantId }, data: { freeTrialUsedAt: trialUsedAt } });
+    await prisma.trialNotice.create({ data: { instanceId: inst.id, kind: 'trial_7d', sentAt: noticeSentAt } });
+    await prisma.subscription.create({
+      data: { tenantId: inst.tenantId, planId: s.plan.id, intendedName: 'auto-on', status: 'ACTIVE', autoRenew: true },
+    });
+    await prisma.subscription.create({
+      data: { tenantId: s.other.id, planId: s.plan.id, intendedName: 'auto-off', status: 'ENDED', autoRenew: false },
+    });
+
+    const expectedEnd = trialEndsAt.toISOString();
+    const expectedDataUntil = '2026-12-29T00:00:00.000Z';
+    const expectedNotices = [{ kind: 'trial_7d', sentAt: noticeSentAt.toISOString() }];
+    const token = await boss();
+
+    const listRes = await read(a, '/api/v1/admin/instances', token);
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.json().instances[0]).toMatchObject({
+      id: inst.id, trialEndsAt: expectedEnd, trialDataUntil: expectedDataUntil, trialNotices: expectedNotices,
+    });
+
+    const detailRes = await read(a, `/api/v1/admin/instances/${inst.id}`, token);
+    expect(detailRes.statusCode).toBe(200);
+    expect(detailRes.json().instance).toMatchObject({
+      id: inst.id, trialEndsAt: expectedEnd, trialDataUntil: expectedDataUntil, trialNotices: expectedNotices,
+    });
+
+    const custRes = await read(a, `/api/v1/admin/customers/${inst.tenantId}`, token);
+    expect(custRes.statusCode).toBe(200);
+    expect(custRes.json().customer.freeTrialUsedAt).toBe(trialUsedAt.toISOString());
+    expect(custRes.json().instances[0]).toMatchObject({
+      id: inst.id, trialEndsAt: expectedEnd, trialDataUntil: expectedDataUntil, trialNotices: expectedNotices,
+    });
+    expect(custRes.json().subscriptions[0]).toMatchObject({ intendedName: 'auto-on', autoRenew: true });
+
+    const subsRes = await read(a, '/api/v1/admin/subscriptions', token);
+    expect(subsRes.statusCode).toBe(200);
+    const subs = subsRes.json().subscriptions as { intendedName: string; autoRenew: boolean }[];
+    expect(subs.find((sub) => sub.intendedName === 'auto-on')?.autoRenew).toBe(true);
+    expect(subs.find((sub) => sub.intendedName === 'auto-off')?.autoRenew).toBe(false);
+  });
+
   it('lists plans, including inactive ones, with their price and credit', async () => {
     await prisma.plan.create({ data: { slug: 'retired', name: 'Retired', active: false, cpuMillis: 100, memoryMb: 64, pids: 32, storageMb: 128 } });
     const res = await read(app(), '/api/v1/admin/plans', await boss());

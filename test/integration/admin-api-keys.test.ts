@@ -130,7 +130,10 @@ describe('admin api keys', () => {
     expect(res.json().settings).toEqual({
       billing: { gateway: 'sumopod', paidCheckoutOpen: true, walletEnabled: false, walletAutoRenew: false, sumopod: { env: 'sandbox', webhookSigned: true } },
       email: { configured: true, from: 'noreply@nibie.app' },
-      signIn: { supabase: true, adminEmails: 1, betaAllowedEmails: 1, freeBetaSlots: 0, turnstile: true, maxInstancesPerTenant: 1, maxTotalInstances: null },
+      signIn: {
+        supabase: true, adminEmails: 1, betaAllowedEmails: 1, freeBetaSlots: 0, freeTrialDays: 0, freeRetentionDays: 14,
+        turnstile: true, maxInstancesPerTenant: 1, maxTotalInstances: null,
+      },
       ai: { configured: true, defaultModel: 'nibie/default', userEmailDomain: 'users.nibie.app', creditRate: null },
       mcpPath: '/api/v1/admin/mcp',
     });
@@ -184,5 +187,72 @@ describe('admin mcp', () => {
     await settle();
     expect(await prisma.auditLog.count({ where: { action: 'POST /beta-invites', detail: { path: ['keyPrefix'], equals: key.prefix } } })).toBe(1);
     expect(await prisma.auditLog.count({ where: { action: { contains: '/mcp' } } })).toBe(0);
+  });
+
+  it('exposes trial expiry, trial notices, subscription autoRenew and invite expiry counts via MCP tools', async () => {
+    const a = app({ freeTrialDays: 14, freeRetentionDays: 14, walletEnabled: true, walletAutoRenew: true });
+    const { plaintext } = (await createKey(a, await session())).json();
+    const h = bearer(plaintext);
+
+    const tenant = await prisma.tenant.findFirstOrThrow();
+    const plan = await prisma.plan.findFirstOrThrow();
+    const node = await prisma.runtimeNode.findFirstOrThrow();
+    const trialEndsAt = new Date('2026-12-15T00:00:00.000Z');
+    const noticeSentAt = new Date('2026-12-08T00:00:00.000Z');
+    const inst = await prisma.instance.create({
+      data: {
+        tenantId: tenant.id, planId: plan.id, nodeId: node.id, name: 'mcp-trial', idempotencyKey: randomUUID(),
+        image: IMAGE, status: 'ACTIVE', trialEndsAt,
+      },
+    });
+    await prisma.trialNotice.create({ data: { instanceId: inst.id, kind: 'trial_7d', sentAt: noticeSentAt } });
+    await prisma.subscription.create({
+      data: { tenantId: tenant.id, planId: plan.id, intendedName: 'mcp-sub', status: 'ACTIVE', autoRenew: false },
+    });
+    const past = new Date(Date.now() - 86_400_000);
+    const future = new Date(Date.now() + 86_400_000);
+    await prisma.betaInvite.createMany({
+      data: [
+        { email: 'active@example.test', expiresAt: future },
+        { email: 'expired@example.test', expiresAt: past },
+        { email: 'revoked@example.test', expiresAt: past, revokedAt: past },
+      ],
+    });
+
+    const callTool = async (name: string, args: object = {}) => {
+      const res = await rpc(a, h, 'tools/call', { name, arguments: args });
+      expect(res.statusCode).toBe(200);
+      const r = res.json().result;
+      expect(r.isError).toBeUndefined();
+      return JSON.parse(r.content[0].text);
+    };
+
+    const settingsBody = await callTool('get_settings');
+    expect(settingsBody.settings.billing.walletAutoRenew).toBe(true);
+    expect(settingsBody.settings.signIn.freeTrialDays).toBe(14);
+    expect(settingsBody.settings.signIn.freeRetentionDays).toBe(14);
+
+    const listInstBody = await callTool('list_instances');
+    expect(listInstBody.instances[0]).toMatchObject({
+      id: inst.id,
+      trialEndsAt: trialEndsAt.toISOString(),
+      trialDataUntil: '2026-12-29T00:00:00.000Z',
+      trialNotices: [{ kind: 'trial_7d', sentAt: noticeSentAt.toISOString() }],
+    });
+
+    const getInstBody = await callTool('get_instance', { instanceId: inst.id });
+    expect(getInstBody.instance).toMatchObject({
+      id: inst.id,
+      trialEndsAt: trialEndsAt.toISOString(),
+      trialDataUntil: '2026-12-29T00:00:00.000Z',
+      trialNotices: [{ kind: 'trial_7d', sentAt: noticeSentAt.toISOString() }],
+    });
+
+    const subsBody = await callTool('list_subscriptions');
+    expect(subsBody.subscriptions[0]).toMatchObject({ intendedName: 'mcp-sub', autoRenew: false });
+
+    const invitesBody = await callTool('list_beta_invites');
+    expect(invitesBody.counts).toEqual({ active: 1, expired: 1, revoked: 1 });
+    expect(invitesBody.invites.map((i: { expired: boolean }) => i.expired).sort()).toEqual([false, false, true]);
   });
 });

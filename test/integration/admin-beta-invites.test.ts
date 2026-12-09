@@ -66,10 +66,35 @@ describe('admin beta invites', () => {
     expect(JSON.stringify(body)).not.toContain('a@example.test');
     expect(JSON.stringify(body)).not.toContain(ENV_INVITED);
     expect(body.freeBetaSlots).toBe(0);
+    expect(body.counts).toEqual({ active: 1, expired: 0, revoked: 0 });
     expect(body.invites).toHaveLength(1);
-    expect(body.invites[0]).toMatchObject({ email: '*@example.test', note: 'friend', revokedAt: null });
+    expect(body.invites[0]).toMatchObject({ email: '*@example.test', note: 'friend', revokedAt: null, expired: false });
     await new Promise((r) => setTimeout(r, 100));
     expect(await prisma.auditLog.count({ where: { action: 'GET /api/v1/admin/beta-invites' } })).toBe(1);
+  });
+
+  it('reports expired flags per invite and counts across active, expired and revoked rows', async () => {
+    const past = new Date(Date.now() - 86_400_000);
+    const future = new Date(Date.now() + 86_400_000);
+    await prisma.betaInvite.createMany({
+      data: [
+        { email: 'active@example.test', expiresAt: future },
+        { email: 'forever@example.test', expiresAt: null },
+        { email: 'expired@example.test', expiresAt: past },
+        { email: 'revoked@example.test', expiresAt: past, revokedAt: past },
+      ],
+    });
+    const res = await list(app(), await as(BOSS));
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      counts: { active: number; expired: number; revoked: number };
+      invites: { email: string; expired: boolean; revokedAt: string | null }[];
+    };
+    expect(body.counts).toEqual({ active: 2, expired: 1, revoked: 1 });
+    expect(body.invites.find((i) => i.email === maskEmail('active@example.test'))?.expired).toBe(false);
+    expect(body.invites.find((i) => i.email === maskEmail('forever@example.test'))?.expired).toBe(false);
+    expect(body.invites.find((i) => i.email === maskEmail('expired@example.test'))?.expired).toBe(true);
+    expect(body.invites.find((i) => i.email === maskEmail('revoked@example.test'))?.expired).toBe(false);
   });
 
   it('adds an invite with the admin as author, normalizes the email and writes one audit entry with the reason', async () => {

@@ -1,8 +1,21 @@
 # Current State — Hermes Cloud
 
-Last updated: 2026-12-06 (PR #147 deployed at `9c72a18`, `jkt-2` moves completed, 14-day free trial live, expired-trial upgrade verified). Earlier entries below keep their own dates, and
+Last updated: 2026-12-09 (admin API/MCP trial & invite visibility on `fix/admin-mcp-trial-expiry-visibility`, local). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
+
+## Admin API & MCP trial/invite visibility (2026-12-09, `fix/admin-mcp-trial-expiry-visibility`, local)
+
+- **Admin API & MCP (`src/http/admin-routes.ts`, `src/http/admin-mcp.ts`, `src/modules/beta/invites.ts`):**
+  - `GET /api/v1/admin/system` (`get_settings`): exposes `freeTrialDays` and `freeRetentionDays` under `settings.signIn` (alongside `walletAutoRenew` under `settings.billing`).
+  - `GET /api/v1/admin/instances` (`list_instances`), `GET /api/v1/admin/instances/:instanceId` (`get_instance`), and `GET /api/v1/admin/customers/:tenantId` (`get_customer`): expose `trialEndsAt`, `trialDataUntil`, and ordered `trialNotices` (`kind`, `sentAt`) on instances, plus `freeTrialUsedAt` on `customer` and `autoRenew` on customer subscriptions.
+  - `GET /api/v1/admin/subscriptions` (`list_subscriptions`): exposes `autoRenew`.
+  - `GET /api/v1/admin/beta-invites` (`list_beta_invites`): adds per-row `expired` boolean (`isInviteExpired`) and summary `counts: { active, expired, revoked }` (`inviteCounts`).
+  - Updated `apps/web/src/lib/api/admin-types.ts` with matching optional wire fields so older backends remain compatible.
+- **Checks (Windows):**
+  - Backend: `pnpm build` (`tsc --noEmit`) passed; `test/unit/beta-invites.test.ts` and `test/unit/secrets-boundary.test.ts` passed (`5/5`); `pnpm test:unit` passed `47` non-egress files (`606` passed, `6` skipped, `2` known Windows Linux-shell failures in `egress-canary` and `egress-rules` totaling `14` tests).
+  - Integration tests (`test/integration/admin-api.test.ts`, `admin-beta-invites.test.ts`, `admin-api-keys.test.ts`): updated and type-checked via `pnpm build`, not run locally (`docker info` unavailable on this machine).
+  - Dashboard (`apps/web`): `pnpm typecheck`, `pnpm lint`, `pnpm test` (`37` files, `300` tests), and `pnpm build` passed.
 
 ## Free trial live, `jkt-2` moves and expired-trial upgrade (2026-12-06, deployed at `9c72a18`)
 
