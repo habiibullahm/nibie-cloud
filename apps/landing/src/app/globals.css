@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Shared Nibie header and footer (@nibie/ui). Only tokens and the chrome rules; the theme mapping is at the end. */
+@import "@nibie/ui/css/tokens.css";
+@import "@nibie/ui/css/components.css";
+@source "../../node_modules/@nibie/ui/dist";
 
 /*
  * Nibie Cloud theme (landing page copy of apps/web/src/app/globals.css plus the marketing type scale and hero effects at the bottom). Every literal value below is transcribed from the root DESIGN.md
@@ -294,3 +298,30 @@
   html { scroll-behavior: auto; }
 }
 html { scroll-behavior: smooth; }
+
+/*
+ * Shared Nibie chrome, read in this app's palette. @nibie/ui names its colors after the Nibie parent theme (ivory, ink,
+ * graphite); here each one points at the DESIGN.md token with the same job, so the header and footer stay
+ * dark-neutral and add no color of their own. brand stays terracotta (colors.tertiary), as on the rest of the page.
+ */
+@theme inline {
+  --color-ivory: var(--hc-neutral);
+  --color-ivory-raised: var(--hc-elevated);
+  --color-sand: var(--hc-secondary-surface);
+  --color-line: var(--hc-border);
+  --color-ink: var(--hc-primary);
+  --color-ink-2: var(--hc-secondary);
+  --color-ink-3: var(--hc-secondary);
+  --color-graphite: var(--hc-card-bg);
+  --color-graphite-raised: var(--hc-elevated);
+  --color-graphite-line: var(--hc-border);
+  --color-paper: var(--hc-primary);
+  --color-paper-2: var(--hc-secondary);
+  --color-focus: var(--hc-primary);
+  --color-focus-graphite: var(--hc-primary);
+}
+
+[data-product="cloud"] {
+  --color-brand: var(--hc-tertiary);
+  --color-brand-hover: var(--primary-hover);
+}

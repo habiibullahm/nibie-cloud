@@ -25,6 +25,10 @@ concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
+  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+
 jobs:
   t0:
     runs-on: ubuntu-latest

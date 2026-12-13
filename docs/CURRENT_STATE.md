@@ -4,6 +4,14 @@ Last updated: 2026-12-06 (PR #147 deployed at `9c72a18`, `jkt-2` moves completed
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
 
+
+## Shared Nibie header and footer on the landing page (2026-12-14, `feat/nibie-ui-shared-chrome`, pull request, not merged or deployed)
+
+- `apps/landing` header and footer now render `SiteHeader` and `SiteFooter` from `@nibie/ui` (published privately as `@habiibullahm/ui` 0.2.0, installed through an npm alias and `apps/landing/.npmrc`). Same links as before, plus a Products panel and a "Produk Nibie lainnya" footer row. The phone menu is a native popover; `mobile-menu.tsx` is gone.
+- Colors come from DESIGN.md through a token mapping at the end of `apps/landing/src/app/globals.css`. DESIGN.md has a Proposed exception entry for it.
+- Checks: `apps/landing` typecheck, lint, 85 tests and build passed, built against a local `npm pack` of the package because 0.2.0 is not published yet.
+- Owner steps before merge: publish `@habiibullahm/ui` 0.2.0 (nibie-ui repo, tag `v0.2.0`); add `NODE_AUTH_TOKEN` (GitHub token with `read:packages`) to the `nibie-cloud-landing` Workers Builds settings and to CI; run `pnpm install` in `apps/landing` and commit the lockfile.
+
 ## Free trial live, `jkt-2` moves and expired-trial upgrade (2026-12-06, deployed at `9c72a18`)
 
 - **PR #147 deployed (`9c72a18`):** merged to `main` (`ci` and `e2e` passed). Backend deployed via `ops/host/deploy.sh` (database dump taken first, migration `20261206100000_beta_invite_expires_at` applied, `/readyz` and `/healthz` returned `200`). Live env on `jkt-1`: `INVOICE_EXPIRY_MINUTES=360`, `WALLET_AUTO_RENEW=true`, `PAID_NODE_REGIONS=id-jakarta`. Backfilled `BetaInvite.expiresAt` (14 days from `createdAt`) on 14 existing rows (`1` expired immediately, `13` active). Official waitlist `#daftar-tunggu`, 6-hour QRIS copy, and wallet/auto-renew clauses on `/syarat-layanan` and `/kebijakan-refund` verified live.
