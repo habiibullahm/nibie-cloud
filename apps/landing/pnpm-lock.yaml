@@ -409,7 +409,7 @@ packages:
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
   '@habiibullahm/ui@0.2.0':
-    resolution: {integrity: sha512-ikz+vB+jaC5EUBlGVE4p4zvb2PO66Nj9qVc2v00dAkDDtCzfamolbYT116FG56YLyC+2t3WRa0KONIDBGTJHkg==}
+    resolution: {integrity: sha512-ikz+vB+jaC5EUBlGVE4p4zvb2PO66Nj9qVc2v00dAkDDtCzfamolbYT116FG56YLyC+2t3WRa0KONIDBGTJHkg==, tarball: https://npm.pkg.github.com/download/@habiibullahm/ui/0.2.0/5f1891b3bd7dccf226d768ab603831999a4001ef}
     engines: {node: '>=22.12'}
     peerDependencies:
       react: '>=19'
