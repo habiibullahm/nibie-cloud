@@ -14,6 +14,18 @@ export interface AuthClaims {
   aal: 'aal1' | 'aal2';
   /** Supabase sign-in session (`session_id`); the same for every token refreshed from one sign-in. Absent when not a UUID. */
   sessionId?: string;
+  /** Linked NibieRouter user id stamped into tamper-proof `app_metadata.router_user_id` by the SSO exchange. */
+  routerUserId?: string;
+}
+
+const ROUTER_USER_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+function readRouterUserId(appMetadata: unknown): string | undefined {
+  if (!appMetadata || typeof appMetadata !== 'object') return undefined;
+  const raw = (appMetadata as { router_user_id?: unknown }).router_user_id;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return ROUTER_USER_ID_RE.test(trimmed) ? trimmed : undefined;
 }
 
 export interface VerifierOptions {
@@ -66,8 +78,15 @@ export function createTokenVerifier(o: VerifierOptions): (token: string) => Prom
     } catch (e) {
       throw keySetUnavailable(e) ? new AuthUnavailableError() : new UnauthorizedError();
     }
-    const { sub, email, aal, session_id: sessionId } = payload;
+    const { sub, email, aal, session_id: sessionId, app_metadata: appMetadata } = payload;
     if (!isUuid(sub) || typeof email !== 'string' || email.length === 0) throw new UnauthorizedError();
-    return { userId: sub, email, aal: aal === 'aal2' ? 'aal2' : 'aal1', ...(isUuid(sessionId) ? { sessionId } : {}) };
+    const routerUserId = readRouterUserId(appMetadata);
+    return {
+      userId: sub,
+      email,
+      aal: aal === 'aal2' ? 'aal2' : 'aal1',
+      ...(isUuid(sessionId) ? { sessionId } : {}),
+      ...(routerUserId ? { routerUserId } : {}),
+    };
   };
 }

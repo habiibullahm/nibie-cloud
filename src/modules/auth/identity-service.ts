@@ -10,6 +10,7 @@ export interface Principal {
 export interface IdentityClaims {
   userId: string;
   email: string;
+  routerUserId?: string;
 }
 
 /**
@@ -30,7 +31,17 @@ export class IdentityService {
       // Beta: one user = one tenant. The tenant name never carries personal data.
       await this.prisma.$transaction(async (tx) => {
         await tx.user.create({ data: { id: claims.userId, email: claims.email } });
-        const tenant = await tx.tenant.create({ data: { name: 'personal' } });
+        let linkRouterUserId: string | null = null;
+        if (claims.routerUserId) {
+          const taken = await tx.tenant.findFirst({
+            where: { routerUserId: claims.routerUserId },
+            select: { id: true },
+          });
+          if (!taken) linkRouterUserId = claims.routerUserId;
+        }
+        const tenant = await tx.tenant.create({
+          data: { name: 'personal', ...(linkRouterUserId ? { routerUserId: linkRouterUserId } : {}) },
+        });
         await tx.tenantMember.create({ data: { tenantId: tenant.id, userId: claims.userId, role: 'OWNER' } });
       });
     } catch (e) {
@@ -45,11 +56,23 @@ export class IdentityService {
   private async find(claims: IdentityClaims): Promise<Principal | null> {
     const member = await this.prisma.tenantMember.findUnique({
       where: { userId: claims.userId },
-      include: { user: true },
+      include: { user: true, tenant: { select: { routerUserId: true } } },
     });
     if (!member) return null;
     if (member.user.email !== claims.email) {
       await this.prisma.user.update({ where: { id: claims.userId }, data: { email: claims.email } });
+    }
+    if (claims.routerUserId && !member.tenant?.routerUserId) {
+      const taken = await this.prisma.tenant.findFirst({
+        where: { routerUserId: claims.routerUserId },
+        select: { id: true },
+      });
+      if (!taken) {
+        await this.prisma.tenant.updateMany({
+          where: { id: member.tenantId, routerUserId: null },
+          data: { routerUserId: claims.routerUserId },
+        });
+      }
     }
     return { userId: claims.userId, tenantId: member.tenantId, email: claims.email };
   }
