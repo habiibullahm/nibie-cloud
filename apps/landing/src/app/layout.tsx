@@ -6,11 +6,11 @@ import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE } from "@/lib/metadata"
 import { SITE } from "@/lib/site"
 import "./globals.css"
 
-// typography.h1 / display / h2 / label-caps
+// typography.h1 / display / h2 / label-caps; weight 200 is the "Cloud" half of the shared @nibie/ui lockup
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["200", "600", "700"],
   display: "swap",
 })
 

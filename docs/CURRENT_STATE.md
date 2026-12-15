@@ -1,8 +1,15 @@
 # Current State — Hermes Cloud
 
-Last updated: 2026-12-09 (admin API/MCP trial & invite visibility on `fix/admin-mcp-trial-expiry-visibility`, local). Earlier entries below keep their own dates, and
+Last updated: 2026-12-14 (shared Nibie header on main; admin API/MCP trial and invite visibility on this branch). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
+
+## Shared Nibie header and footer on the landing page (2026-12-14, `feat/nibie-ui-shared-chrome`, pull request, not merged or deployed)
+
+- `apps/landing` header and footer now render `SiteHeader` and `SiteFooter` from `@nibie/ui` (published privately as `@habiibullahm/ui` 0.2.0, installed through an npm alias and `apps/landing/.npmrc`). Same links as before, plus a Products panel and a "Produk Nibie lainnya" footer row. The phone menu is a native popover; `mobile-menu.tsx` is gone.
+- Colors come from DESIGN.md through a token mapping at the end of `apps/landing/src/app/globals.css`. DESIGN.md has a Proposed exception entry for it.
+- Checks: `apps/landing` typecheck, lint, 85 tests and build passed, built against a local `npm pack` of the package because 0.2.0 is not published yet.
+- Owner steps before merge: publish `@habiibullahm/ui` 0.2.0 (nibie-ui repo, tag `v0.2.0`); add `NODE_AUTH_TOKEN` (GitHub token with `read:packages`) to the `nibie-cloud-landing` Workers Builds settings and to CI; run `pnpm install` in `apps/landing` and commit the lockfile.
 
 ## Admin API & MCP trial/invite visibility (2026-12-09, `fix/admin-mcp-trial-expiry-visibility`, local)
 

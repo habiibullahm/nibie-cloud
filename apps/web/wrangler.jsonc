@@ -6,5 +6,9 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "vars": {
+    "NIBIE_SSO_ENABLED": "true",
+    "NEXT_PUBLIC_SUPABASE_URL": "https://dnnydgkshbsbruxszoln.supabase.co"
+  }
 }
