@@ -14,9 +14,18 @@ const VERIFY_PAGE = '<!doctype html><html lang="id"><meta charset="utf-8"><meta 
   + 'var f=document.createElement("form");f.method="POST";f.action="/auth/login";var i=document.createElement("input");i.type="hidden";i.name="ticket";i.value=m[1];f.appendChild(i);document.body.appendChild(f);f.submit();})();</script></html>';
 const VERIFY_PAGE_HEADERS = {
   ...NO_STORE,
-  // form-action applies to redirects after the form POST; /auth/login answers 303 to Nous Portal.
-  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'self' https://portal.nousresearch.com; frame-ancestors 'none'; base-uri 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
+const REDIRECT_HEADERS = {
+  ...NO_STORE,
+  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+};
+const htmlEscape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** A 303 to another origin is blocked by CSP form-action in some embedded browsers; navigate from a page instead. */
+const redirectPage = (location: string) => '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mengarahkan ke Nous Portal…</title>'
+  + '<p>Mengarahkan ke Nous Portal…</p>'
+  + `<script>location.replace(${JSON.stringify(location).replace(/</g, '\\u003c')});</script>`
+  + `<noscript><a href="${htmlEscape(location)}">Lanjutkan ke Nous Portal</a></noscript></html>`;
 
 function hostOf(req: FastifyRequest): string | null {
   const raw = req.headers.host ?? '';
@@ -66,7 +75,7 @@ export function registerMobileAccessPublicRoutes(app: FastifyInstance, deps: {
       const started = await verifier.startLogin(host, ticket);
       if (!started.ok) return reply.code(403).type('text/plain').send('Akses ditolak.');
       reply.header('Set-Cookie', cookie(started.cookie, 300));
-      return reply.code(303).header('Location', started.location).type('text/plain').send('Nous Portal');
+      return reply.code(200).headers(REDIRECT_HEADERS).type('text/html; charset=utf-8').send(redirectPage(started.location));
     });
 
     scope.get('/auth/callback', { logLevel: 'silent' }, async (req, reply) => {
