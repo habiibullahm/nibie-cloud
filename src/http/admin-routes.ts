@@ -9,9 +9,10 @@ import { ADMIN_DENIED, type AuditService } from '../modules/admin/audit-service.
 import type { JobQueue } from '../modules/jobs/types.js';
 import type { Mailer } from '../modules/billing/mailer.js';
 import { renderBetaInvite } from '../modules/billing/email-templates.js';
-import { addInvite, INVITE_SELECT, listInvites, maskEmail, maskInvite, normalizeEmail } from '../modules/beta/invites.js';
+import { addInvite, INVITE_SELECT, inviteCounts, isInviteExpired, listInvites, maskEmail, maskInvite, normalizeEmail } from '../modules/beta/invites.js';
 import { createKey, findActiveKey, isAdminKey, KEY_EXPIRY_DAYS, listKeys, revokeKey } from '../modules/admin/api-keys.js';
 import { hasStock, totalLoad } from '../modules/instances/capacity.js';
+import { trialDataUntil } from '../modules/instances/free-trial.js';
 import { readHostUsage } from '../modules/admin/host-usage.js';
 import { readSupportContact, supportContactBody, writeSupportContact } from '../modules/support/contact.js';
 import { addTicketMessage, closeTicket, getTicket, listTickets, ticketMessageBody, ticketStatusQuery } from '../modules/support/tickets.js';
@@ -120,6 +121,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
   const queue = deps.admin.queue ?? null;
   // Empty list means nobody: a missing or misspelled variable must never open the panel.
   const allowed = new Set(config.adminEmails);
+  const dataUntil = (end: Date | null): Date | null => (end ? trialDataUntil(end, config.freeRetentionDays) : null);
 
   // Cache sign-ins to skip repeat database lookups. Throttle denial audits per account in this process.
   // shortcut: clearing a full denial cache can record another denial within the window; acceptable at current traffic.
@@ -240,6 +242,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           adminEmails: config.adminEmails.length,
           betaAllowedEmails: config.betaAllowedEmails.length,
           freeBetaSlots: config.freeBetaSlots,
+          freeTrialDays: config.freeTrialDays,
+          freeRetentionDays: config.freeRetentionDays,
           turnstile: Boolean(config.turnstileSecret),
           maxInstancesPerTenant: config.maxInstancesPerTenant,
           maxTotalInstances: config.maxTotalInstances,
@@ -365,7 +369,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       const tenant = await prisma.tenant.findUnique({
         where: { id: tenantId },
         select: {
-          id: true, name: true, createdAt: true, routerUserId: true,
+          id: true, name: true, createdAt: true, routerUserId: true, freeTrialUsedAt: true,
           members: { select: { role: true, user: { select: { id: true, email: true, createdAt: true } } } },
         },
       });
@@ -376,6 +380,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           orderBy: { createdAt: 'desc' },
           select: {
             id: true, name: true, status: true, statusReason: true, createdAt: true, diskUsedBytes: true, diskLevel: true,
+            trialEndsAt: true,
+            trialNotices: { orderBy: { sentAt: 'asc' }, select: { kind: true, sentAt: true } },
             plan: { select: { slug: true, name: true } },
             node: { select: { name: true } },
           },
@@ -385,7 +391,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           orderBy: { createdAt: 'desc' },
           select: {
             id: true, status: true, instanceId: true, intendedName: true, currentPeriodEnd: true, graceEndsAt: true,
-            cancelAtPeriodEnd: true, createdAt: true, plan: { select: { slug: true } },
+            autoRenew: true, cancelAtPeriodEnd: true, createdAt: true, plan: { select: { slug: true } },
           },
         }),
         prisma.payment.findMany({
@@ -401,12 +407,16 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       return {
         customer: {
           tenantId: tenant.id, name: tenant.name, createdAt: tenant.createdAt,
+          freeTrialUsedAt: tenant.freeTrialUsedAt,
           email: tenant.members[0]?.user.email ?? null,
           user: tenant.members[0]?.user ?? null,
           // Whether a router user exists, never the router key.
           hasRouterUser: tenant.routerUserId !== null,
         },
-        instances, subscriptions, payments, wallet,
+        instances: instances.map((i) => ({ ...i, trialDataUntil: dataUntil(i.trialEndsAt) })),
+        subscriptions,
+        payments,
+        wallet,
       };
     });
 
@@ -448,7 +458,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         ...(cursor ? { cursor: { id: uuid.parse(cursor) }, skip: 1 } : {}),
         select: {
           id: true, name: true, status: true, statusReason: true, createdAt: true, updatedAt: true,
-          diskUsedBytes: true, diskLevel: true, recoveryAttempts: true,
+          diskUsedBytes: true, diskLevel: true, recoveryAttempts: true, trialEndsAt: true,
+          trialNotices: { orderBy: { sentAt: 'asc' }, select: { kind: true, sentAt: true } },
           tenant: { select: { id: true, members: { select: { user: { select: { email: true } } } } } },
           plan: { select: { slug: true } },
           node: { select: { name: true } },
@@ -460,6 +471,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           id: i.id, name: i.name, status: i.status, statusReason: i.statusReason,
           createdAt: i.createdAt, updatedAt: i.updatedAt,
           diskUsedBytes: i.diskUsedBytes, diskLevel: i.diskLevel, recoveryAttempts: i.recoveryAttempts,
+          trialEndsAt: i.trialEndsAt, trialDataUntil: dataUntil(i.trialEndsAt), trialNotices: i.trialNotices,
           tenantId: i.tenant.id, email: i.tenant.members[0]?.user.email ?? null,
           plan: i.plan.slug, node: i.node.name,
         })),
@@ -475,7 +487,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           id: true, name: true, status: true, statusReason: true, image: true, hostPort: true,
           createdAt: true, updatedAt: true, lastHealthAt: true, diskUsedBytes: true, diskLevel: true,
           consecutiveFailures: true, recoveryAttempts: true, nextRecoveryAt: true,
-          configRevision: true, appliedRevision: true,
+          configRevision: true, appliedRevision: true, trialEndsAt: true,
+          trialNotices: { orderBy: { sentAt: 'asc' }, select: { kind: true, sentAt: true } },
           tenant: { select: { id: true, members: { select: { user: { select: { email: true } } } } } },
           plan: { select: { slug: true, name: true, cpuMillis: true, memoryMb: true, storageMb: true, pids: true } },
           node: { select: { name: true, region: true } },
@@ -494,6 +507,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       return {
         instance: {
           ...instance,
+          trialDataUntil: dataUntil(instance.trialEndsAt),
           tenantId: instance.tenant.id,
           email: instance.tenant.members[0]?.user.email ?? null,
           tenant: undefined,
@@ -647,8 +661,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
      */
     api.get('/beta-invites', async () => {
       const rows = await listInvites(prisma, { includeRevoked: true });
+      const now = new Date();
       return {
-        invites: rows.slice(0, 500).map(maskInvite),
+        invites: rows.slice(0, 500).map((r) => ({ ...maskInvite(r), expired: isInviteExpired(r, now) })),
+        counts: inviteCounts(rows, now),
         fromEnv: config.betaAllowedEmails.map(maskEmail),
         freeBetaSlots: config.freeBetaSlots,
       };
@@ -722,7 +738,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         ...(cursor ? { cursor: { id: uuid.parse(cursor) }, skip: 1 } : {}),
         select: {
           id: true, status: true, instanceId: true, intendedName: true, currentPeriodEnd: true, graceEndsAt: true,
-          suspendedAt: true, retentionEndsAt: true, cancelAtPeriodEnd: true, restartPending: true, createdAt: true,
+          suspendedAt: true, retentionEndsAt: true, autoRenew: true, cancelAtPeriodEnd: true, restartPending: true, createdAt: true,
           plan: { select: { slug: true, monthlyPriceIdr: true } },
           tenant: { select: { id: true, members: { select: { user: { select: { email: true } } } } } },
         },

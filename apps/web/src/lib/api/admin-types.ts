@@ -32,6 +32,7 @@ export interface AdminSettings {
     paidCheckoutOpen: boolean
     /** WALLET_ENABLED: customer top-ups and the admin wallet adjustment. Absent on an older backend. */
     walletEnabled?: boolean
+    walletAutoRenew?: boolean
     sumopod: { env: "sandbox" | "production"; webhookSigned: boolean } | null
   }
   email: { configured: boolean; from: string | null }
@@ -40,6 +41,8 @@ export interface AdminSettings {
     adminEmails: number
     betaAllowedEmails: number
     freeBetaSlots: number
+    freeTrialDays?: number
+    freeRetentionDays?: number
     turnstile: boolean
     maxInstancesPerTenant: number
     maxTotalInstances: number | null
@@ -99,11 +102,17 @@ export interface AdminCustomer {
   instanceCount: number
 }
 
+export interface AdminTrialNotice {
+  kind: string
+  sentAt: string
+}
+
 /** The detail route adds the account row and whether a router user exists — never the router key. */
 export interface AdminCustomerDetail {
   tenantId: string
   name: string
   createdAt: string
+  freeTrialUsedAt?: string | null
   email: string | null
   user: { id: string; email: string; createdAt: string } | null
   hasRouterUser: boolean
@@ -124,6 +133,9 @@ export interface AdminCustomerInstance {
   createdAt: string
   diskUsedBytes: string | number | null
   diskLevel: string
+  trialEndsAt?: string | null
+  trialDataUntil?: string | null
+  trialNotices?: AdminTrialNotice[]
   plan: { slug: string; name: string }
   node: { name: string }
 }
@@ -138,6 +150,9 @@ export interface AdminInstance {
   diskUsedBytes: string | number | null
   diskLevel: string
   recoveryAttempts: number
+  trialEndsAt?: string | null
+  trialDataUntil?: string | null
+  trialNotices?: AdminTrialNotice[]
   tenantId: string
   email: string | null
   plan: string
@@ -161,6 +176,9 @@ export interface AdminInstanceDetail {
   nextRecoveryAt: string | null
   configRevision: number
   appliedRevision: number
+  trialEndsAt?: string | null
+  trialDataUntil?: string | null
+  trialNotices?: AdminTrialNotice[]
   tenantId: string
   email: string | null
   plan: { slug: string; name: string; cpuMillis: number; memoryMb: number; storageMb: number; pids: number }
@@ -232,6 +250,7 @@ export interface AdminSubscription {
   graceEndsAt: string | null
   suspendedAt: string | null
   retentionEndsAt: string | null
+  autoRenew?: boolean
   cancelAtPeriodEnd: boolean
   restartPending: boolean
   createdAt: string
@@ -304,11 +323,14 @@ export interface AdminBetaInvite {
   expiresAt: string | null
   /** Set once revoked; the row stays for the history. */
   revokedAt: string | null
+  /** True when unrevoked and past `expiresAt`. */
+  expired?: boolean
 }
 
 export interface AdminBetaInvites {
   /** Newest first, revoked ones included. */
   invites: AdminBetaInvite[]
+  counts?: { active: number; expired: number; revoked: number }
   /** Set in `BETA_ALLOWED_EMAILS` on the host; read only here. */
   fromEnv: string[]
   freeBetaSlots: number
