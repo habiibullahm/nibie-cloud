@@ -417,7 +417,7 @@ model MobileAccess {
   hostname        String             @unique
   /// Host loopback port the Webapp (container port 9120) is published on.
   hostPort        Int                @unique
-  oauthClientId   String?
+  oauthClientId   String?            @unique
   status          MobileAccessStatus @default(AUTH_REQUIRED)
   statusReason    String?
   /// `Instance.configRevision` the running container must reach before the Webapp can be ready.

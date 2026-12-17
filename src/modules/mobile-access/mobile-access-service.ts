@@ -140,6 +140,11 @@ export class MobileAccessService {
         data: { oauthClientId: id, status: 'PROVISIONING', statusReason: null, targetRevision: updated.configRevision, provisioningAt: this.now(), readyAt: null },
       });
       return true;
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictError('OAuth registration unavailable');
+      }
+      throw error;
     });
     if (changed) await this.applyNow(tenantId, instanceId);
     this.d.logger.info({ instanceId }, 'mobile access client stored');

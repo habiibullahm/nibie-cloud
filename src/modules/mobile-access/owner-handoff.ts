@@ -1,4 +1,6 @@
-﻿import { request } from 'node:http';
+﻿import type { PrismaClient } from '@prisma/client';
+import { canaryOwnerResolver } from './canary-owner.js';
+import { request } from 'node:http';
 import type { AuthClaims } from '../auth/token-verifier.js';
 import { canaryFingerprint, type CanaryContext } from './canary-transaction.js';
 
@@ -42,4 +44,15 @@ export async function handoff(deps: Dependencies, action: 'begin' | 'confirm', a
     req.on('error', failed);
     req.end();
   });
+}
+
+/** Wire only in an isolated control plane, never from a browser-provided assignment or socket path. */
+export function createCanaryHandoff(
+  prisma: PrismaClient,
+  verifier: Pick<Dependencies, 'verify' | 'socketPath'>,
+  assignment: Readonly<Assignment>,
+  expiresAt: number,
+) {
+  const deps = { ...verifier, resolveOwner: canaryOwnerResolver(prisma, assignment, expiresAt) };
+  return (action: 'begin' | 'confirm', accessToken: string) => handoff(deps, action, accessToken);
 }

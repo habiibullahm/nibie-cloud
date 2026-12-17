@@ -1,3 +1,5 @@
+import { createCanaryHandoff } from '../../src/modules/mobile-access/owner-handoff.js';
+import { canaryOwnerResolver } from '../../src/modules/mobile-access/canary-owner.js';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { MobileAccessService, PROVISION_TIMEOUT_MS } from '../../src/modules/mobile-access/mobile-access-service.js';
@@ -119,4 +121,43 @@ it('requires a signed-in allowlisted owner and has no public route lookup', asyn
   } finally {
     await app.close();
   }
+});
+
+it('pins the live OWNER and refuses a second tenant attaching the same OAuth client', async () => {
+  const { id, tenantId, other, service, restart } = await fixture();
+  const userId = randomUUID();
+  await prisma.user.create({ data: { id: userId, email: 'duplicate@example.test', members: { create: { tenantId } } } });
+  const second = await prisma.user.create({ data: { id: randomUUID(), email: 'duplicate@example.test', members: { create: { tenantId: other } } } });
+  const { planId, nodeId } = await prisma.instance.findUniqueOrThrow({ where: { id } });
+  const sibling = await prisma.instance.create({ data: {
+    tenantId: other, planId, nodeId, name: 'other', image: 'fixture:1', status: 'ACTIVE', idempotencyKey: 'other',
+  } });
+  const hostname = 'agent-verify-0123456789abcdef.nibie.app';
+  const clientId = 'agent:personal-fixture';
+  await service.enable(tenantId, id);
+  await service.enable(other, sibling.id);
+  await service.setClient(tenantId, id, clientId);
+  const { configRevision: revision } = await prisma.instance.findUniqueOrThrow({ where: { id } });
+  await prisma.mobileAccess.update({ where: { instanceId: id }, data: { hostname } });
+  const pin = { userId, tenantId, instanceId: id, hostname, clientId, revision };
+  const until = Date.now() + 60_000;
+  const resolve = canaryOwnerResolver(prisma, pin, until);
+  expect(await resolve(userId)).toBeNull();
+  await prisma.instance.update({ where: { id }, data: { appliedRevision: revision } });
+  await service.get(tenantId, id);
+  expect(await resolve(userId)).toEqual(pin);
+  expect(await resolve(second.id)).toBeNull();
+  expect(await canaryOwnerResolver(prisma, { ...pin, userId: second.id }, until)(second.id)).toBeNull();
+  expect(await canaryOwnerResolver(prisma, pin, Date.now() - 1)(userId)).toBeNull();
+  await expect(service.setClient(other, sibling.id, clientId)).rejects.toMatchObject({ status: 409 });
+  expect((await service.get(other, sibling.id)).oauthClientId).toBeNull();
+  expect((await prisma.instance.findUniqueOrThrow({ where: { id: sibling.id } })).configRevision).toBe(sibling.configRevision);
+  expect(restart).toHaveBeenCalledTimes(1);
+  const auth = await createTestAuth();
+  const begin = createCanaryHandoff(prisma, { verify: auth.verify, socketPath: 'must-not-connect' }, pin, until);
+  const token = (sub: string) => auth.signToken({ sub, aal: 'aal2', sessionId: randomUUID() });
+  await expect(begin('begin', await token(second.id))).rejects.toThrow('Canary owner required');
+  await service.disable(tenantId, id);
+  expect(await resolve(userId)).toBeNull();
+  await expect(begin('confirm', await token(userId))).rejects.toThrow('Canary owner required');
 });
