@@ -18,7 +18,8 @@ const quiet = (...args) => { try { docker(...args); } catch { /* absent */ } };
 const dir = mkdtempSync(join(tmpdir(), 'ma-ingress-'));
 writeFileSync(join(dir, 'Caddyfile'), '{\n\tadmin off\n}\nimport /etc/caddy/Caddyfile.mobile-access\n');
 // Stand-in for GET /internal/mobile-access/route: test-only success response. It records what
-// the lookup received, to show that no visitor credential reaches the control plane.
+// the lookup received; visitor credentials reach only the loopback lookup for subject verification
+// and are never forwarded to the upstream by the lookup.
 writeFileSync(join(dir, 'router.mjs'), `
 import { createServer } from 'node:http';
 import { appendFileSync } from 'node:fs';
@@ -62,7 +63,7 @@ out.knownHost = {
   ingressKeyLeakedUpstream: /X-Nibie-Ingress-Key/i.test(ok.body), spoofedUpstreamIgnored: ok.body.includes('Hostname:'),
 };
 const lookups = readFileSync('/tmp/lookups.jsonl', 'utf8');
-out.lookupSawCredentials = ['secret-cookie', 'secret-bearer', 'secret-ws-ticket'].filter((s) => lookups.includes(s));
+out.lookupSawCredentials = ['secret-cookie', 'secret-bearer', 'secret-ws-ticket'].filter((s) => lookups.includes(s)).sort();
 out.lookupSawPath = lookups.includes('"x-nibie-path":"/api/x"');
 out.unknownLabel = (await get('zzzzzzzzzzzz.${DOMAIN}')).status;
 out.spoofedUpstreamOnUnknown = (await get('zzzzzzzzzzzz.${DOMAIN}', '/', { 'x-nibie-upstream': '127.0.0.1:2001' })).status;
@@ -90,7 +91,7 @@ try {
     upstreamSawHttps: true, upstreamSawClientIp: true, hostPreserved: true,
     upstreamGotCookie: true, upstreamGotBearer: true, ingressKeyLeakedUpstream: false, spoofedUpstreamIgnored: true,
   });
-  assert.deepEqual(result.lookupSawCredentials, []);
+  assert.deepEqual(result.lookupSawCredentials, ['secret-bearer', 'secret-cookie', 'secret-ws-ticket']);
   assert.equal(result.lookupSawPath, true);
   for (const key of ['unknownLabel', 'spoofedUpstreamOnUnknown', 'deeperSubdomain', 'otherDomain', 'rawIp']) {
     assert.equal(result[key], 404, key);

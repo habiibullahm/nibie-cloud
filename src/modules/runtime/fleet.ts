@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { RuntimeUnavailableError } from '../../shared/errors.js';
 import { readHostUsage, type HostUsage } from '../admin/host-usage.js';
 import { readBackupMetadata } from '../instances/backup-metadata.js';
+import { storageAdmissionBudget } from '../instances/capacity.js';
 import { RuntimeAgentClient } from './agent-client.js';
 import { nodeName } from './agent-protocol.js';
 import type { ResourceLimits, RuntimeManager, RuntimeSpec } from './types.js';
@@ -112,7 +113,9 @@ export class RuntimeFleet implements RuntimeManager {
   private online(entry: Entry) { return Date.now() - entry.lastSeenAt < 30_000; }
   placementNodes(): PlacementNode[] {
     return [...this.entries.values()].filter((entry) => this.online(entry))
-      .map(({ id, config: { cpuMillis, memoryMb, storageMb } }) => ({ id, cpuMillis, memoryMb, storageMb }));
+      .map(({ id, config: { cpuMillis, memoryMb, storageMb }, host }) => ({
+        id, cpuMillis, memoryMb, storageMb: storageAdmissionBudget(storageMb, host?.volumesTotalMb),
+      }));
   }
   nodeStatus(id: string) {
     const entry = this.entries.get(id);

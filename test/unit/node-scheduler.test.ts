@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { NodeScheduler } from '../../src/modules/instances/node-scheduler.js';
+import { storageAdmissionBudget } from '../../src/modules/instances/capacity.js';
 import type { PlacementNode } from '../../src/modules/runtime/fleet.js';
 import { CapacityFullError } from '../../src/shared/errors.js';
 
@@ -50,6 +51,20 @@ function makeFakeTx(nodes: FakeNodeRow[], instances: FakeInstanceRow[] = []) {
   };
   return tx as unknown as Prisma.TransactionClient;
 }
+
+describe('storage admission budget', () => {
+  it('caps the configured budget at 90% of the actual tenant filesystem', () => {
+    expect(storageAdmissionBudget(131_072, 102_336)).toBe(92_102);
+    expect(storageAdmissionBudget(90_000, 102_336)).toBe(90_000);
+    expect(storageAdmissionBudget(131_072, 102_336) < 131_072).toBe(true);
+  });
+
+  it('keeps the configured value when the host snapshot is absent or invalid', () => {
+    expect(storageAdmissionBudget(98_304, null)).toBe(98_304);
+    expect(storageAdmissionBudget(98_304, 0)).toBe(98_304);
+    expect(storageAdmissionBudget(98_304, Number.NaN)).toBe(98_304);
+  });
+});
 
 describe('NodeScheduler region filtering', () => {
   const demand = { cpuMillis: 1000, memoryMb: 512, storageMb: 1024 };

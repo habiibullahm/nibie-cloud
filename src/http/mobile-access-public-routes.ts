@@ -5,6 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { Config } from '../config/env.js';
 import type { MobileAccessService } from '../modules/mobile-access/mobile-access-service.js';
 import { VERIFY_COOKIE, type MobileAccessVerifier } from '../modules/mobile-access/verifier.js';
+import { proxyReadyAuth } from '../modules/mobile-access/auth-proxy.js';
 
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const NO_STORE = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'same-origin' };
@@ -35,6 +36,32 @@ function hostOf(req: FastifyRequest): string | null {
 
 function cookie(value: string, maxAge: number): string {
   return `${VERIFY_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' ? value : Array.isArray(value) ? value.join(', ') : undefined;
+}
+
+function proxyRequest(req: FastifyRequest, host: string, hostPort: number, subjectHash: string, method: 'GET' | 'POST', body?: string) {
+  return proxyReadyAuth({
+    hostname: host, hostPort, method, pathWithQuery: req.url ?? '/',
+    headers: {
+      cookie: headerValue(req.headers.cookie),
+      authorization: headerValue(req.headers.authorization),
+      'content-type': headerValue(req.headers['content-type']),
+      accept: headerValue(req.headers.accept),
+      origin: headerValue(req.headers.origin),
+      'sec-fetch-site': headerValue(req.headers['sec-fetch-site']),
+      'user-agent': headerValue(req.headers['user-agent']),
+    },
+    body, subjectHash,
+  });
+}
+
+function sendProxy(reply: FastifyReply, result: { status: number; headers: Record<string, string | string[]>; body: string }) {
+  reply.code(result.status);
+  for (const [key, value] of Object.entries(result.headers)) reply.header(key, value);
+  return reply.send(result.body);
 }
 
 /**
@@ -82,12 +109,27 @@ export function registerMobileAccessPublicRoutes(app: FastifyInstance, deps: {
       reply.headers(NO_STORE);
       const host = hostOf(req);
       if (!host) return reply.code(403).type('text/plain').send('Akses ditolak.');
+      const target = await service.authProxyTarget(host, '/auth/callback');
+      if (target?.mode === 'ready') return sendProxy(reply, await proxyRequest(req, host, target.hostPort, target.subjectHash, 'GET'));
+      if (target?.mode !== 'verify') return reply.code(403).type('text/plain').send('Akses ditolak.');
       const result = await verifier.finishCallback(host, req.url ?? '', req.headers.cookie);
       if (!result.ok) return reply.code(403).type('text/plain').send('Akses ditolak.');
       reply.header('Set-Cookie', cookie('', 0));
-      const target = `${config.dashboardOrigin}/dashboard/instances/${encodeURIComponent(result.instanceId)}?mobile=verify`;
-      return reply.code(303).header('Location', target).type('text/plain').send('Verifikasi selesai. Kembali ke Nibie Cloud.');
+      const redirect = `${config.dashboardOrigin}/dashboard/instances/${encodeURIComponent(result.instanceId)}?mobile=verify`;
+      return reply.code(303).header('Location', redirect).type('text/plain').send('Verifikasi selesai. Kembali ke Nibie Cloud.');
     });
+
+    for (const path of ['/auth/native/token', '/auth/native/refresh'] as const) {
+      scope.post(path, { logLevel: 'silent', config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+        reply.headers(NO_STORE);
+        const host = hostOf(req);
+        if (!host) return reply.code(403).type('text/plain').send('Akses ditolak.');
+        const target = await service.authProxyTarget(host, path);
+        if (target?.mode !== 'ready') return reply.code(404).type('text/plain').send('Akses ditolak.');
+        const body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+        return sendProxy(reply, await proxyRequest(req, host, target.hostPort, target.subjectHash, 'POST', body));
+      });
+    }
   });
 }
 
@@ -106,8 +148,16 @@ export function registerMobileAccessIngressRoutes(app: FastifyInstance, deps: {
     const host = req.headers['x-nibie-host'];
     const path = req.headers['x-nibie-path'];
     if (typeof host !== 'string' || typeof path !== 'string') return reply.code(404).send();
-    const upstream = await deps.service.route(host.toLowerCase(), path);
-    if (!upstream) return reply.code(404).send();
-    return reply.code(204).header('x-nibie-upstream', upstream).send();
+    const credential = {
+      cookie: typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined,
+      authorization: typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined,
+      query: typeof req.headers['x-nibie-query'] === 'string' ? req.headers['x-nibie-query'] : undefined,
+    };
+    const decision = await deps.service.routeDecision(host.toLowerCase(), path, credential);
+    if (!decision.allow) {
+      return reply.code(decision.status).type('text/plain')
+        .send(decision.status === 403 ? 'Akun Nous ini bukan pemilik agen.' : '');
+    }
+    return reply.code(204).header('x-nibie-upstream', decision.upstream).send();
   });
 }

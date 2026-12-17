@@ -4,6 +4,7 @@ import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { MobileAccessService, PROVISION_TIMEOUT_MS } from '../../src/modules/mobile-access/mobile-access-service.js';
 import { MobileAccessVerifier, mobileHostnamePattern, VERIFY_COOKIE, type UpstreamRequester } from '../../src/modules/mobile-access/verifier.js';
+import { nousSubjectHash } from '../../src/modules/mobile-access/portal-token.js';
 import { withMobileAccess } from '../../src/modules/mobile-access/runtime-config.js';
 import { readStatus } from '../../src/modules/mobile-access/webapp-probe.js';
 import { noRuntimeConfig } from '../../src/modules/integrations/runtime-env.js';
@@ -295,5 +296,121 @@ it('runs first-party verification through the backend routes and rejects foreign
     expect((await app.inject({ method: 'GET', url: '/internal/mobile-access/route', headers: { 'x-nibie-ingress-key': 'wrong', 'x-nibie-host': row.hostname, 'x-nibie-path': '/' } })).statusCode).toBe(404);
   } finally {
     await app.close();
+  }
+});
+
+it('filters READY browser and native auth responses and checks session subjects at ingress', async () => {
+  const { createServer } = await import('node:http');
+  let meUser = 'nous-user-1';
+  const upstream = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/api/status') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ auth_required: true, auth_providers: ['nous'] }));
+      return;
+    }
+    if (req.method === 'GET' && req.url?.startsWith('/auth/callback')) {
+      res.writeHead(302, {
+        location: '/',
+        'set-cookie': [
+          '__Host-hermes_session_at_abc=access-token; Path=/; HttpOnly',
+          '__Host-hermes_session_rt_abc=refresh-token; Path=/; HttpOnly',
+        ],
+      }).end();
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/api/auth/me') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        provider: 'nous', user_id: meUser, expires_at: Math.floor(Date.now() / 1000) + 3600,
+      }));
+      return;
+    }
+    if (req.method === 'POST' && (req.url === '/auth/native/token' || req.url === '/auth/native/refresh')) {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        provider: 'nous', user_id: meUser, access_token: 'new-access', refresh_token: 'new-refresh',
+      }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const port = (upstream.address() as { port: number }).port;
+  const key = 'test-ingress-key-0123456789abcdef';
+  const email = 'owner@example.test';
+  const userId = randomUUID();
+  const verifyAccessToken = vi.fn(async (token: string) => {
+    if (token === 'good') return { ok: true as const, subject: 'nous-user-1' };
+    if (token === 'other') return { ok: true as const, subject: 'nous-user-2' };
+    return { ok: false as const, reason: 'invalid' as const };
+  });
+  const verifier = new MobileAccessVerifier({ hostnamePattern: mobileHostnamePattern('nibie.test') });
+  const { id, tenantId, service: mobileAccess } = await fixture([email], { verifyPort: 3000, verifier, verifyAccessToken });
+  const auth = await createTestAuth();
+  const identity = new IdentityService({ prisma });
+  await identity.resolve({ userId, email });
+  await prisma.tenantMember.update({ where: { userId }, data: { tenantId } });
+  const instanceService = new InstanceService({
+    prisma, runtime: new FakeRuntime(), image: 'fixture:1', production: false, logger: silentLogger,
+    masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', pollIntervalMs: 10, healthTimeoutMs: 2000,
+  });
+  const config = testConfig('fixture:1', TEST_MASTER_KEY, {
+    mobileAccess: { domain: 'nibie.test', images: ['fixture:1'], allowedEmails: [email], ingressKey: key },
+  });
+  const app = buildServer({
+    service: instanceService, mobileAccess, mobileVerifier: verifier, logger: silentLogger, config,
+    customer: { verify: auth.verify, identity, prisma },
+  });
+  try {
+    const owner = { authorization: 'Bearer ' + await auth.signToken({ sub: userId, email, sessionId: randomUUID() }) };
+    await app.inject({ method: 'POST', url: `/api/v1/instances/${id}/mobile-access`, headers: owner });
+    await app.inject({ method: 'PUT', url: `/api/v1/instances/${id}/mobile-access/client`, headers: owner, payload: { clientId: 'agent:fixture' } });
+    const { configRevision } = await prisma.instance.findUniqueOrThrow({ where: { id } });
+    await prisma.instance.update({ where: { id }, data: { appliedRevision: configRevision } });
+    const row = await prisma.mobileAccess.findUniqueOrThrow({ where: { instanceId: id } });
+    await prisma.mobileAccess.update({ where: { instanceId: id }, data: { hostPort: port } });
+    expect((await mobileAccess.get(tenantId, id)).status).toBe('AUTH_REQUIRED');
+    const bound = await mobileAccess.bindVerifiedOwner({
+      tenantId, instanceId: id, userId, revision: configRevision, hostname: row.hostname,
+      clientId: 'agent:fixture', subjectHash: nousSubjectHash('nous-user-1'),
+    });
+    expect(bound.status).toBe('READY');
+    const lookup = (token: string) => app.inject({
+      method: 'GET', url: '/internal/mobile-access/route',
+      headers: {
+        'x-nibie-ingress-key': key, 'x-nibie-host': row.hostname, 'x-nibie-path': '/api/sessions',
+        cookie: `__Host-hermes_session_at_abc=${token}`,
+      },
+    });
+    expect((await lookup('good')).statusCode).toBe(204);
+    expect((await lookup('good')).headers['x-nibie-upstream']).toBe(`127.0.0.1:${port}`);
+    expect((await lookup('other')).statusCode).toBe(403);
+    const callback = (user: string) => {
+      meUser = user;
+      return app.inject({
+        method: 'GET', url: '/auth/callback?code=c&state=s',
+        headers: { host: row.hostname, cookie: '__Host-hermes_session_pkce_abc=x' },
+      });
+    };
+    const okCallback = await callback('nous-user-1');
+    expect(okCallback.statusCode).toBe(302);
+    expect(String(okCallback.headers['set-cookie'])).toContain('hermes_session_at_abc=access-token');
+    const deniedCallback = await callback('nous-user-2');
+    expect(deniedCallback.statusCode).toBe(403);
+    expect(deniedCallback.headers['set-cookie']).toBeUndefined();
+    const native = (user: string) => {
+      meUser = user;
+      return app.inject({
+        method: 'POST', url: '/auth/native/token',
+        headers: { host: row.hostname, 'content-type': 'application/json' },
+        payload: { code: 'c', code_verifier: 'v' },
+      });
+    };
+    const okNative = await native('nous-user-1');
+    expect(okNative.statusCode).toBe(200);
+    expect(okNative.json().access_token).toBe('new-access');
+    const deniedNative = await native('nous-user-2');
+    expect(deniedNative.statusCode).toBe(403);
+    expect(deniedNative.body).not.toContain('new-access');
+  } finally {
+    await app.close();
+    await new Promise<void>((resolve) => upstream.close(() => resolve()));
   }
 });

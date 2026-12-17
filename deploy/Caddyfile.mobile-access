@@ -16,11 +16,10 @@ http://:8088 {
 			uri /internal/mobile-access/route?
 			header_up X-Nibie-Host {host}
 			header_up X-Nibie-Path {http.request.uri.path}
+			header_up X-Nibie-Query {http.request.uri.query}
 			header_up X-Nibie-Ingress-Key {$MOBILE_ACCESS_INGRESS_KEY}
-			# The lookup needs Host and path only. Visitor credentials (cookies, bearer, WebSocket
-			# `?token=` in the original URI) never reach the control plane.
-			header_up -Cookie
-			header_up -Authorization
+			# The loopback lookup verifies the Nous access-token subject against the saved owner
+			# binding. Credentials stay on loopback, are never logged, stored or forwarded by the lookup.
 			header_up -X-Hermes-Session-Token
 			header_up -Sec-WebSocket-Protocol
 			header_up -X-Forwarded-Uri

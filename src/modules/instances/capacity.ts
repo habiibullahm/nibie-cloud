@@ -36,3 +36,17 @@ export async function stockLeft(db: Db, plan: Pick<Plan, 'id' | 'monthlyPriceIdr
   if (!hasStock(plan)) return null;
   return Math.max(0, plan.stockLimit - (await totalLoad(db, now, plan.id)));
 }
+
+/** Leave room on the tenant XFS volume for filesystem overhead, backups and restore working space. */
+export const STORAGE_ADMISSION_RATIO = 0.9;
+
+/**
+ * The storage budget placement may use. A configured budget can never exceed the safe share of the
+ * node's actual tenant filesystem: `volumesTotalMb` comes from the host usage snapshot (the XFS
+ * volume mount, not the root disk). When the snapshot is absent (dev/tests) the configured value is
+ * kept. Existing instances are never moved or stopped by this cap; it only stops new commitments.
+ */
+export function storageAdmissionBudget(configuredMb: number, volumesTotalMb: number | null | undefined): number {
+  if (typeof volumesTotalMb !== 'number' || !Number.isFinite(volumesTotalMb) || volumesTotalMb <= 0) return configuredMb;
+  return Math.min(configuredMb, Math.floor(volumesTotalMb * STORAGE_ADMISSION_RATIO));
+}
