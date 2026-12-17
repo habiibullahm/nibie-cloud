@@ -4,13 +4,18 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@habiibullahm/ui@0.2.0':
+    hash: d785499382cb18db133947835b5fa88ec5c1a6a56f844e1c3e93edd06cba3a43
+    path: patches/@habiibullahm__ui@0.2.0.patch
+
 importers:
 
   .:
     dependencies:
       '@nibie/ui':
         specifier: npm:@habiibullahm/ui@^0.2.0
-        version: '@habiibullahm/ui@0.2.0(react@19.3.1)'
+        version: '@habiibullahm/ui@0.2.0(patch_hash=d785499382cb18db133947835b5fa88ec5c1a6a56f844e1c3e93edd06cba3a43)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -3690,7 +3695,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.2.0(react@19.3.1)':
+  '@habiibullahm/ui@0.2.0(patch_hash=d785499382cb18db133947835b5fa88ec5c1a6a56f844e1c3e93edd06cba3a43)(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 

@@ -1,7 +1,11 @@
 # Standalone package: keeps pnpm from treating the backend root as this app's workspace.
 packages: []
+
 onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
   - "@tailwindcss/oxide"
+
+patchedDependencies:
+  '@habiibullahm/ui@0.2.0': patches/@habiibullahm__ui@0.2.0.patch
