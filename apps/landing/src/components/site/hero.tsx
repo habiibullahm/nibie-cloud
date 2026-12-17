@@ -28,7 +28,7 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
             <Button asChild>
-              <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Daftar sekarang" : "Hubungi kami"}</a>
+              <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Deploy Hermes" : "Hubungi kami"}</a>
             </Button>
             {docsButton}
           </div>

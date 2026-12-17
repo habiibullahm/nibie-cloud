@@ -36,7 +36,7 @@ export function contactEmail(raw: string | undefined = process.env.NEXT_PUBLIC_C
 }
 
 /**
- * Self-service sign-up switch. Open by default (owner decision 2026-11-15): the "Daftar" and "Pilih" buttons
+ * Self-service sign-up switch. Open by default (owner decision 2026-11-15): the "Deploy Hermes" and "Pilih" buttons
  * link to the dashboard registration. The build variable NEXT_PUBLIC_SIGNUP_OPEN=false closes it again and
  * brings back the invite request by email. Changing it needs a rebuild.
  */
