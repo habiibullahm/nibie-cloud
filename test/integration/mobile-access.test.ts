@@ -249,6 +249,10 @@ it('runs first-party verification through the backend routes and rejects foreign
     expect(started.statusCode).toBe(200);
     const { ticket, verifyUrl } = started.json().verification as { ticket: string; verifyUrl: string };
     expect(verifyUrl).toBe(`https://${row.hostname}/auth/login`);
+    const verifyPage = await app.inject({ method: 'GET', url: '/auth/login', headers: { host: row.hostname } });
+    expect(verifyPage.statusCode).toBe(200);
+    // Chromium enforces form-action on the 303 redirect target too, so the Nous Portal origin must be allowed.
+    expect(String(verifyPage.headers['content-security-policy'])).toContain("form-action 'self' https://portal.nousresearch.com");
     // Origin null/foreign is rejected (no-referrer regression must not come back).
     for (const origin of ['null', 'https://evil.example', undefined]) {
       const rejected = await app.inject({
