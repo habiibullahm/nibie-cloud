@@ -37,8 +37,9 @@ export default function KebijakanPrivasiPage() {
               kamu simpan di instance.
             </li>
             <li>
-              <strong>Rahasia yang kamu masukkan:</strong> API key provider AI dan token bot Telegram. Semuanya
-              disimpan terenkripsi, dan tidak pernah ditampilkan ulang atau ditulis ke log.
+              <strong>Rahasia yang kamu masukkan:</strong> API key provider AI, token bot Telegram (opsional), dan
+              Client ID Dashboard Nous untuk Web &amp; Mobile Access. Rahasia disimpan terenkripsi dan tidak pernah
+              ditampilkan ulang atau ditulis ke log. Kami tidak menyimpan kata sandi atau token login Nous Portal.
             </li>
             <li>
               <strong>Pembayaran:</strong> referensi dan status transaksi, invoice, serta saldo dan riwayat mutasi

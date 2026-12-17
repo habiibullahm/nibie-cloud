@@ -3,7 +3,7 @@ import { SITE } from "@/lib/site"
 
 export const DEFAULT_TITLE = `${SITE.name} — Hosting Agent AI Hermes, Tanpa Urus Server`
 export const DEFAULT_DESCRIPTION =
-  "Asisten AI pribadi Hermes di Telegram, aktif 24 jam untuk merangkum tautan, mencatat tugas, dan menjalankan perintah tanpa VPS. Harga dalam Rupiah."
+  "Hosting agen AI Hermes untuk Webapp dan Hermes Mobile, aktif 24 jam tanpa VPS. Telegram opsional. NibieRouter atau API key sendiri, harga dalam Rupiah."
 
 export const OG_IMAGE = {
   url: "/og-image.png",

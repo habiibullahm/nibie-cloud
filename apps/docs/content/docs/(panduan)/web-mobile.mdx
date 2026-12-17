@@ -1,0 +1,57 @@
+---
+title: Web & Mobile
+description: Buka agen Hermes dari Webapp resmi atau aplikasi Hermes Mobile, dengan Telegram tetap opsional.
+---
+
+Webapp resmi Hermes dan aplikasi **Hermes Mobile** adalah cara utama memakai agenmu. Telegram tetap tersedia sebagai
+integrasi opsional; kamu tidak perlu membuat bot Telegram untuk mulai memakai Hermes.
+
+## Aktifkan Web & Mobile Access
+
+1. Buka instance di dashboard, lalu pada kartu **Web & Mobile Access** klik **Aktifkan Web & Mobile Access**.
+2. Buka [Nous Portal Local Dashboards](https://portal.nousresearch.com/local-dashboards) dengan akun Nous pribadimu.
+3. Pilih **Register Dashboard**, isi nama, dan pastikan aksesnya personal hanya untuk akunmu.
+4. Salin URL callback dari dashboard Nibie Cloud ke **Base URL** di Nous Portal, lalu simpan.
+5. Salin **Client ID** berawalan `agent:` dari Nous Portal ke dashboard Nibie Cloud, lalu klik **Simpan dan mulai ulang**.
+
+![Registrasi Dashboard personal di Nous Portal](/mobile/portal-personal.png)
+
+## Verifikasi kepemilikan
+
+1. Klik **1. Verifikasi kepemilikan Nous**, lalu login dengan akun Nous yang sama di browser.
+2. Setelah kembali ke dashboard, klik **2. Konfirmasi & aktifkan**.
+3. Alamat Webapp HTTPS akan muncul setelah verifikasi selesai.
+
+Jangan pernah mengirim token atau kata sandi Nous ke chat, tiket bantuan, atau dashboard.
+
+## Buka Webapp dan Hermes Mobile
+
+- **Webapp:** klik **Buka Webapp** di kartu Web & Mobile Access, lalu login dengan akun Nous pemilik agen.
+- **Hermes Mobile:** pasang aplikasi resmi Hermes Agent, pilih **Connect to a Self-Hosted Server** → **Direct**, masukkan alamat HTTPS tanpa garis miring, `#`, atau parameter, biarkan **Method** di **Browser**, lalu ketuk **Connect**.
+
+![Hermes Webapp terbuka](/mobile/webapp-welcome.png)
+
+## Kirim pesan pertama
+
+Kirim pesan singkat dari Webapp atau Hermes Mobile. Balasan AI muncul menggunakan provider yang sudah diatur
+(NibieRouter atau BYOK). Riwayat tetap tersimpan setelah refresh dan restart instance.
+
+![Balasan AI di Hermes Webapp](/mobile/webapp-reply.png)
+
+## Nonaktifkan akses
+
+Klik **Nonaktifkan akses** di kartu Web & Mobile Access. Akses publik langsung ditolak, binding kepemilikan dihapus,
+dan agen dibuat ulang tanpa Webapp. Kamu bisa mengaktifkannya lagi dengan verifikasi ulang.
+
+## Telegram opsional
+
+Bila kamu tetap ingin memakai Telegram, buka tab **Telegram (optional)** di Configuration dan ikuti
+[panduan Telegram](/telegram). Koneksi dan token Telegram yang sudah ada tetap berfungsi seperti sebelumnya.
+
+## Batasan
+
+- Registrasi Dashboard Nous bersifat personal; satu instance untuk satu pemilik Nous.
+- Menghapus registrasi di Nous Portal menghentikan login baru; sesi Hermes yang sudah terbuka tetap berlaku sampai
+  kedaluwarsa atau akses dinonaktifkan dari dashboard.
+- Web & Mobile Access belum tersedia untuk node remote pada rilis beta.
+- Biaya hosting tetap Rp25.000/bulan dan Web & Mobile Access termasuk; pemakaian AI ditagih terpisah.

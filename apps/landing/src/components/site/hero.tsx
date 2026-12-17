@@ -25,7 +25,8 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
           <h1 className="type-display hc-rise hc-rise-1 mt-4">Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
             {SITE.name} menjalankan satu container terisolasi dan satu volume penyimpanan khusus untuk setiap
-            pelanggan. Kamu tinggal deploy, hubungkan platform pesanmu (saat ini Telegram), dan pakai. Tanpa VPS, tanpa Docker, tanpa perawatan.
+            pelanggan. Kamu tinggal deploy, buka Hermes di Webapp atau aplikasi resmi Hermes Mobile, dan pakai. Telegram
+            tetap tersedia sebagai integrasi opsional. Tanpa VPS, tanpa Docker, tanpa perawatan.
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
             {freeBeta ? (
@@ -41,8 +42,8 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
           </div>
           <ul className="hc-rise hc-rise-4 mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
             <li>1 container per pelanggan</li>
-            <li>Shell penuh di dalam container</li>
-            <li>Tanpa akses ke server host</li>
+            <li>Webapp + Hermes Mobile</li>
+            <li>Telegram opsional</li>
           </ul>
         </div>
         <InstancePanel />
@@ -57,7 +58,7 @@ function InstancePanel() {
     ["Nama", "agent-pribadi"],
     ["Isolasi", "container + volume sendiri"],
     ["Provider AI", "NibieRouter"],
-    ["Platform", "Telegram"],
+    ["Platform", "Web · Mobile · Telegram"],
   ]
   return (
     <aside aria-label="Contoh tampilan dashboard" className="hc-rise hc-rise-panel rounded-md border bg-card">

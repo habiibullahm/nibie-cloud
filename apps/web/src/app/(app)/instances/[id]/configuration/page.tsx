@@ -53,15 +53,15 @@ export default function ConfigurationPage() {
   )
 }
 
-/** Telegram comes first: NibieRouter is attached by Nibie Cloud, so the bot token is the one thing a new customer must add. */
+/** AI provider comes first; Telegram is an optional integration and keeps its `?tab=telegram` deep link. */
 function ConfigurationTabs() {
   const id = useInstanceId()
   const tab = useSearchParams().get("tab")
   return (
-    <Tabs defaultValue={tab === "provider" || tab === "runtime" ? tab : "telegram"}>
+    <Tabs defaultValue={tab === "telegram" || tab === "runtime" ? tab : "provider"}>
       <TabsList aria-label="Configuration">
-        <TabsTrigger value="telegram">Telegram</TabsTrigger>
         <TabsTrigger value="provider">AI provider</TabsTrigger>
+        <TabsTrigger value="telegram">Telegram (optional)</TabsTrigger>
         <TabsTrigger value="runtime">Runtime</TabsTrigger>
       </TabsList>
       <TabsContent value="provider">
@@ -377,8 +377,8 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
             ) : routerComing ? (
               <p className="text-muted-foreground">
                 Nibie Cloud is connecting NibieRouter. This usually takes under a minute and this page updates on its own.
-                Meanwhile, add your bot in the Telegram tab. If it is still not connected after a few minutes, add your own key
-                below.
+                Meanwhile, open Web &amp; Mobile Access on the instance overview, or connect Telegram in the optional tab.
+                If it is still not connected after a few minutes, add your own key below.
               </p>
             ) : (
               <p className="text-muted-foreground">No AI provider yet. Add your own key below so Hermes can answer.</p>

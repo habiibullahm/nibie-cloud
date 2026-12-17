@@ -229,7 +229,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
       <Alert>
         <AlertTitle>{t("Free beta instance")}</AlertTitle>
         <AlertDescription>
-          {t("This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your Telegram bot.")}
+          {t("This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your connections.")}
         </AlertDescription>
       </Alert>
 

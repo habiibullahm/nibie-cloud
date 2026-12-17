@@ -1,4 +1,4 @@
-import { ApiError, type BillingApi, type HermesApi, type InstancesApi, type PreviewApi } from "./client"
+import { ApiError, type BillingApi, type HermesApi, type InstancesApi, type MobileAccess, type MobileVerification, type PreviewApi } from "./client"
 import { MODEL_FORMAT, TELEGRAM_TOKEN_FORMAT, TELEGRAM_USER_ID_FORMAT } from "./providers"
 import { createMockTicketsApi } from "./tickets"
 import type {
@@ -161,6 +161,7 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
   const rows = new Map<string, Row>()
   const providers = new Map<string, ProviderConfig>()
   const telegrams = new Map<string, TelegramConfig>()
+  const mobiles = new Map<string, MobileAccess>()
   const backups = new Map<string, Backup[]>()
 
   const wait = () => (latency > 0 ? delay(latency) : Promise.resolve())
@@ -237,6 +238,19 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       verifiedAt: status === "ACTIVE" ? iso(ageMs - 120_000) : null,
       restartRequired: false,
     })
+    const mobileHost = `agent-${id.replace(/-/g, "").slice(0, 12)}.nibie.app`
+    mobiles.set(id, status === "ACTIVE" ? {
+      status: "READY", url: `https://${mobileHost}`, callbackUrl: `https://${mobileHost}/auth/callback`,
+      oauthClientId: "agent:preview", statusReason: null, readyAt: iso(ageMs - 90_000),
+      instanceRunning: true, unavailableReason: null,
+    } : status === "DEGRADED" ? {
+      status: "AUTH_REQUIRED", url: null, callbackUrl: `https://${mobileHost}/auth/callback`,
+      oauthClientId: "agent:preview", statusReason: "owner_unverified", readyAt: null,
+      instanceRunning: true, unavailableReason: null,
+    } : {
+      status: "DISABLED", url: null, callbackUrl: `https://${mobileHost}/auth/callback`,
+      oauthClientId: null, statusReason: null, readyAt: null, instanceRunning: false, unavailableReason: null,
+    })
     backups.set(id, [
       { id: uuid(), createdAt: iso(6 * HOUR), sizeMb: 412, status: "completed", kind: "scheduled", checksum: "sha256:9f2c…a41e" },
       { id: uuid(), createdAt: iso(30 * HOUR), sizeMb: 398, status: "completed", kind: "scheduled", checksum: "sha256:1be0…77c2" },
@@ -310,7 +324,7 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     rows.delete(created)
     row.instance = { ...row.instance, id }
     rows.set(id, row)
-    for (const m of [providers, telegrams, backups] as Map<string, unknown>[]) {
+    for (const m of [providers, telegrams, mobiles, backups] as Map<string, unknown>[]) {
       m.set(id, m.get(created))
       m.delete(created)
     }
@@ -982,7 +996,43 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
   // One sample key, so the API keys page has a row in preview mode.
   const aiKeys: AiKey[] = [{ id: uuid(), name: "my-script", createdAt: new Date(Date.now() - 3 * DAY).toISOString(), revoked: false }]
 
-  return { mode: "mock", instances, billing, tickets: createMockTicketsApi(), preview }
+  const mobileUrl = (id: string) => `https://agent-${id.replace(/-/g, "").slice(0, 12)}.nibie.app`
+  return {
+    mode: "mock", instances, billing, tickets: createMockTicketsApi(), preview,
+    async mobileAccess(id, method, clientId) {
+      await wait()
+      previewRow(id)
+      let cur = mobiles.get(id) ?? {
+        status: "DISABLED", url: null, callbackUrl: `${mobileUrl(id)}/auth/callback`, oauthClientId: null,
+        statusReason: null, readyAt: null, instanceRunning: true, unavailableReason: null,
+      } satisfies MobileAccess
+      if (method === "POST" && (cur.status === "DISABLED" || cur.status === "ERROR")) {
+        cur = { ...cur, status: "AUTH_REQUIRED", statusReason: null, oauthClientId: null, url: null, readyAt: null }
+      } else if (method === "PUT" && clientId && /^agent:[A-Za-z0-9._-]{4,128}$/.test(clientId.trim())) {
+        cur = { ...cur, status: "AUTH_REQUIRED", statusReason: "owner_unverified", oauthClientId: clientId.trim(), url: null }
+      } else if (method === "DELETE") {
+        cur = { ...cur, status: "DISABLED", oauthClientId: null, url: null, statusReason: null, readyAt: null }
+      }
+      mobiles.set(id, cur)
+      return cur
+    },
+    async mobileAccessVerify(id): Promise<MobileVerification> {
+      await wait()
+      previewRow(id)
+      return { ticket: "a".repeat(43), verifyUrl: "", expiresAt: new Date(Date.now() + 300_000).toISOString() }
+    },
+    async mobileAccessConfirm(id) {
+      await wait()
+      previewRow(id)
+      const cur = mobiles.get(id)!
+      const next: MobileAccess = {
+        ...cur, status: "READY", statusReason: null, url: mobileUrl(id), oauthClientId: cur.oauthClientId ?? "agent:preview",
+        readyAt: new Date().toISOString(),
+      }
+      mobiles.set(id, next)
+      return next
+    },
+  }
 }
 
 /** Sample invoices for preview mode. */

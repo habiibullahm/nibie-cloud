@@ -94,7 +94,6 @@ export const ACCESS_REQUEST_BODY = [
   "",
   "Nama:",
   "Email yang mau didaftarkan:",
-  "Akun Telegram (opsional):",
   "Agent Hermes mau dipakai untuk apa:",
 ].join("\n")
 

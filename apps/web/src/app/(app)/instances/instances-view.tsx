@@ -308,7 +308,7 @@ function PaymentReturn({
               <p>
                 {renewal
                   ? t("Thank you. {name} is renewed.", { name: order.name })
-                  : t("Thank you. {name} is being created. Open it to follow the deployment and connect Telegram.", { name: order.name })}
+                  : t("Thank you. {name} is being created. Open it to follow the deployment and open Hermes on Web or Mobile.", { name: order.name })}
               </p>
               <Button asChild size="sm" variant="outline">
                 <Link href={`/instances/${order.instanceId}`}>{t("Open {name}", { name: order.name })}</Link>

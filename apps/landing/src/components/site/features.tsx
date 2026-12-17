@@ -1,4 +1,4 @@
-import { Database, Globe, KeyRound, MessagesSquare, SquareTerminal, type LucideIcon } from "lucide-react"
+import { Database, Globe, KeyRound, Smartphone, SquareTerminal, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Section } from "./section"
 import { cn } from "@/lib/utils"
@@ -14,9 +14,9 @@ const FEATURES: Feature[] = [
     span: "lg:col-span-4",
   },
   {
-    icon: MessagesSquare,
-    title: "Telegram sekarang, platform lain menyusul",
-    body: "Saat beta, dashboard menyambungkan agent-mu ke Telegram dengan token bot milikmu, disimpan terenkripsi dan tidak pernah ditampilkan ulang. Hermes sendiri bisa bicara lewat platform pesan lain seperti Discord, Slack, WhatsApp, dan Signal; penyambungannya lewat dashboard menyusul.",
+    icon: Smartphone,
+    title: "Web & Mobile sekarang, Telegram opsional",
+    body: "Buka agen Hermes-mu di Webapp resmi atau aplikasi Hermes Mobile untuk iOS dan Android, dengan login Nous milikmu sendiri. Bot Telegram tetap didukung sebagai integrasi opsional dan tokennya disimpan terenkripsi. Platform lain tidak dibuatkan formulir khusus di dashboard.",
     span: "lg:col-span-2",
   },
   {

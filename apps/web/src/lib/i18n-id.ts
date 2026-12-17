@@ -31,6 +31,14 @@ export const ID: Record<string, string> = {
   Welcome: "Selamat datang",
   "Welcome, {name}": "Selamat datang, {name}",
   "Get your Hermes agent answering on Telegram in a few minutes.": "Bikin agen Hermes kamu menjawab di Telegram dalam beberapa menit.",
+  "Get your Hermes agent running on Web and Mobile in a few minutes.": "Bikin agen Hermes kamu aktif di Web dan Mobile dalam beberapa menit.",
+  "Open Hermes on Web & Mobile": "Buka Hermes di Web & Mobile",
+  "Web & Mobile Access is ready. Open the Webapp or connect the official Hermes Mobile app.": "Web & Mobile Access sudah siap. Buka Webapp atau hubungkan aplikasi resmi Hermes Mobile.",
+  "Activate Web & Mobile Access on your instance, verify your Nous account, and open Hermes from your browser or phone.": "Aktifkan Web & Mobile Access di instance kamu, verifikasi akun Nous, lalu buka Hermes dari browser atau HP.",
+  "Open Web & Mobile Access": "Buka Web & Mobile Access",
+  "Prefer Telegram?": "Lebih suka Telegram?",
+  "Connect Telegram (optional)": "Hubungkan Telegram (opsional)",
+  "Provider, Web & Mobile and Telegram status": "Status provider, Web & Mobile, dan Telegram",
   "your instances": "instance kamu",
   "You're all set": "Semua sudah siap",
   "{done} of {total} steps done": "{done} dari {total} langkah selesai",
@@ -178,6 +186,7 @@ export const ID: Record<string, string> = {
 
   // Instances page
   "New to Hermes?": "Baru pakai Hermes?",
+  "A step-by-step guide from deploying an instance to your first reply in Hermes Webapp or Mobile.": "Panduan langkah demi langkah dari deploy instance sampai balasan pertama di Hermes Webapp atau Mobile.",
   "A step-by-step guide from deploying an instance to Hermes replying in your Telegram bot.":
     "Panduan langkah demi langkah dari deploy instance sampai Hermes membalas di bot Telegram-mu.",
   "Read the setup guide": "Baca panduan setup",
@@ -205,6 +214,7 @@ export const ID: Record<string, string> = {
   "Created {when}": "Dibuat {when}",
   Manage: "Kelola",
   "Payment received": "Pembayaran diterima",
+  "Thank you. {name} is being created. Open it to follow the deployment and open Hermes on Web or Mobile.": "Terima kasih. {name} sedang dibuat. Buka untuk mengikuti deployment dan membuka Hermes di Web atau Mobile.",
   "Thank you. {name} is being created. Open it to follow the deployment and connect Telegram.":
     "Terima kasih. {name} sedang dibuat. Buka untuk memantau deploy-nya dan menyambungkan Telegram.",
   "Open {name}": "Buka {name}",
@@ -375,6 +385,7 @@ export const ID: Record<string, string> = {
   "Your reply": "Balasanmu",
   "Send reply": "Kirim balasan",
   "Close ticket": "Tutup tiket",
+  "Step-by-step help for deploying, opening Hermes on Web or Mobile, and payments.": "Bantuan langkah demi langkah untuk deploy, membuka Hermes di Web atau Mobile, dan pembayaran.",
   "Step-by-step help for deploying, connecting Telegram and payments.":
     "Panduan langkah demi langkah untuk deploy, menyambungkan Telegram, dan pembayaran.",
   "Read the documentation": "Baca dokumentasi",
@@ -566,6 +577,7 @@ export const ID: Record<string, string> = {
   "Keep it running": "Tetap jalankan",
   "Continue with {plan}": "Lanjutkan dengan {plan}",
   "Free beta instance": "Instance beta gratis",
+  "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your connections.": "Instance ini memakai beta gratis. Upgrade ke paket berbayar agar tetap berjalan setelah beta, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan koneksimu.",
   "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your Telegram bot.": "Instance ini memakai beta gratis. Upgrade ke paket berbayar agar tetap berjalan setelah beta, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan bot Telegram kamu.",
   "Upgrade to {plan} is waiting for payment": "Upgrade ke {plan} menunggu pembayaran",
   "Finish the payment to apply the new plan. This page updates by itself once it is paid.": "Selesaikan pembayaran untuk menerapkan paket baru. Halaman ini diperbarui sendiri setelah dibayar.",

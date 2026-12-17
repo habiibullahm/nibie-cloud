@@ -10,8 +10,8 @@ const STEPS = [
     body: "Pembayaran lewat payment gateway, termasuk QRIS. Instance baru diaktifkan setelah server memverifikasi pembayaranmu, bukan hanya karena kamu kembali dari halaman bayar.",
   },
   {
-    title: "Hubungkan dan pakai",
-    body: "Isi provider AI, sambungkan platform pesanmu (saat ini Telegram), lalu pantau status, log, dan penggunaan dari dashboard.",
+    title: "Buka di Web atau Mobile",
+    body: "Isi provider AI, aktifkan Web & Mobile Access, verifikasi akun Nous, lalu buka Hermes dari browser atau HP. Telegram bisa ditambahkan belakangan jika kamu mau.",
   },
 ]
 

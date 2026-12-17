@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import type { MobileAccess } from "../src/lib/api/client"
 import type { Instance, InstanceStatus, ProviderConfig, TelegramConfig } from "../src/lib/api/types"
 import { quickstartDone, quickstartInstance } from "../src/lib/quickstart"
 
@@ -26,15 +27,30 @@ describe("quickstartInstance", () => {
 describe("quickstartDone", () => {
   const provider = { configured: true } as ProviderConfig
   const tg = (configured: boolean, verified: boolean) => ({ configured, verified }) as TelegramConfig
+  const ready = { status: "READY", url: "https://agent-preview.nibie.app" } as MobileAccess
+  const pending = { status: "AUTH_REQUIRED", url: null } as MobileAccess
 
   it("marks nothing done without an instance", () => {
-    expect(quickstartDone(null, provider, tg(true, true))).toEqual({ deploy: false, provider: false, telegram: false })
+    expect(quickstartDone(null, provider, tg(true, true), ready)).toEqual({
+      deploy: false, provider: false, channel: false, telegram: false,
+    })
   })
 
-  it("counts Telegram only once a test message was delivered", () => {
+  it("counts Web & Mobile as the primary channel and does not require Telegram", () => {
     const i = inst("a", "ACTIVE")
-    expect(quickstartDone(i, undefined, undefined)).toEqual({ deploy: true, provider: false, telegram: false })
-    expect(quickstartDone(i, provider, tg(true, false)).telegram).toBe(false)
-    expect(quickstartDone(i, provider, tg(true, true))).toEqual({ deploy: true, provider: true, telegram: true })
+    expect(quickstartDone(i, undefined, undefined, pending)).toEqual({
+      deploy: true, provider: false, channel: false, telegram: false,
+    })
+    expect(quickstartDone(i, provider, undefined, ready)).toEqual({
+      deploy: true, provider: true, channel: true, telegram: false,
+    })
+  })
+
+  it("keeps existing verified Telegram customers complete when Web & Mobile is not configured", () => {
+    const i = inst("a", "ACTIVE")
+    expect(quickstartDone(i, provider, tg(true, false), pending).channel).toBe(false)
+    expect(quickstartDone(i, provider, tg(true, true), pending)).toEqual({
+      deploy: true, provider: true, channel: true, telegram: true,
+    })
   })
 })
