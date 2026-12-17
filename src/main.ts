@@ -14,6 +14,9 @@ import { LogService } from './modules/integrations/log-service.js';
 import { NIBIEROUTER_BASE_URL, ProviderService } from './modules/integrations/provider-service.js';
 import { purgeIntegrations } from './modules/integrations/purge.js';
 import { createRuntimeConfigLoader, noRuntimeConfig } from './modules/integrations/runtime-env.js';
+import { MobileAccessService } from './modules/mobile-access/mobile-access-service.js';
+import { withMobileAccess } from './modules/mobile-access/runtime-config.js';
+import { createWebappProber } from './modules/mobile-access/webapp-probe.js';
 import { TelegramService } from './modules/integrations/telegram-service.js';
 import type { Integrations } from './modules/integrations/types.js';
 import { createModelCatalog } from './modules/nibierouter/model-catalog.js';
@@ -65,7 +68,9 @@ const placement = fleet ? new NodeScheduler(() => fleet.placementNodes()) : unde
 const secretStore = config.secrets
   ? new PrismaSecretStore({ prisma, current: config.secrets.current, previous: config.secrets.previous })
   : null;
-const runtimeConfig = secretStore ? createRuntimeConfigLoader({ prisma, secrets: secretStore }) : noRuntimeConfig;
+// Mobile & Web Access rows are read on every recreate, even with the feature off, so a disabled Webapp stays off.
+const baseRuntimeConfig = secretStore ? createRuntimeConfigLoader({ prisma, secrets: secretStore }) : noRuntimeConfig;
+const runtimeConfig = config.mobileAccess ? withMobileAccess(baseRuntimeConfig, prisma) : baseRuntimeConfig;
 // One copy of the router's public model list, shared by the instance model picker and the customer's AI models page.
 const modelCatalog = createModelCatalog({ url: `${NIBIEROUTER_BASE_URL}/models` });
 const routerClient = config.router ? createNibieRouterClient(config.router) : null;
@@ -99,6 +104,13 @@ logger.info({ customerApi: customer !== undefined }, 'customer API');
 const queue = config.redisUrl ? createBullQueue({ redisUrl: config.redisUrl, logger }) : null;
 const commands = new InstanceCommands({ service, queue, logger });
 logger.info({ jobQueue: queue !== null }, 'job queue');
+const mobileAccess = config.mobileAccess
+  ? new MobileAccessService({
+      prisma, logger, cfg: config.mobileAccess, probe: createWebappProber(),
+      restart: (tenantId, instanceId) => commands.restart(tenantId, instanceId),
+    })
+  : null;
+logger.info({ mobileAccess: mobileAccess !== null, domain: config.mobileAccess?.domain, images: config.mobileAccess?.images.length ?? 0 }, 'mobile access');
 const mailer = createMailer(config.mail, logger);
 // NibieRouter key and credit need the admin key and a place to keep the encrypted instance key (SECRETS_KEK).
 const router = config.router && integrations
@@ -169,7 +181,7 @@ const nodes = fleet && placement ? {
     config: { masterKey: config.masterKey, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers },
   }),
 } : undefined;
-const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
+const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, mobileAccess, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
 
 let stopReconciler: () => void | Promise<void> = () => undefined;
 let stopWorker: (() => Promise<void>) | undefined;

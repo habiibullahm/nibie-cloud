@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { PROVIDER_KEY_ENV, type ModelConfig } from '../runtime/hermes-config.js';
+import { PROVIDER_KEY_ENV, type ModelConfig, type WebappConfig } from '../runtime/hermes-config.js';
 import type { SecretStore } from '../secrets/secret-store.js';
 
 /** What a container is created with besides the platform defaults. Held in memory only, never logged. */
@@ -7,6 +7,8 @@ export interface RuntimeConfig {
   env: Record<string, string>;
   /** `ModelConfig`: write the block. `null`: remove a block the platform wrote. `undefined`: leave the file alone. */
   model: ModelConfig | null | undefined;
+  /** Mobile & Web Access (`withMobileAccess`). Absent: leave the `webapp:` block alone. */
+  webapp?: WebappConfig;
   /** The `configRevision` this snapshot corresponds to; stored as `appliedRevision` once applied. */
   revision: number;
 }

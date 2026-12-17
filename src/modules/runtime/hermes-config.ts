@@ -10,6 +10,17 @@ export interface ModelConfig {
   keyEnv: string;
 }
 
+/** Container port of the Hermes Webapp listener (Hermes Mobile, Desktop and the browser connect here). */
+export const WEBAPP_PORT = 9120;
+
+export interface WebappConfig {
+  enabled: boolean;
+  /** `https://<hostname>`: the address Hermes Mobile is given; also the OAuth callback origin. */
+  publicUrl: string;
+  /** Host loopback port the container's Webapp port is published on. */
+  hostPort: number;
+}
+
 /** The existing `config.yaml` cannot be parsed, so it is not touched. The customer must fix or reset it. */
 export class ConfigUnreadableError extends AppError {
   constructor() {
@@ -46,6 +57,35 @@ export function applyModelBlock(existing: string | null, model: ModelConfig | nu
     m.set('key_env', model.keyEnv);
   }
   applySessionDefaults(doc);
+  const out = doc.toString();
+  if (existing !== null && out === existing) return null;
+  return out;
+}
+
+/**
+ * Computes the new text of `config.yaml` with the platform-managed `webapp:` block, or `null` when nothing changes.
+ * Enabled: the Webapp listens on all container interfaces (the port is published on host loopback only), with
+ * `public_url` set, which makes Hermes refuse to serve it without a sign-in provider (fail closed). Disabled: only a
+ * block whose `public_url` is ours is switched off; anything else the customer wrote stays.
+ */
+export function applyWebappBlock(existing: string | null, webapp: WebappConfig): string | null {
+  if (existing === null && !webapp.enabled) return null;
+  const doc = existing === null ? new Document({}) : parseDocument(existing);
+  if (doc.errors.length > 0) throw new ConfigUnreadableError();
+  if (doc.contents !== null && !isMap(doc.contents)) throw new ConfigUnreadableError();
+
+  const current = doc.get('webapp');
+  if (webapp.enabled) {
+    const block = isMap(current) ? current : new YAMLMap();
+    block.set('enabled', true);
+    block.set('host', '0.0.0.0');
+    block.set('port', WEBAPP_PORT);
+    block.set('public_url', webapp.publicUrl);
+    doc.set('webapp', block);
+  } else if (isMap(current) && current.get('public_url') === webapp.publicUrl) {
+    current.set('enabled', false);
+    current.delete('public_url');
+  }
   const out = doc.toString();
   if (existing !== null && out === existing) return null;
   return out;

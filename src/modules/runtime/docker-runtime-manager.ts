@@ -16,7 +16,7 @@ import {
   volumeName,
 } from './hardening.js';
 import { demuxLogs } from './docker-logs.js';
-import { applyModelBlock, type ModelConfig } from './hermes-config.js';
+import { applyModelBlock, applyWebappBlock, type ModelConfig, type WebappConfig } from './hermes-config.js';
 import { buildTar, collectCapped, MAX_CONFIG_BYTES, readFirstFile } from './tar.js';
 import {
   AUTH_REJECTED_DETAIL,
@@ -80,9 +80,9 @@ export class DockerRuntimeManager implements RuntimeManager {
           if (statusCode(e) !== 409) throw e; // lost a race with a concurrent ensure
           createdHere = false;
         }
-        if (createdHere && spec.modelConfig !== undefined) {
+        if (createdHere && (spec.modelConfig !== undefined || spec.webapp !== undefined)) {
           try {
-            await this.applyModel(containerName(spec.instanceId), spec.modelConfig);
+            await this.applyConfig(containerName(spec.instanceId), spec.modelConfig, spec.webapp);
           } catch (e) {
             // Never leave an unseeded container behind: the next ensure would skip the seed and start it.
             await this.docker.getContainer(containerName(spec.instanceId)).remove({ force: true }).catch(() => undefined);
@@ -268,8 +268,8 @@ export class DockerRuntimeManager implements RuntimeManager {
     });
   }
 
-  /** Writes the managed `model:` block into the (stopped) container's data volume, keeping the rest of the file. */
-  private async applyModel(name: string, model: ModelConfig | null): Promise<void> {
+  /** Writes the managed `model:` and `webapp:` blocks into the (stopped) container's data volume, keeping the rest of the file. */
+  private async applyConfig(name: string, model: ModelConfig | null | undefined, webapp: WebappConfig | undefined): Promise<void> {
     const c = this.docker.getContainer(name);
     let existing: string | null = null;
     try {
@@ -278,7 +278,9 @@ export class DockerRuntimeManager implements RuntimeManager {
     } catch (e) {
       if (statusCode(e) !== 404) throw e;
     }
-    const next = applyModelBlock(existing, model);
+    let next: string | null = null;
+    if (model !== undefined) next = applyModelBlock(existing, model);
+    if (webapp !== undefined) next = applyWebappBlock(next ?? existing, webapp) ?? next;
     if (next === null) return;
     // uid/gid 10000 is the `hermes` user the image drops to (ADR 0002).
     await c.putArchive(buildTar('config.yaml', next, { uid: 10000, gid: 10000, mode: 0o644 }), { path: DATA_MOUNT });

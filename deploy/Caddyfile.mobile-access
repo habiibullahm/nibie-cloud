@@ -1,0 +1,53 @@
+# Mobile & Web Access: the origin behind the Cloudflare Tunnel for https://<label>.<MOBILE_ACCESS_DOMAIN>.
+# Local transport fixture only. No backend lookup is registered until owner verification exists.
+# Plain HTTP on loopback only: cloudflared (same host) terminates nothing itself, Cloudflare's edge holds the
+# certificate, WAF and DDoS protection. No public listener and no DNS record point at the origin, so the only way in is
+# the tunnel. Cloudflare Access must NOT sit in front of these hostnames (Hermes Mobile and Desktop need Hermes's own
+# Nous sign-in directly); admin hostnames keep their Access policies.
+http://*.{$MOBILE_ACCESS_DOMAIN}:8088 {
+	bind 127.0.0.1
+
+	route {
+		# Never trust a client-supplied upstream; only the lookup below sets it.
+		request_header -X-Nibie-Upstream
+		# Exact hostname -> loopback port of that instance's Webapp, or 404 for anything unknown, disabled or deleted.
+		forward_auth 127.0.0.1:3000 {
+			uri /internal/mobile-access/route?
+			header_up X-Nibie-Host {host}
+			header_up X-Nibie-Ingress-Key {$MOBILE_ACCESS_INGRESS_KEY}
+			# The lookup needs the Host only. The visitor's Hermes credentials (session cookie, bearer, WebSocket
+			# `?token=` in the original URI) never reach the control plane.
+			header_up -Cookie
+			header_up -Authorization
+			header_up -X-Hermes-Session-Token
+			header_up -Sec-WebSocket-Protocol
+			header_up -X-Forwarded-Uri
+			copy_headers X-Nibie-Upstream
+		}
+		reverse_proxy {http.request.header.X-Nibie-Upstream} {
+			header_up -X-Nibie-Upstream
+			header_up -X-Nibie-Ingress-Key
+			header_up -X-Nibie-Host
+			header_up -Forwarded
+			header_down Cache-Control "private, no-store"
+			# Only the tunnel reaches this listener, and the edge always speaks HTTPS to the visitor.
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			# Agent pages and API answers are private to the signed-in owner: never stored at Cloudflare.
+			header_down Cloudflare-CDN-Cache-Control no-store
+			header_down CDN-Cache-Control no-store
+		}
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+}
+
+# Any other Host on this listener (deeper subdomains, other domains, raw IPs): nothing.
+http://:8088 {
+	bind 127.0.0.1
+	respond "not found" 404
+}

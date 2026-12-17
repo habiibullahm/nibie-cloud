@@ -26,6 +26,7 @@ export function runtimeSpec(d: SpecDeps, inst: Pick<Instance, 'id' | 'tenantId' 
     ...(d.containerRuntime ? { runtime: d.containerRuntime } : {}),
     ...(d.dnsResolvers && d.dnsResolvers.length > 0 ? { dns: d.dnsResolvers } : {}),
     ...(cfg.model !== undefined ? { modelConfig: cfg.model } : {}),
+    ...(cfg.webapp !== undefined ? { webapp: cfg.webapp } : {}),
   };
 }
 

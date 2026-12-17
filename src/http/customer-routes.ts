@@ -28,6 +28,8 @@ import { principalOf, registerCustomerAuth, type CustomerAuthDeps } from './cust
 import type { Mailer } from '../modules/billing/mailer.js';
 import type { CaptchaVerifier } from '../modules/waitlist/turnstile.js';
 import { registerCustomerTicketRoutes } from './support-routes.js';
+import { registerCustomerMobileAccessRoutes } from './mobile-access-routes.js';
+import type { MobileAccessService } from '../modules/mobile-access/mobile-access-service.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
 
 const customerCreateBody = z.object({ name: z.string(), planId: z.string().uuid(), model: z.string().max(100).optional() }).strict();
@@ -43,7 +45,7 @@ export interface CustomerDeps extends CustomerAuthDeps {
  * Customer API: Supabase access token required, tenant taken from the verified user's membership.
  * Registered in its own plugin so the operator API's bearer hook never applies here, and vice versa.
  */
-export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: CustomerDeps; service: InstanceService; commands: InstanceCommands; config: Config; integrations: Integrations | null; logs: LogService | null; billing: BillingService | null; mailer?: Mailer | null; captcha?: CaptchaVerifier | null; ai?: AiAccountService | null; router?: Pick<RouterProvisioner, 'restore'> | null }): void {
+export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: CustomerDeps; service: InstanceService; commands: InstanceCommands; config: Config; integrations: Integrations | null; logs: LogService | null; billing: BillingService | null; mailer?: Mailer | null; captcha?: CaptchaVerifier | null; ai?: AiAccountService | null; router?: Pick<RouterProvisioner, 'restore'> | null; mobileAccess?: MobileAccessService | null }): void {
   const { service, commands, config } = deps;
   const { prisma } = deps.customer;
   const allowed = new Set(config.betaAllowedEmails);
@@ -211,6 +213,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       registerBillingRoutes(api, deps.billing, payGate, deps.captcha ?? null, deps.ai ?? null);
     }
     registerCustomerIntegrationRoutes(api, deps.integrations, deps.logs, deps.router ?? null);
+    registerCustomerMobileAccessRoutes(api, deps.mobileAccess ?? null);
     if (deps.ai) registerAiRoutes(api, deps.ai, { gate: payGate, captcha: deps.captcha ?? null });
     registerCustomerTicketRoutes(api, { prisma, config, mailer: deps.mailer ?? null });
   }, { prefix: '/api/v1' });

@@ -156,6 +156,7 @@ model Instance {
   subscription Subscription?
   tickets      SupportTicket[]
   trialNotices TrialNotice[]
+  mobileAccess MobileAccess?
 
   @@unique([tenantId, idempotencyKey])
   @@index([status])
@@ -397,6 +398,38 @@ model TrialNotice {
   instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
 
   @@unique([instanceId, kind])
+}
+
+enum MobileAccessStatus {
+  DISABLED
+  AUTH_REQUIRED
+  PROVISIONING
+  READY
+  ERROR
+}
+
+/// Local preparation for Mobile & Web Access. The hostname and port remain reserved across disable.
+/// A submitted public client ID does not prove ownership. No OAuth credentials are stored here.
+model MobileAccess {
+  instanceId      String             @id @db.Uuid
+  tenantId        String             @db.Uuid
+  /// Full hostname, `<opaque label>.<MOBILE_ACCESS_DOMAIN>`.
+  hostname        String             @unique
+  /// Host loopback port the Webapp (container port 9120) is published on.
+  hostPort        Int                @unique
+  oauthClientId   String?
+  status          MobileAccessStatus @default(AUTH_REQUIRED)
+  statusReason    String?
+  /// `Instance.configRevision` the running container must reach before the Webapp can be ready.
+  targetRevision  Int                @default(0)
+  provisioningAt  DateTime?          @db.Timestamptz(3)
+  readyAt         DateTime?          @db.Timestamptz(3)
+  createdAt       DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
+
+  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
 }
 
 /// Nibie Cloud balance (saldo) of a tenant, in whole rupiah. Changed only together with a `WalletEntry` in one

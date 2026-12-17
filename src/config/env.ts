@@ -178,6 +178,20 @@ const schema = z.object({
   ),
   /** Domain of the synthetic address each tenant's NibieRouter user gets (the customer never signs in there). */
   NIBIEROUTER_USER_EMAIL_DOMAIN: z.preprocess(emptyToUndefined, z.string().max(100).regex(/^[a-z0-9.-]+\.[a-z]{2,}$/).default('cloud.nibie.app')),
+  /** `true` offers Mobile & Web Access (local preparation only). Default: off (routes 404). */
+  MOBILE_ACCESS_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
+  /** Parent domain of the per-instance hostnames (`<label>.<domain>`), routed by the tunnel to the host proxy. */
+  MOBILE_ACCESS_DOMAIN: z.preprocess(emptyToUndefined, z.string().max(100).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/).default('agent.nibie.app')),
+  /** Comma-separated images (as stored in `Instance.image`) whose Hermes has the Webapp. Empty: no instance qualifies. */
+  MOBILE_ACCESS_IMAGES: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Comma-separated emails that may use it while it is rolled out. Empty: no account. */
+  MOBILE_ACCESS_ALLOWED_EMAILS: z.preprocess(
+    emptyToUndefined,
+    z.string().refine(
+      (v) => v.split(',').map((s) => s.trim()).filter((s) => s.length > 0).every((s) => mailAddress.safeParse(s).success),
+      'must be comma-separated email addresses',
+    ).optional(),
+  ),
   /** Operator alerts to one Telegram chat (bot token and chat id together, or none: alerts are recorded but not delivered). */
   OPS_TELEGRAM_BOT_TOKEN: z.preprocess(emptyToUndefined, z.string().regex(/^\d{6,}:[A-Za-z0-9_-]{30,}$/).optional()),
   OPS_TELEGRAM_CHAT_ID: z.preprocess(emptyToUndefined, z.string().regex(/^-?\d{1,20}$/).optional()),
@@ -343,6 +357,8 @@ export interface Config {
     } | null;
   /** Null: NibieRouter key and credit provisioning is off. `adminKey` is a secret: never log it. */
   router: { apiUrl: string; adminKey: string; defaultModel: string; emailDomain: string } | null;
+  /** Null or absent: Mobile & Web Access is off. */
+  mobileAccess?: { domain: string; images: string[]; allowedEmails: string[] } | null;
 }
 
 /** Parse environment. Errors name the failing keys only, never the values. */
@@ -412,6 +428,14 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     router:
       e.NIBIEROUTER_ADMIN_KEY && e.NIBIEROUTER_DEFAULT_MODEL
         ? { apiUrl: e.NIBIEROUTER_API_URL, adminKey: e.NIBIEROUTER_ADMIN_KEY, defaultModel: e.NIBIEROUTER_DEFAULT_MODEL, emailDomain: e.NIBIEROUTER_USER_EMAIL_DOMAIN }
+        : null,
+    mobileAccess:
+      e.MOBILE_ACCESS_ENABLED === 'true' && e.NODE_ENV !== 'production'
+        ? {
+            domain: e.MOBILE_ACCESS_DOMAIN,
+            images: splitList(e.MOBILE_ACCESS_IMAGES ?? ''),
+            allowedEmails: splitList(e.MOBILE_ACCESS_ALLOWED_EMAILS ?? '').map((s) => s.toLowerCase()),
+          }
         : null,
   };
 }

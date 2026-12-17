@@ -1,5 +1,6 @@
 "use client"
 
+import { MobileAccessCard } from "./mobile-access-card"
 import Link from "next/link"
 import { Check, CircleX, Copy, Minus, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -45,6 +46,7 @@ export default function OverviewPage() {
       <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
       <StatusCard instance={instance} />
       <HealthCard instance={instance} />
+      <MobileAccessCard id={id} />
       <EventsCard instance={instance} />
     </div>
   )

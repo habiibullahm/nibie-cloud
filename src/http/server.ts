@@ -19,6 +19,7 @@ import { registerOperatorRoutes, type NodeOperatorDeps } from './operator-routes
 import { registerAdminRoutes, type AdminDeps } from './admin-routes.js';
 import { registerPublicRoutes } from './public-routes.js';
 import { registerReadyz, type ReadinessCheck } from './readyz.js';
+import type { MobileAccessService } from '../modules/mobile-access/mobile-access-service.js';
 import { AppError, NotFoundError } from '../shared/errors.js';
 import type { Logger } from '../shared/logger.js';
 
@@ -54,6 +55,8 @@ export function buildServer(deps: {
   /** Gives an instance its NibieRouter key back. Null or absent: `POST .../providers/nibierouter` answers 404. */
   router?: Pick<RouterProvisioner, 'restore'> | null;
   nodes?: NodeOperatorDeps;
+  /** Mobile & Web Access. Null or absent: its customer routes answer 404 and the proxy lookup does not exist. */
+  mobileAccess?: MobileAccessService | null;
 }): FastifyInstance {
   const { service, config, logger, customer } = deps;
   const integrations = deps.integrations ?? null;
@@ -103,7 +106,7 @@ export function buildServer(deps: {
   registerOperatorRoutes(app, { service, commands, queue: deps.queue ?? null, config, integrations, nodes: deps.nodes });
   const billing = deps.billing ?? null;
   if (customer) registerPublicRoutes(app, { prisma: customer.prisma, config, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null });
-  if (customer) registerCustomerRoutes(app, { customer, service, commands, config, integrations, logs: deps.logs ?? null, billing, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ai: deps.ai ?? null, router: deps.router ?? null });
+  if (customer) registerCustomerRoutes(app, { customer, service, commands, config, integrations, logs: deps.logs ?? null, billing, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ai: deps.ai ?? null, router: deps.router ?? null, mobileAccess: deps.mobileAccess ?? null });
   if (deps.admin) registerAdminRoutes(app, { admin: deps.admin, config, mailer: deps.mailer ?? null, ai: deps.ai ?? null });
   if (billing) registerSumoPodWebhook(app, { billing, logger });
 

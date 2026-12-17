@@ -1,3 +1,4 @@
+import type { MobileAccess } from "./client"
 import { ApiError, type HermesApi } from "./client"
 import { buildIntegrationsApi } from "./integrations"
 import { buildBillingApi, buildInstancesApi, makeCall } from "./live"
@@ -67,6 +68,14 @@ export function createCustomerApi(opts: { baseUrl: string; getToken: () => Promi
 
   return {
     mode: "customer",
+    async mobileAccess(id, method, clientId) {
+      const path = "/instances/" + encodeURIComponent(id) + "/mobile-access"
+      const result = await call<{ mobileAccess: MobileAccess }>(method === "PUT" ? path + "/client" : path, {
+        method,
+        ...(method === "PUT" ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId }) } : {}),
+      })
+      return result.mobileAccess
+    },
     instances: buildInstancesApi(call),
     billing: buildBillingApi(call),
     tickets: buildTicketsApi(call),
