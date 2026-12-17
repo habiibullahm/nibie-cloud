@@ -1,8 +1,8 @@
 # Current State — Hermes Cloud
 
-## 2026-12-17 ? Mobile & Web Access draft, local only
+## 2026-12-17 - Mobile & Web Access draft, local only
 
-NO-GO for customer access. The feature branch adds local Webapp preparation, a dashboard card and a Caddy transport fixture. Production cannot enable it. There is no public lookup or READY transition pending independent Nous owner verification and real-device testing. No deployment, tenant upgrade or Cloudflare policy change. See [the validation and rollback notes](runbook-mobile-access.md).
+Phase 2 remains NO-GO for the external canary and customer access. See [the founder approval plan and offline evidence](mobile-owner-canary.md). The feature branch adds local Webapp preparation, a dashboard card and a Caddy transport fixture. Production cannot enable it. There is no public lookup or READY transition pending independent Nous owner verification and real-device testing. No deployment, tenant upgrade or Cloudflare policy change. See [the validation and rollback notes](runbook-mobile-access.md).
 
 
 Last updated: 2026-12-06 (PR #147 deployed at `9c72a18`, `jkt-2` moves completed, 14-day free trial live, expired-trial upgrade verified). Earlier entries below keep their own dates, and
