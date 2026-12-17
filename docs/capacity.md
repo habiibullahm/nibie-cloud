@@ -6,6 +6,7 @@ measurements this repository now records.
 ## Measured so far
 
 - Host: 4 vCPU, 15.5 GB RAM, 217 GB disk; tenant volumes on a 100 GB XFS image (quota per instance from `Plan.storageMb`).
+- Admission for new storage commitments is capped at 90% of the tenant XFS volume size (`volumesTotalMb` in the host usage snapshot), even when the configured node budget is higher. The 100 GB image therefore admits at most about 92,102 MiB of plan caps; keep existing commitments within that ceiling and let expired-trial retention release space before selling more.
 - One idle tenant container (plan 1 CPU, 1 GB, gVisor): about 240 MB RAM and under 1 % CPU. Busy behaviour is **not** measured yet.
 
 ## Estimate for 100 users on one server

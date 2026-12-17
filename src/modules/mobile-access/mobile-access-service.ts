@@ -1,11 +1,12 @@
 import { CLIENT_ID } from './client-id.js';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:net';
 import { Prisma, type MobileAccess, type MobileAccessStatus, type PrismaClient } from '@prisma/client';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import type { WebappProber } from './webapp-probe.js';
 import type { MobileAccessVerifier } from './verifier.js';
+import { createNousTokenVerifier, nousSubjectHash, type NousTokenVerifier } from './portal-token.js';
 
 /** Host loopback ports for Webapps: below Linux's ephemeral range, so Docker's random ports never take them. */
 export const PORT_MIN = 21000;
@@ -30,6 +31,56 @@ export interface MobileAccessView {
   nousPortalUrl: string;
 }
 
+export interface MobileRouteCredential {
+  cookie?: string;
+  authorization?: string;
+  query?: string;
+}
+export type MobileRouteDecision =
+  | { allow: true; upstream: string }
+  | { allow: false; status: 403 | 404 | 503 };
+export type AuthProxyTarget =
+  | { mode: 'verify' }
+  | { mode: 'ready'; hostPort: number; subjectHash: string };
+
+const AUTH_PROXY_PATHS = new Set(['/auth/callback', '/auth/native/token', '/auth/native/refresh']);
+const PUBLIC_AUTH_PATHS = new Set([
+  '/login', '/auth/login', '/auth/callback', '/auth/native/authorize', '/auth/native/token', '/auth/native/refresh',
+  '/auth/password-login', '/auth/logout', '/api/auth/providers', '/favicon.ico', '/apple-touch-icon.png',
+]);
+const PUBLIC_AUTH_PREFIXES = [
+  '/assets/', '/dashboard-plugins/', '/ds-assets/', '/fonts/', '/fonts-terminal/', '/api/mcp/oauth/callback/',
+  '/webapp/gateway-connections/oauth/callback',
+];
+
+function isPublicAuthPath(path: string): boolean {
+  return PUBLIC_AUTH_PATHS.has(path) || PUBLIC_AUTH_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+function sameSubjectHash(a: string, b: string): boolean {
+  if (!/^[a-f0-9]{64}$/.test(a) || !/^[a-f0-9]{64}$/.test(b)) return false;
+  return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+}
+
+function accessTokens(credential: MobileRouteCredential): string[] {
+  const tokens: string[] = [];
+  const bearer = /^Bearer\s+([A-Za-z0-9._~+/-]+=*)$/i.exec(credential.authorization?.trim() ?? '');
+  if (bearer?.[1]) tokens.push(bearer[1]);
+  for (const part of (credential.cookie ?? '').split(';')) {
+    const pair = part.trim();
+    const at = pair.indexOf('=');
+    if (at <= 0) continue;
+    const name = pair.slice(0, at).replace(/^__(?:Host|Secure)-/, '');
+    if (name !== 'hermes_session_at' && !name.startsWith('hermes_session_at_')) continue;
+    const value = pair.slice(at + 1).trim();
+    if (value) tokens.push(value);
+  }
+  for (const value of new URLSearchParams(credential.query ?? '').getAll('token')) {
+    if (value) tokens.push(value);
+  }
+  return [...new Set(tokens)];
+}
+
 type OwnedInstance = {
   id: string; tenantId: string; status: string; image: string; configRevision: number; appliedRevision: number;
   node: { agentManaged: boolean };
@@ -46,6 +97,8 @@ interface Deps {
   verifier?: MobileAccessVerifier;
   /** Loopback port of this backend, used as the verification upstream while an instance is unverified. */
   verifyPort?: number;
+  /** Verifies a Nous Portal access token; tests inject a fake, production uses Portal JWKS. */
+  verifyAccessToken?: NousTokenVerifier;
   now?: () => Date;
 }
 
@@ -65,8 +118,10 @@ class MobileAccessUnavailableError extends AppError {
 /** Local preparation only. A public client ID and a healthy listener cannot prove Nous account ownership. */
 export class MobileAccessService {
   private readonly now: () => Date;
+  private readonly verifyAccessToken: NousTokenVerifier;
   constructor(private readonly d: Deps) {
     this.now = d.now ?? (() => new Date());
+    this.verifyAccessToken = d.verifyAccessToken ?? createNousTokenVerifier();
   }
 
   /** Optional rollout allowlist; empty allows every eligible owner. */
@@ -238,13 +293,8 @@ export class MobileAccessService {
     });
   }
 
-  /**
-   * Hostname -> loopback upstream for the ingress proxy. Fail closed on unknown/disabled/error rows,
-   * deleted or remote instances, stale bindings/revisions, removed owners and unverified paths.
-   */
-  async route(hostname: string, path: string): Promise<string | null> {
-    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(hostname) || hostname.length > 253
-      || !path.startsWith('/') || path.length > 2048) return null;
+  private async loadRouteRow(hostname: string) {
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(hostname) || hostname.length > 253) return null;
     const row = await this.d.prisma.mobileAccess.findUnique({
       where: { hostname },
       select: {
@@ -263,16 +313,78 @@ export class MobileAccessService {
     if (!row || !inst || inst.tenantId !== row.tenantId || inst.deletedAt || inst.node.agentManaged
       || !this.d.cfg.images.includes(inst.image) || inst.status !== 'ACTIVE'
       || inst.appliedRevision !== inst.configRevision || row.targetRevision > inst.appliedRevision) return null;
+    return { row, inst };
+  }
+
+  /**
+   * Hostname -> loopback upstream for the ingress proxy. Fail closed on unknown/disabled/error rows,
+   * deleted or remote instances, stale bindings/revisions, removed owners and unverified paths.
+   * A READY Webapp session is accepted only when its Nous access token (cookie, bearer or WS query)
+   * carries the verified owner subject; refresh-only and anonymous requests still reach Hermes, which
+   * either refreshes a session already issued to the verified owner or rejects the request.
+   */
+  async routeDecision(hostname: string, path: string, credential: MobileRouteCredential = {}): Promise<MobileRouteDecision> {
+    if (!path.startsWith('/') || path.length > 2048) return { allow: false, status: 404 };
+    const found = await this.loadRouteRow(hostname);
+    if (!found) return { allow: false, status: 404 };
+    const { row, inst } = found;
     if (row.status === 'READY') {
       if (!row.oauthClientId || !row.verifiedSubjectHash || !row.verifiedByUserId || row.verifiedRevision === null
-        || row.verifiedRevision !== inst.configRevision || !inst.tenant.members.some((m) => m.userId === row.verifiedByUserId)) return null;
-      return `127.0.0.1:${row.hostPort}`;
+        || row.verifiedRevision !== inst.configRevision || !inst.tenant.members.some((m) => m.userId === row.verifiedByUserId)) {
+        return { allow: false, status: 404 };
+      }
+      if (AUTH_PROXY_PATHS.has(path)) {
+        return this.d.verifyPort
+          ? { allow: true, upstream: `127.0.0.1:${this.d.verifyPort}` }
+          : { allow: false, status: 404 };
+      }
+      if (!isPublicAuthPath(path)) {
+        const tokens = accessTokens(credential);
+        if (tokens.length) {
+          let matched = false;
+          let mismatched = false;
+          let unavailable = false;
+          for (const token of tokens) {
+            const result = await this.verifyAccessToken(token, row.oauthClientId);
+            if (result.ok) {
+              if (sameSubjectHash(nousSubjectHash(result.subject), row.verifiedSubjectHash)) matched = true;
+              else mismatched = true;
+            } else if (result.reason === 'unavailable') {
+              unavailable = true;
+            }
+          }
+          if (matched) return { allow: true, upstream: `127.0.0.1:${row.hostPort}` };
+          if (mismatched) return { allow: false, status: 403 };
+          if (unavailable) return { allow: false, status: 503 };
+        }
+      }
+      return { allow: true, upstream: `127.0.0.1:${row.hostPort}` };
     }
     if (row.status === 'AUTH_REQUIRED' && row.oauthClientId && this.d.verifyPort
       && (path === '/auth/login' || path === '/auth/callback')) {
-      return `127.0.0.1:${this.d.verifyPort}`;
+      return { allow: true, upstream: `127.0.0.1:${this.d.verifyPort}` };
     }
     // Keep the public origin reachable only for verification routes while unverified; all other paths 404.
+    return { allow: false, status: 404 };
+  }
+
+  async route(hostname: string, path: string, credential: MobileRouteCredential = {}): Promise<string | null> {
+    const decision = await this.routeDecision(hostname, path, credential);
+    return decision.allow ? decision.upstream : null;
+  }
+
+  /** Routes credential-issuing Hermes auth endpoints through the backend for filtering on READY instances. */
+  async authProxyTarget(hostname: string, path: string): Promise<AuthProxyTarget | null> {
+    if (!path.startsWith('/') || path.length > 2048) return null;
+    const found = await this.loadRouteRow(hostname);
+    if (!found) return null;
+    const { row, inst } = found;
+    if (row.status === 'AUTH_REQUIRED' && row.oauthClientId && this.d.verifyPort
+      && (path === '/auth/login' || path === '/auth/callback')) return { mode: 'verify' };
+    if (row.status === 'READY' && AUTH_PROXY_PATHS.has(path) && row.oauthClientId && row.verifiedSubjectHash && row.verifiedByUserId
+      && row.verifiedRevision === inst.configRevision && inst.tenant.members.some((m) => m.userId === row.verifiedByUserId)) {
+      return { mode: 'ready', hostPort: row.hostPort, subjectHash: row.verifiedSubjectHash };
+    }
     return null;
   }
 

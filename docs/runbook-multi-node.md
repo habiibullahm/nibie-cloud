@@ -66,6 +66,11 @@ about 2x the cores is reasonable while measured load stays low. RAM and disk are
 below the host's memory minus host overhead, and disk below the XFS mount minus backup working space.
 Production uses 2x cores for CPU since 2026-11-23.
 
+For storage, `RuntimeFleet.placementNodes()` caps the configured `storageMb` at 90% of the tenant XFS
+`volumesTotalMb` reported in the host usage snapshot (`/var/lib/hermes-usage/node.json`). A configured budget
+above the physical volume cannot admit new commitments; existing instances are never moved or stopped by this
+cap. Keep the host-private budget at or below the same safe ceiling instead of overcommitting the image.
+
 ## Resize a node (bigger VPS)
 
 1. Resize the server at the provider. For more customer disk, grow the XFS volume mount on that host first.

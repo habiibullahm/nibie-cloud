@@ -1,12 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { request } from 'node:http';
 import { OwnerTransaction, ownerFingerprint, type OwnerContext } from './canary-transaction.js';
+import { nousSubjectHash } from './portal-token.js';
 
 /** Host-only browser correlation cookie for the first-party verification flow. */
 export const VERIFY_COOKIE = '__Host-nibie-ma';
 
 const sha256 = (input: string) => createHash('sha256').update(input).digest();
-const hex = (input: string) => sha256(input).toString('hex');
 
 export function mobileHostnamePattern(domain: string): RegExp {
   const escaped = domain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -163,7 +163,7 @@ export class MobileAccessVerifier {
       const user = JSON.parse(identity.body) as { provider?: unknown; user_id?: unknown; expires_at?: unknown };
       if (user.provider !== 'nous' || typeof user.user_id !== 'string' || !user.user_id.trim() || user.user_id === 'local'
         || !Number.isFinite(user.expires_at) || (user.expires_at as number) <= this.now() / 1000) throw new Error('identity');
-      if (!attempt.tx.markVerified(attempt.context, hex('nous:' + user.user_id))) throw new Error('binding');
+      if (!attempt.tx.markVerified(attempt.context, nousSubjectHash(user.user_id))) throw new Error('binding');
       return { ok: true, instanceId: attempt.context.instanceId };
     } catch {
       this.attempts.delete(hostname);
