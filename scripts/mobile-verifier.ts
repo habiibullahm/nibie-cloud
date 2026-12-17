@@ -1,6 +1,6 @@
 /** Standalone, one founder, no customer API routes. Private requests use a mode-0600 Unix socket. */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync } from 'node:fs';
 import { createTokenVerifier } from '../src/modules/auth/token-verifier.js';
 import { canaryFingerprint, CanaryTransaction, type CanaryContext } from '../src/modules/mobile-access/canary-transaction.js';
@@ -47,8 +47,9 @@ async function control(req: IncomingMessage, res: ServerResponse) {
     return reply(res, 200, attempt.ticket);
   }
   if (req.url === '/confirm' && active?.subject && active.tx.confirm(context)) {
+    const subjectHash = createHash('sha256').update('nous:' + active.subject).digest('hex');
     active = undefined;
-    return reply(res, 200, 'Nous session verified. Registration ownership unproven. Agent disabled.');
+    return reply(res, 200, 'subject:' + subjectHash);
   }
   reply(res, 403);
 }
@@ -90,13 +91,19 @@ async function browser(req: IncomingMessage, res: ServerResponse) {
     return;
   }
   if (!attempt) return reply(res, 403);
-  if (raw === '/auth/login' && req.method === 'POST' && req.headers.origin === origin &&
-      req.headers['content-type'] === 'application/x-www-form-urlencoded' && req.headers['content-length'] === '99') {
+  if (raw === '/auth/login' && req.method === 'POST') {
     let data = '';
-    for await (const part of req) data += part;
-    const bound = (req.headers.cookie ?? '').split(/;\s*/).filter(v => v.startsWith(cookieName + '='));
-    if (bound.length !== 1 || !attempt.ticket ||
-      !same(data, 'csrf=' + bound[0]!.slice(cookieName.length + 1) + '&ticket=' + attempt.ticket)) return reply(res, 403);
+    for await (const part of req) { data += part; if (data.length > 512) return reply(res, 403); }
+    const supplied = new URLSearchParams(data).get('ticket');
+    if (!attempt.ticket || !supplied || !same(supplied, attempt.ticket)) {
+      const cookies = (req.headers.cookie ?? '').split(/;\s*/).filter(Boolean);
+      console.error('login-post-rejected', JSON.stringify({
+        ticketPresent: !!attempt.ticket, suppliedLength: supplied?.length ?? 0, bodyLength: data.length,
+        cookieCount: cookies.length, hasVerifyCookie: cookies.some((v) => v.startsWith(cookieName + '=')),
+        origin: req.headers.origin ?? null, contentType: req.headers['content-type'] ?? null,
+      }));
+      return reply(res, 403);
+    }
     attempt.ticket = '';
     const login = await upstream('/auth/login?provider=nous');
     if (![302, 303, 307].includes(login.status) || !login.cookies || active !== attempt) return reply(res, 403);

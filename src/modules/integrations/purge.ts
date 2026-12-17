@@ -10,11 +10,28 @@ export async function purgeIntegrations(d: { prisma: PrismaClient; secrets: Pick
   await d.prisma.$transaction(async (tx) => {
     const tg = await tx.telegramConnection.findUnique({ where: { instanceId } });
     const provider = await tx.providerConfig.findUnique({ where: { instanceId } });
+    const mobile = await tx.mobileAccess.findUnique({
+      where: { instanceId },
+      select: { status: true, oauthClientId: true, verifiedSubjectHash: true },
+    });
     const secretIds = [tg?.secretId, provider?.secretId].filter((x): x is string => typeof x === 'string');
-    if (secretIds.length === 0) return;
     if (tg) await tx.telegramConnection.delete({ where: { instanceId } });
     if (provider) await tx.providerConfig.delete({ where: { instanceId } });
-    await d.secrets.deleteMany(tenantId, secretIds, tx);
-    await tx.instanceEvent.create({ data: { instanceId, type: 'secrets.purged', message: 'Credentials removed' } });
+    if (secretIds.length > 0) await d.secrets.deleteMany(tenantId, secretIds, tx);
+    // Revoke any Web & Mobile Access binding/client with the deleted instance (fail closed even if the
+    // soft-deleted row is inspected later). Hostnames stay reserved so stale DNS cannot be reused.
+    const mobileChanged = !!mobile && (mobile.status !== 'DISABLED' || mobile.oauthClientId !== null || mobile.verifiedSubjectHash !== null);
+    if (mobileChanged) {
+      await tx.mobileAccess.update({
+        where: { instanceId },
+        data: {
+          status: 'DISABLED', oauthClientId: null, statusReason: null, readyAt: null, provisioningAt: null,
+          verifiedSubjectHash: null, verifiedByUserId: null, verifiedAt: null, verifiedRevision: null,
+        },
+      });
+    }
+    if (secretIds.length > 0 || mobileChanged) {
+      await tx.instanceEvent.create({ data: { instanceId, type: 'secrets.purged', message: 'Credentials removed' } });
+    }
   });
 }

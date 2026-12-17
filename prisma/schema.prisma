@@ -424,6 +424,12 @@ model MobileAccess {
   targetRevision  Int                @default(0)
   provisioningAt  DateTime?          @db.Timestamptz(3)
   readyAt         DateTime?          @db.Timestamptz(3)
+  /// SHA-256 of the verified Nous subject, bound only by a confirmed owner transaction.
+  verifiedSubjectHash String?
+  verifiedByUserId    String?        @db.Uuid
+  verifiedAt          DateTime?      @db.Timestamptz(3)
+  /// `Instance.configRevision` the owner binding was verified against; any later change invalidates routing.
+  verifiedRevision    Int?
   createdAt       DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @db.Timestamptz(3)
 

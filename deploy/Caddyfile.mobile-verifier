@@ -15,7 +15,7 @@ http://:19120 {
 		Cache-Control "private, no-store"
 		CDN-Cache-Control "no-store"
 		Cloudflare-CDN-Cache-Control "no-store"
-		Referrer-Policy "no-referrer"
+		Referrer-Policy "same-origin"
 		X-Content-Type-Options "nosniff"
 		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; form-action 'self' https://portal.nousresearch.com; base-uri 'none'"
 	}

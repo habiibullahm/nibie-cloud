@@ -24,7 +24,7 @@ import { createServer } from 'node:http';
 import { appendFileSync } from 'node:fs';
 createServer((req, res) => {
   appendFileSync('/tmp/lookups.jsonl', JSON.stringify({ url: req.url, headers: req.headers }) + '\\n');
-  if (req.url !== '/internal/mobile-access/route' || req.headers['x-nibie-ingress-key'] !== ${JSON.stringify(KEY)}) { res.writeHead(404); return res.end('not found'); }
+  if (req.url !== '/internal/mobile-access/route' || req.headers['x-nibie-ingress-key'] !== ${JSON.stringify(KEY)} || !req.headers['x-nibie-path']) { res.writeHead(404); return res.end('not found'); }
   if (req.headers['x-nibie-host'] === ${JSON.stringify(GOOD)}) { res.writeHead(204, { 'x-nibie-upstream': '127.0.0.1:2001' }); return res.end(); }
   res.writeHead(404); res.end('not found');
 }).listen(3000, '127.0.0.1');
@@ -63,6 +63,7 @@ out.knownHost = {
 };
 const lookups = readFileSync('/tmp/lookups.jsonl', 'utf8');
 out.lookupSawCredentials = ['secret-cookie', 'secret-bearer', 'secret-ws-ticket'].filter((s) => lookups.includes(s));
+out.lookupSawPath = lookups.includes('"x-nibie-path":"/api/x"');
 out.unknownLabel = (await get('zzzzzzzzzzzz.${DOMAIN}')).status;
 out.spoofedUpstreamOnUnknown = (await get('zzzzzzzzzzzz.${DOMAIN}', '/', { 'x-nibie-upstream': '127.0.0.1:2001' })).status;
 out.deeperSubdomain = (await get('x.${GOOD}')).status;
@@ -75,7 +76,7 @@ process.stdout.write(JSON.stringify(out, null, 2), () => process.exit(0));
 
 const snippet = resolve('deploy/Caddyfile.mobile-access');
 try {
-  docker('run', '-d', '--name', NAME, '-e', `MOBILE_ACCESS_HOST=${GOOD}`, '-e', `MOBILE_ACCESS_INGRESS_KEY=${KEY}`,
+  docker('run', '-d', '--name', NAME, '-e', `MOBILE_ACCESS_INGRESS_KEY=${KEY}`,
     '-v', `${join(dir, 'Caddyfile')}:/etc/caddy/Caddyfile:ro`, '-v', `${snippet}:/etc/caddy/Caddyfile.mobile-access:ro`, 'caddy:2.10');
   docker('run', '-d', '--name', NAME + '-router', '--network', `container:${NAME}`, '-v', `${dir}:/w:ro`, 'node:22-alpine', 'node', '/w/router.mjs');
   docker('run', '-d', '--name', NAME + '-echo', '--network', `container:${NAME}`, 'traefik/whoami:v1.10', '--port', '2001');
@@ -90,6 +91,7 @@ try {
     upstreamGotCookie: true, upstreamGotBearer: true, ingressKeyLeakedUpstream: false, spoofedUpstreamIgnored: true,
   });
   assert.deepEqual(result.lookupSawCredentials, []);
+  assert.equal(result.lookupSawPath, true);
   for (const key of ['unknownLabel', 'spoofedUpstreamOnUnknown', 'deeperSubdomain', 'otherDomain', 'rawIp']) {
     assert.equal(result[key], 404, key);
   }

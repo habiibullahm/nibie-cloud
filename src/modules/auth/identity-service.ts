@@ -4,6 +4,8 @@ export interface Principal {
   userId: string;
   tenantId: string;
   email: string;
+  /** Supabase sign-in session id from the verified token; used for session-bound owner verification. */
+  sessionId?: string;
 }
 
 /** Identity resolution needs only who the user is, not how strongly they authenticated. */

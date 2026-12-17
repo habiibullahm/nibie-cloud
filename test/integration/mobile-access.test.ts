@@ -3,6 +3,7 @@ import { canaryOwnerResolver } from '../../src/modules/mobile-access/canary-owne
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { MobileAccessService, PROVISION_TIMEOUT_MS } from '../../src/modules/mobile-access/mobile-access-service.js';
+import { MobileAccessVerifier, mobileHostnamePattern, VERIFY_COOKIE, type UpstreamRequester } from '../../src/modules/mobile-access/verifier.js';
 import { withMobileAccess } from '../../src/modules/mobile-access/runtime-config.js';
 import { readStatus } from '../../src/modules/mobile-access/webapp-probe.js';
 import { noRuntimeConfig } from '../../src/modules/integrations/runtime-env.js';
@@ -20,7 +21,7 @@ const prisma = createPrisma(process.env.DATABASE_URL!);
 beforeEach(() => resetDb(prisma));
 afterAll(() => prisma.$disconnect());
 
-async function fixture(allowedEmails: string[] = []) {
+async function fixture(allowedEmails: string[] = [], extra: Partial<ConstructorParameters<typeof MobileAccessService>[0]> = {}) {
   const { tenant, other, plan, node } = await seed(prisma);
   const { id } = await prisma.instance.create({ data: {
     tenantId: tenant.id, nodeId: node.id, planId: plan.id, image: 'fixture:1', status: 'ACTIVE',
@@ -32,6 +33,7 @@ async function fixture(allowedEmails: string[] = []) {
     prisma, logger: silentLogger, restart, now: () => new Date(time),
     cfg: { domain: 'nibie.test', images: ['fixture:1'], allowedEmails },
     probe: async () => readStatus({ auth_required: true, auth_providers: ['nous'] }),
+    ...extra,
   });
   return { id, tenantId: tenant.id, other: other.id, service, restart, expire: () => { time += PROVISION_TIMEOUT_MS + 1; } };
 }
@@ -160,4 +162,128 @@ it('pins the live OWNER and refuses a second tenant attaching the same OAuth cli
   await service.disable(tenantId, id);
   expect(await resolve(userId)).toBeNull();
   await expect(begin('confirm', await token(userId))).rejects.toThrow('Canary owner required');
+});
+
+it('publishes only after verified owner binding and fails closed on revision, owner and disable changes', async () => {
+  const { id, tenantId, service, restart } = await fixture([], { verifyPort: 3000 });
+  const userId = randomUUID();
+  await prisma.user.create({ data: { id: userId, email: 'owner@example.test', members: { create: { tenantId } } } });
+  await service.enable(tenantId, id);
+  await service.setClient(tenantId, id, 'agent:fixture');
+  const { configRevision } = await prisma.instance.findUniqueOrThrow({ where: { id } });
+  await prisma.instance.update({ where: { id }, data: { appliedRevision: configRevision } });
+  const row = await prisma.mobileAccess.findUniqueOrThrow({ where: { instanceId: id } });
+  expect(await service.get(tenantId, id)).toMatchObject({ status: 'AUTH_REQUIRED', statusReason: 'owner_unverified', url: null });
+  // Unverified hosts only reach the verification paths on the backend loopback port.
+  expect(await service.route(row.hostname, '/api/sessions')).toBeNull();
+  expect(await service.route(row.hostname, '/auth/login')).toBe('127.0.0.1:3000');
+  expect(await service.route(row.hostname, '/auth/callback')).toBe('127.0.0.1:3000');
+  expect(await service.route('unknown.nibie.test', '/')).toBeNull();
+  const bound = await service.bindVerifiedOwner({
+    tenantId, instanceId: id, userId, revision: configRevision, hostname: row.hostname,
+    clientId: 'agent:fixture', subjectHash: 'a'.repeat(64),
+  });
+  expect(bound).toMatchObject({ status: 'READY', url: `https://${row.hostname}`, readyAt: expect.any(Date) });
+  expect(await service.route(row.hostname, '/api/sessions')).toBe(`127.0.0.1:${row.hostPort}`);
+  // A new configuration revision invalidates the old binding (fail closed).
+  await prisma.instance.update({ where: { id }, data: { configRevision: configRevision + 1 } });
+  expect(await service.route(row.hostname, '/api/sessions')).toBeNull();
+  expect(await service.get(tenantId, id)).toMatchObject({ status: 'AUTH_REQUIRED', statusReason: 'owner_unverified', url: null });
+  await prisma.instance.update({ where: { id }, data: { appliedRevision: configRevision + 1 } });
+  await service.bindVerifiedOwner({
+    tenantId, instanceId: id, userId, revision: configRevision + 1, hostname: row.hostname,
+    clientId: 'agent:fixture', subjectHash: 'a'.repeat(64),
+  });
+  expect(await service.route(row.hostname, '/api/sessions')).toBe(`127.0.0.1:${row.hostPort}`);
+  // Removing the bound OWNER also fails closed.
+  await prisma.tenantMember.delete({ where: { userId } });
+  expect(await service.route(row.hostname, '/api/sessions')).toBeNull();
+  await prisma.tenantMember.create({ data: { userId, tenantId, role: 'OWNER' } });
+  await service.disable(tenantId, id);
+  expect(await service.route(row.hostname, '/api/sessions')).toBeNull();
+  expect(restart).toHaveBeenCalled();
+});
+
+it('runs first-party verification through the backend routes and rejects foreign origins/sessions', async () => {
+  const email = 'owner@example.test';
+  const key = 'test-ingress-key-0123456789abcdef';
+  const userId = randomUUID();
+  const sessionId = randomUUID();
+  let now = 1_000_000;
+  const upstream = vi.fn<UpstreamRequester>(async (req) => {
+    if (req.path === '/auth/login?provider=nous') {
+      return { status: 302, location: 'https://portal.nousresearch.com/oauth/authorize?' + new URLSearchParams({
+        client_id: 'agent:fixture', redirect_uri: `https://${req.host}/auth/callback`, state: 'state-1',
+        code_challenge: 'a'.repeat(43), code_challenge_method: 'S256',
+      }), cookie: 'hermes_session_pkce_x=abc', body: '' };
+    }
+    if (req.path.startsWith('/auth/callback?')) return { status: 302, location: '/', cookie: 'hermes_session=abc', body: '' };
+    if (req.path === '/api/auth/me') return { status: 200, location: '', cookie: '', body: JSON.stringify({ provider: 'nous', user_id: 'nous-user', expires_at: 5000 }) };
+    return { status: 404, location: '', cookie: '', body: '' };
+  });
+  const verifier = new MobileAccessVerifier({ hostnamePattern: mobileHostnamePattern('nibie.test'), now: () => now, upstream });
+  const { id, tenantId, service: mobileAccess } = await fixture([email], { verifier, verifyPort: 3000 });
+  const auth = await createTestAuth();
+  const identity = new IdentityService({ prisma });
+  await identity.resolve({ userId, email });
+  await prisma.tenantMember.update({ where: { userId }, data: { tenantId } });
+  const instanceService = new InstanceService({
+    prisma, runtime: new FakeRuntime(), image: 'fixture:1', production: false, logger: silentLogger,
+    masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', pollIntervalMs: 10, healthTimeoutMs: 2000,
+  });
+  const config = testConfig('fixture:1', TEST_MASTER_KEY, {
+    mobileAccess: { domain: 'nibie.test', images: ['fixture:1'], allowedEmails: [email], ingressKey: key },
+  });
+  const app = buildServer({
+    service: instanceService, mobileAccess, mobileVerifier: verifier, logger: silentLogger, config,
+    customer: { verify: auth.verify, identity, prisma },
+  });
+  try {
+    const owner = { authorization: 'Bearer ' + await auth.signToken({ sub: userId, email, sessionId }) };
+    await app.inject({ method: 'POST', url: `/api/v1/instances/${id}/mobile-access`, headers: owner });
+    await app.inject({ method: 'PUT', url: `/api/v1/instances/${id}/mobile-access/client`, headers: owner, payload: { clientId: 'agent:fixture' } });
+    const { configRevision } = await prisma.instance.findUniqueOrThrow({ where: { id } });
+    await prisma.instance.update({ where: { id }, data: { appliedRevision: configRevision } });
+    const row = await prisma.mobileAccess.findUniqueOrThrow({ where: { instanceId: id } });
+    const started = await app.inject({ method: 'POST', url: `/api/v1/instances/${id}/mobile-access/verify`, headers: owner });
+    expect(started.statusCode).toBe(200);
+    const { ticket, verifyUrl } = started.json().verification as { ticket: string; verifyUrl: string };
+    expect(verifyUrl).toBe(`https://${row.hostname}/auth/login`);
+    // Origin null/foreign is rejected (no-referrer regression must not come back).
+    for (const origin of ['null', 'https://evil.example', undefined]) {
+      const rejected = await app.inject({
+        method: 'POST', url: '/auth/login', headers: { host: row.hostname, ...(origin ? { origin } : {}), 'content-type': 'application/x-www-form-urlencoded' }, payload: `ticket=${ticket}`,
+      });
+      expect(rejected.statusCode).toBe(403);
+    }
+    const login = await app.inject({
+      method: 'POST', url: '/auth/login', headers: { host: row.hostname, origin: `https://${row.hostname}`, 'content-type': 'application/x-www-form-urlencoded' }, payload: `ticket=${ticket}`,
+    });
+    expect(login.statusCode).toBe(303);
+    expect(login.headers.location).toContain('portal.nousresearch.com');
+    const setCookie = String(login.headers['set-cookie']);
+    const verifyCookie = setCookie.split(';')[0]!;
+    expect(verifyCookie.startsWith(VERIFY_COOKIE + '=')).toBe(true);
+    const callback = await app.inject({
+      method: 'GET', url: '/auth/callback?code=code-1&state=state-1', headers: { host: row.hostname, cookie: verifyCookie },
+    });
+    expect(callback.statusCode).toBe(303);
+    expect(callback.headers.location).toBe(`${config.dashboardOrigin}/dashboard/instances/${id}?mobile=verify`);
+    // Confirm requires the same Nibie session that began the transaction.
+    const otherSession = { authorization: 'Bearer ' + await auth.signToken({ sub: userId, email, sessionId: randomUUID() }) };
+    expect((await app.inject({ method: 'POST', url: `/api/v1/instances/${id}/mobile-access/confirm`, headers: otherSession })).statusCode).toBe(409);
+    const confirmed = await app.inject({ method: 'POST', url: `/api/v1/instances/${id}/mobile-access/confirm`, headers: owner });
+    expect(confirmed.statusCode).toBe(200);
+    expect(confirmed.json().mobileAccess).toMatchObject({ status: 'READY', url: `https://${row.hostname}` });
+    // Ingress lookup requires the shared key and returns the loopback upstream.
+    const lookup = await app.inject({
+      method: 'GET', url: '/internal/mobile-access/route',
+      headers: { 'x-nibie-ingress-key': key, 'x-nibie-host': row.hostname, 'x-nibie-path': '/api/sessions' },
+    });
+    expect(lookup.statusCode).toBe(204);
+    expect(lookup.headers['x-nibie-upstream']).toBe(`127.0.0.1:${row.hostPort}`);
+    expect((await app.inject({ method: 'GET', url: '/internal/mobile-access/route', headers: { 'x-nibie-ingress-key': 'wrong', 'x-nibie-host': row.hostname, 'x-nibie-path': '/' } })).statusCode).toBe(404);
+  } finally {
+    await app.close();
+  }
 });

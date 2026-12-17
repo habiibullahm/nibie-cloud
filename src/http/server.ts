@@ -20,6 +20,8 @@ import { registerAdminRoutes, type AdminDeps } from './admin-routes.js';
 import { registerPublicRoutes } from './public-routes.js';
 import { registerReadyz, type ReadinessCheck } from './readyz.js';
 import type { MobileAccessService } from '../modules/mobile-access/mobile-access-service.js';
+import type { MobileAccessVerifier } from '../modules/mobile-access/verifier.js';
+import { registerMobileAccessIngressRoutes, registerMobileAccessPublicRoutes } from './mobile-access-public-routes.js';
 import { AppError, NotFoundError } from '../shared/errors.js';
 import type { Logger } from '../shared/logger.js';
 
@@ -57,6 +59,8 @@ export function buildServer(deps: {
   nodes?: NodeOperatorDeps;
   /** Mobile & Web Access. Null or absent: its customer routes answer 404 and the proxy lookup does not exist. */
   mobileAccess?: MobileAccessService | null;
+  /** First-party ownership verification transactions for Mobile & Web Access. */
+  mobileVerifier?: MobileAccessVerifier | null;
 }): FastifyInstance {
   const { service, config, logger, customer } = deps;
   const integrations = deps.integrations ?? null;
@@ -109,6 +113,12 @@ export function buildServer(deps: {
   if (customer) registerCustomerRoutes(app, { customer, service, commands, config, integrations, logs: deps.logs ?? null, billing, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ai: deps.ai ?? null, router: deps.router ?? null, mobileAccess: deps.mobileAccess ?? null });
   if (deps.admin) registerAdminRoutes(app, { admin: deps.admin, config, mailer: deps.mailer ?? null, ai: deps.ai ?? null });
   if (billing) registerSumoPodWebhook(app, { billing, logger });
+  if (deps.mobileAccess) {
+    registerMobileAccessIngressRoutes(app, { config, service: deps.mobileAccess });
+    if (deps.mobileVerifier && config.dashboardOrigin) {
+      registerMobileAccessPublicRoutes(app, { config, service: deps.mobileAccess, verifier: deps.mobileVerifier });
+    }
+  }
 
   app.setNotFoundHandler(async () => {
     throw new NotFoundError('Route not found');

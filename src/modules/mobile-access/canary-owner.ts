@@ -13,7 +13,7 @@ export function canaryOwnerResolver(prisma: PrismaClient, pin: Readonly<Assignme
     const row = await prisma.mobileAccess.findFirst({
       where: {
         tenantId: expected.tenantId, instanceId: expected.instanceId, hostname: expected.hostname,
-        oauthClientId: expected.clientId, targetRevision: expected.revision,
+        oauthClientId: expected.clientId, targetRevision: { lte: expected.revision },
         status: 'AUTH_REQUIRED', statusReason: 'owner_unverified',
         instance: {
           tenantId: expected.tenantId, status: 'ACTIVE', deletedAt: null, recoveryNodeId: null,

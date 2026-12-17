@@ -17,6 +17,7 @@ import { createRuntimeConfigLoader, noRuntimeConfig } from './modules/integratio
 import { MobileAccessService } from './modules/mobile-access/mobile-access-service.js';
 import { withMobileAccess } from './modules/mobile-access/runtime-config.js';
 import { createWebappProber } from './modules/mobile-access/webapp-probe.js';
+import { MobileAccessVerifier, mobileHostnamePattern } from './modules/mobile-access/verifier.js';
 import { TelegramService } from './modules/integrations/telegram-service.js';
 import type { Integrations } from './modules/integrations/types.js';
 import { createModelCatalog } from './modules/nibierouter/model-catalog.js';
@@ -104,10 +105,14 @@ logger.info({ customerApi: customer !== undefined }, 'customer API');
 const queue = config.redisUrl ? createBullQueue({ redisUrl: config.redisUrl, logger }) : null;
 const commands = new InstanceCommands({ service, queue, logger });
 logger.info({ jobQueue: queue !== null }, 'job queue');
+const mobileVerifier = config.mobileAccess && config.dashboardOrigin
+  ? new MobileAccessVerifier({ hostnamePattern: mobileHostnamePattern(config.mobileAccess.domain) })
+  : null;
 const mobileAccess = config.mobileAccess
   ? new MobileAccessService({
       prisma, logger, cfg: config.mobileAccess, probe: createWebappProber(),
       restart: (tenantId, instanceId) => commands.restart(tenantId, instanceId),
+      ...(mobileVerifier ? { verifier: mobileVerifier } : {}), verifyPort: config.port,
     })
   : null;
 logger.info({ mobileAccess: mobileAccess !== null, domain: config.mobileAccess?.domain, images: config.mobileAccess?.images.length ?? 0 }, 'mobile access');
@@ -181,7 +186,7 @@ const nodes = fleet && placement ? {
     config: { masterKey: config.masterKey, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers },
   }),
 } : undefined;
-const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, mobileAccess, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
+const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, mobileAccess, mobileVerifier, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
 
 let stopReconciler: () => void | Promise<void> = () => undefined;
 let stopWorker: (() => Promise<void>) | undefined;

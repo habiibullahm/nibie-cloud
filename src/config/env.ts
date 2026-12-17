@@ -178,12 +178,14 @@ const schema = z.object({
   ),
   /** Domain of the synthetic address each tenant's NibieRouter user gets (the customer never signs in there). */
   NIBIEROUTER_USER_EMAIL_DOMAIN: z.preprocess(emptyToUndefined, z.string().max(100).regex(/^[a-z0-9.-]+\.[a-z]{2,}$/).default('cloud.nibie.app')),
-  /** `true` offers Mobile & Web Access (local preparation only). Default: off (routes 404). */
+  /** `true` offers Web & Mobile Access to allowlisted owners. Default: off (routes 404). */
   MOBILE_ACCESS_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
-  /** Parent domain of the per-instance hostnames (`<label>.<domain>`), routed by the tunnel to the host proxy. */
+  /** Parent domain of the per-instance hostnames (`agent-<label>.<domain>`), routed by the shared ingress proxy. */
   MOBILE_ACCESS_DOMAIN: z.preprocess(emptyToUndefined, z.string().max(100).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/).default('nibie.app')),
   /** Comma-separated images (as stored in `Instance.image`) whose Hermes has the Webapp. Empty: no instance qualifies. */
   MOBILE_ACCESS_IMAGES: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Shared secret between Caddy's forward_auth lookup and the backend. Required when enabled; never logged. */
+  MOBILE_ACCESS_INGRESS_KEY: z.preprocess(emptyToUndefined, z.string().min(24).max(128).optional()),
   /** Comma-separated emails that may use it while it is rolled out. Empty: no account. */
   MOBILE_ACCESS_ALLOWED_EMAILS: z.preprocess(
     emptyToUndefined,
@@ -223,6 +225,29 @@ const schema = z.object({
   // Without the key nothing can be encrypted, and a stored secret could never be opened again.
   if (e.NODE_ENV === 'production' && !e.SECRETS_KEK) {
     ctx.addIssue({ code: 'custom', path: ['SECRETS_KEK'], message: 'required in production' });
+  }
+  // Web & Mobile Access needs the shared ingress lookup secret, a dashboard return origin and an
+  // explicit image allowlist. Production beta additionally requires a non-empty owner allowlist and
+  // digest-pinned images; everything else stays fail closed.
+  if (e.MOBILE_ACCESS_ENABLED === 'true') {
+    if (!e.MOBILE_ACCESS_INGRESS_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_INGRESS_KEY'], message: 'required when mobile access is enabled' });
+    }
+    if (!e.DASHBOARD_ORIGIN) {
+      ctx.addIssue({ code: 'custom', path: ['DASHBOARD_ORIGIN'], message: 'required when mobile access is enabled' });
+    }
+    const mobileImages = splitList(e.MOBILE_ACCESS_IMAGES ?? '');
+    if (mobileImages.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_IMAGES'], message: 'required when mobile access is enabled' });
+    }
+    if (e.NODE_ENV === 'production') {
+      if (splitList(e.MOBILE_ACCESS_ALLOWED_EMAILS ?? '').length === 0) {
+        ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_ALLOWED_EMAILS'], message: 'required in production while mobile access is enabled' });
+      }
+      if (mobileImages.some((image) => !DIGEST_PINNED.test(image))) {
+        ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_IMAGES'], message: 'must be digest-pinned images in production' });
+      }
+    }
   }
   if (e.SECRETS_KEK_PREVIOUS && !e.SECRETS_KEK) {
     ctx.addIssue({ code: 'custom', path: ['SECRETS_KEK_PREVIOUS'], message: 'needs SECRETS_KEK' });
@@ -357,8 +382,8 @@ export interface Config {
     } | null;
   /** Null: NibieRouter key and credit provisioning is off. `adminKey` is a secret: never log it. */
   router: { apiUrl: string; adminKey: string; defaultModel: string; emailDomain: string } | null;
-  /** Null or absent: Mobile & Web Access is off. */
-  mobileAccess?: { domain: string; images: string[]; allowedEmails: string[] } | null;
+  /** Null or absent: Web & Mobile Access is off. `ingressKey` is a secret: never log it. */
+  mobileAccess?: { domain: string; images: string[]; allowedEmails: string[]; ingressKey: string } | null;
 }
 
 /** Parse environment. Errors name the failing keys only, never the values. */
@@ -430,11 +455,12 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
         ? { apiUrl: e.NIBIEROUTER_API_URL, adminKey: e.NIBIEROUTER_ADMIN_KEY, defaultModel: e.NIBIEROUTER_DEFAULT_MODEL, emailDomain: e.NIBIEROUTER_USER_EMAIL_DOMAIN }
         : null,
     mobileAccess:
-      e.MOBILE_ACCESS_ENABLED === 'true' && e.NODE_ENV !== 'production'
+      e.MOBILE_ACCESS_ENABLED === 'true'
         ? {
             domain: e.MOBILE_ACCESS_DOMAIN,
             images: splitList(e.MOBILE_ACCESS_IMAGES ?? ''),
             allowedEmails: splitList(e.MOBILE_ACCESS_ALLOWED_EMAILS ?? '').map((s) => s.toLowerCase()),
+            ingressKey: e.MOBILE_ACCESS_INGRESS_KEY!,
           }
         : null,
   };

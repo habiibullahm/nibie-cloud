@@ -41,4 +41,14 @@ export function registerCustomerMobileAccessRoutes(api: FastifyInstance, service
     const access = await gate(p);
     return { mobileAccess: await access.disable(p.tenantId, uuid.parse(req.params.instanceId)) };
   });
+  api.post<{ Params: P }>('/instances/:instanceId/mobile-access/verify', CHANGE_LIMIT, async (req) => {
+    const p = principalOf(req);
+    const access = await gate(p);
+    return { verification: await access.beginVerification(p.tenantId, uuid.parse(req.params.instanceId), p.userId, p.sessionId) };
+  });
+  api.post<{ Params: P }>('/instances/:instanceId/mobile-access/confirm', CHANGE_LIMIT, async (req) => {
+    const p = principalOf(req);
+    const access = await gate(p);
+    return { mobileAccess: await access.confirmVerification(p.tenantId, uuid.parse(req.params.instanceId), p.userId, p.sessionId) };
+  });
 }

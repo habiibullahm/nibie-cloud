@@ -1,37 +1,133 @@
-# Hermes Mobile and Web Access — internal preparation only
+# Hermes Web & Mobile Access — production beta runbook
 
-**NO-GO for publication.** No route lookup is mounted. The Caddy snippet is a transport test fixture and must stay out of the deployed Caddyfile. The backend ignores the flag in production, denies empty email and image lists, returns a null connection URL and never grants READY. A public client ID can belong to someone else. Even a healthy Webapp reporting only Nous cannot prove that the signed-in Nibie owner controls the registered Nous account and callback.
+**Release candidate for a limited allowlisted beta. Not deployed, merged, or enabled in production without founder approval.**
+Customer onboarding is self-service from the dashboard (no localhost verifier, no manual `/etc/hosts` edits, no database
+manipulation, no operator step). Feature flags default off and fail closed.
 
-## Baseline and compatibility
+## Production configuration
 
-Base 07891bd. Customer authentication and membership come from src/http/customer-auth.ts and src/modules/auth/identity-service.ts. The mobile routes additionally require an OWNER membership and a tenant-scoped live record. src/modules/instances/runtime-apply.ts carries the configuration revision through restart/recreate. src/modules/runtime/hardening.ts (previous change 4896c99) provides per-instance bridges, volume, limits and loopback bindings. src/modules/runtime/docker-runtime-manager.ts seeds config in the stopped container. src/modules/instances/node-recovery.ts and docs/runbook-multi-node.md cover recovery. Remote fleet nodes are excluded. No operator image-changing endpoint, automatic upgrade, DNS change or tunnel provisioning is included.
+| Variable | Production beta value | Notes |
+| --- | --- | --- |
+| `MOBILE_ACCESS_ENABLED` | `true` only during approved beta | Default `false`; routes 404 when off |
+| `MOBILE_ACCESS_DOMAIN` | `nibie.app` | Hostnames are `agent-<12 base32>.nibie.app` |
+| `MOBILE_ACCESS_IMAGES` | exact pinned image digest(s), comma-separated | Must be `name@sha256:<64 hex>` in production |
+| `MOBILE_ACCESS_ALLOWED_EMAILS` | comma-separated beta owner emails | Required non-empty in production; all others get 404 |
+| `MOBILE_ACCESS_INGRESS_KEY` | `openssl rand -hex 24` | Shared only between Caddy lookup and backend; never logged |
+| `DASHBOARD_ORIGIN` | `https://cloud.nibie.app` | Required for the verification callback redirect |
+| `HERMES_RUNTIME` | `runsc` | Already required in production |
+| `HERMES_DNS_RESOLVERS` | e.g. `1.1.1.1,9.9.9.9` | Already required with `runsc`; mounted into the container, no `/etc/hosts` pin |
+| `HERMES_EGRESS_POLICY` | `enforce` | Already required in production; blocks private/metadata/SMTP, allows public HTTPS for Nous Portal and the AI provider |
+| `NEXT_PUBLIC_MOBILE_ACCESS_ENABLED` | `true` for the dashboard build | Card stays hidden otherwise |
 
-docs/architecture.md records the v0.23.1 digest, while .env.example uses the stub. Neither establishes the live tenant version. Inspect each candidate's pinned image and confirm compatibility on an isolated restore before opting in. [v1.0.6](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.6) is the latest release observed during review. The initial benchmark covered v1.0.5. [Phase 2](mobile-owner-canary.md) also tests v1.0.6 offline. Neither establishes a minimum supported release. The [MIT license](https://github.com/NousResearch/hermes-agent/blob/v1.0.6/LICENSE) requires retaining notices. Portal service terms, branding and any separate connector terms still need review.
+### DNS, TLS and shared ingress
 
-[Hermes Mobile](https://hermesagent.com/docs/user-guide/mobile) uses the gateway Webapp on port 9120. [Webapp authentication](https://hermesagent.com/docs/user-guide/features/webapp-auth) documents manual hosted client creation in Nous Portal and one owner per Nous registration. Relay of a public client ID is not proof of ownership. Never request customer passwords, API keys or Portal tokens. Do not use a platform administrator's client.
+1. Point wildcard `*.nibie.app` (or one exact proxied CNAME per enabled hostname) at the existing shared Cloudflare Tunnel;
+   the existing wildcard certificate covers first-level `agent-<label>.nibie.app` hosts.
+2. Route tunnel traffic for agent hosts to the loopback-only Caddy snippet `deploy/Caddyfile.mobile-access` on `127.0.0.1:8088`.
+   Keep administrative Cloudflare Access policies unchanged; do **not** put an Access login in front of agent hosts.
+3. The snippet calls `GET /internal/mobile-access/route` on the backend (`127.0.0.1:3000`) with the shared ingress key,
+   `X-Nibie-Host` and `X-Nibie-Path`. The lookup never receives cookies, bearer tokens or WebSocket tickets.
+4. The lookup returns `127.0.0.1:<hostPort>` only when the row is `READY`, bound to the current `configRevision`, the
+   verified owner is still an OWNER, the instance is `ACTIVE` on a local node and the image is allowlisted. While
+   `AUTH_REQUIRED`, only `/auth/login` and `/auth/callback` are forwarded to the backend verification routes. Everything
+   else (unknown, disabled, error, deleted, stale revision, remote node) is 404.
+5. `Referrer-Policy` is `same-origin` (not `no-referrer`): browsers send the real `Origin` on the same-origin verification
+   form POST. The backend rejects missing, `null` or foreign origins.
+6. Customer containers resolve DNS through `HERMES_DNS_RESOLVERS` (bind-mounted `resolv.conf` under `runsc`) and reach
+   Portal/AI provider over normal public HTTPS through `HERMES-EGRESS`; no hostname pin or host file edit is needed.
 
-## Local exercise
+## Self-service onboarding flow
 
-1. Use an isolated development database with Prisma migrations applied, an internal test tenant and a disposable local instance. Set MOBILE_ACCESS_ENABLED=true, MOBILE_ACCESS_DOMAIN=nibie.test, MOBILE_ACCESS_IMAGES to the exact local image and MOBILE_ACCESS_ALLOWED_EMAILS to the test owner in private configuration. Set NEXT_PUBLIC_MOBILE_ACCESS_ENABLED=true with customer mode in the dashboard. Leave all flags off elsewhere.
-2. In the instance overview select **Aktifkan akses HP**. The reserved callback is https://agent-&lt;opaque-label&gt;.nibie.test/auth/callback. The test domain is intentionally unreachable. Use a synthetic public client ID for local testing. Saving it requests a restart. Check the applied revision and the Webapp status. A healthy Nous-only gate must stop at AUTH_REQUIRED / owner_unverified.
-3. Exercise duplicate submissions, timeout, retry and disable with pnpm vitest run test/integration/mobile-access.test.ts against a disposable test DB only. Run node test/validation/mobile-access-ingress.mjs with Docker for transport tests. It uses Caddy, a synthetic route lookup and an echo server. It does not authenticate to Hermes.
-4. The future device flow is **Connect to a Self-Hosted Server → Direct**, paste the HTTPS origin without a port, check **Method → Browser**, tap **Connect** and authenticate with the registering Nous account. This is a proposed acceptance walkthrough, unavailable in this draft.
+1. Owner opens the instance page → **Web & Mobile Access** → **Aktifkan Web & Mobile Access**. Backend reserves an opaque
+   hostname and loopback port (`MobileAccess`, status `AUTH_REQUIRED`).
+2. Owner registers a personal Dashboard in Nous Portal with the exact callback URL and saves the `agent:…` Client ID in
+   the dashboard. Saving bumps `configRevision`, recreates the container with `webapp.enabled: true`, `public_url`, and
+   `HERMES_DASHBOARD_OAUTH_CLIENT_ID`; the probe requires `auth_required: true` and only the `nous` provider.
+3. Owner clicks **1. Verifikasi kepemilikan Nous**. `POST /api/v1/instances/:id/mobile-access/verify` creates a five-minute
+   single-use transaction pinned to `(userId, sessionId, tenantId, instanceId, revision, hostname, clientId)` and returns a
+   one-use ticket. The browser opens `https://<host>/auth/login#ticket=…` (fragment is never sent to the server or logs);
+   the page POSTs the ticket same-origin to `/auth/login`.
+4. The backend redeems the ticket once, asks the instance Webapp for its native Nous PKCE redirect, validates Portal origin,
+   client ID, exact callback URL, state and S256, stores the Hermes PKCE cookies server-side, and sets a host-only
+   `__Host-nibie-ma` Secure/HttpOnly/SameSite=Lax correlation cookie.
+5. Nous Portal redirects to `https://<host>/auth/callback`. The backend consumes state+cookie before exchange, exchanges the
+   code server-side, calls `/api/auth/me` internally, requires a non-local Nous subject with a future expiry, records only
+   `sha256('nous:' + subject)`, discards Hermes cookies, clears the correlation cookie, and redirects to the dashboard
+   instance page with `?mobile=verify`.
+6. Owner clicks **2. Konfirmasi & aktifkan** in the original dashboard session. The confirm route requires the same
+   `sessionId`, current OWNER membership and matching live row/revision/client, persists `verifiedSubjectHash`,
+   `verifiedByUserId`, `verifiedAt` and `verifiedRevision`, sets `READY`, and only then publishes the HTTPS URL.
+7. Customer opens Hermes Webapp or official Hermes Mobile (Direct, HTTPS origin without port/fragment, Method Browser) and
+   signs in with the registered Nous account. Other Nous accounts are rejected by the personal Portal registration.
+8. **Nonaktifkan akses** clears `oauthClientId`, binding fields and revision, sets `DISABLED`, bumps `configRevision` and
+   recreates the container without the Webapp listener. Ingress lookup denies new requests immediately; removing the
+   container terminates active HTTP and WebSocket connections. Instance deletion also clears the MobileAccess client/binding.
 
-## Evidence and limits
+## Security properties and tests
 
-- Docker Desktop, nousresearch/hermes-agent:v1.0.5 digest sha256:26b503759c276c8cfee55026e47d3153226f9c82ee6d5eec9c6be4ec4e79588a, image size 3,271,289,530 bytes. Found apps/desktop/dist-webapp/index.html and hermes_cli/web_routers/status.py in the image.
-- Two disposable containers started concurrently on isolated network namespaces without external networking. Each had one CPU and 1 GiB memory with swap capped at 1 GiB total. Ran gateway run, with API enabled and a synthetic Nous client only on the Webapp instance. Polled every two seconds, sampled docker stats eight seconds after first response. Baseline /health on 8642 first returned 200 at 44.2 s, 471.5 MiB, 101.63% CPU and 22,444 KiB data. Webapp /api/status on 9120 first returned 200 at 57.3 s, 465.6 MiB, 0.44% CPU and 22,368 KiB data. Neither was OOM killed. These are different readiness signals and single samples during startup. They cannot establish incremental cost, steady idle, concurrent density, performance under chat load, or suitability on a 1 GB plan.
-- Webapp reported auth_required true and only nous. Anonymous /api/sessions returned 401. A second isolated Webapp run returned 403 on an anonymous /api/ws Upgrade request and 401 on /api/sessions. It took 104.8 s to first status response, with 412.1 MiB, 3.96% CPU and 22,372 KiB data sampled afterwards. The synthetic ID still passed listener health, demonstrating why that signal cannot authorize publication.
-- Caddy fixture passed known-host HTTP 200, unknown/spoofed/deeper/wrong-domain/IP 404, WebSocket echo and unknown-host denial. Cookie and bearer reached the echo server. Neither they nor the test query token reached lookup. CDN no-store headers were present. No actual Cloudflare rule was exercised.
-- The card was exercised at 375 px with simulated API data through enable, registration, blocked and disable. Real-device iOS and Android acceptance is BLOCKED. No actual Portal registration, owner login or customer conversation was used.
+- Origin/CSRF: `/auth/login` requires exact `https://<host>` origin and a valid one-use ticket; missing/`null`/foreign
+  origin returns 403. `Referrer-Policy: same-origin` prevents the previously confirmed `Origin: null` regression.
+- Transaction expiry (5 minutes), one-use ticket, one-use state/cookie, callback replay rejection, session-bound confirm,
+  OAuth client/redirect/S256 substitution rejection, invalid/local/expired subject rejection, cross-tenant 404/409, and
+  revision/owner-removal fail-closed routing are covered by `test/unit/mobile-access-verifier.test.ts`,
+  `test/integration/mobile-access.test.ts`, `test/integration/canary-transaction.test.ts` and
+  `test/integration/owner-handoff.test.ts`.
+- `scripts/mobile-verifier.ts` is the historical isolated canary adapter only; production uses the backend routes in
+  `src/http/mobile-access-public-routes.ts` and `src/modules/mobile-access/verifier.ts`.
 
-## Gates before any publication
+## Migration plan
 
-1. Establish independent proof binding the customer, one Nous owner, client and exact callback. Verify invalid, missing, replaced and revoked registrations, a different Nous account, second tenant and stale sessions. Validate the deployed version's connector and signed-in messaging. Stop if any critical or high finding remains.
-2. Design a dedicated tunnel origin on loopback, exact host to current local container identity, explicit bridge gateway trust only, no stale routes, no direct origin and no forwarding of management paths. Validate host and forwarding headers, bearer/cookies, callbacks and WebSockets with the real service. Prove immediate eviction of open sockets on disable and cancellation of issued sessions. Keep HTTPS, WAF, DDoS protection and explicit cache bypass. Keep administrative Cloudflare Access unchanged. No extra Access login on native Mobile routes.
-3. Verify staged restore from a fresh encrypted backup, preserve the previous image digest and volume, and compare memory, sessions, skills, model, Telegram and NibieRouter before/after restart. Measure active chats, sustained CPU/RAM, disk growth, gateway stability and safe density under actual limits. No price or resource change is approved.
-4. After local and automated gates, validate in staging, then on an authorized internal canary with physical iOS and Android devices. Time enable to first reply excluding external authentication, target under three minutes. Restart, reconnect and verify prior state and other-account denial. Founder acceptance precedes a limited beta and separate GA approval.
+1. Merge PR after approval; deploy backend with `MOBILE_ACCESS_ENABLED=false` (default) and run
+   `prisma migrate deploy` (additive `MobileAccess` table + binding columns `verifiedSubjectHash`, `verifiedByUserId`,
+   `verifiedAt`, `verifiedRevision`). No existing table or Telegram/provider data changes.
+2. Configure `MOBILE_ACCESS_INGRESS_KEY` and the Caddy snippet on loopback `:8088`; add wildcard tunnel ingress + DNS.
+   Verify `GET /api/v1/instances` is unchanged and `GET /internal/mobile-access/route` returns 404 from outside.
+3. Enable for an internal allowlist first, then limited beta emails; keep `MOBILE_ACCESS_ENABLED` off for everyone else.
+4. Rollback: set `MOBILE_ACCESS_ENABLED=false` (routes 404), remove the Caddy snippet/tunnel rule, disable active rows
+   (`DELETE /api/v1/instances/:id/mobile-access` per owner) or restore backend flag; existing containers keep their volume,
+   Telegram, provider and NibieRouter configuration. Migrations are additive and never rolled back.
 
-## Rollback
+## Monitoring and rollback
 
-For this local draft disable each prepared instance while the feature is enabled. Verify the restart applied the disabled configuration and 9120 binding disappeared. For a stopped instance verify on the next controlled start. Explicitly revoke any test registration in Nous Portal. Turn off both flags and remove the local allowlists. Leave the additive table intact. No public route exists to withdraw. A future canary must first block ingress and terminate active connections, then revoke access and disable the Webapp. If a separate authorized upgrade was performed, restore the previous pinned image with its paired pre-upgrade snapshot in isolation before switching back. Never overwrite a live customer volume during rollback testing.
+- Watch `mobile access` logs (status transitions only; no tokens/hosts), 403 rate on `/auth/login` and `/auth/callback`,
+  404 rate on `/internal/mobile-access/route`, restart job failures (`mobile access restart not started`), and Webapp
+  probe failures (`webapp_unreachable`, `webapp_error`, `sign_in_not_enforced`, `nous_sign_in_missing`).
+- Alert on instances stuck in `PROVISIONING` beyond five minutes, `ERROR` rows, repeated callback 403, or failed restarts.
+- Rollback an individual customer immediately with **Nonaktifkan akses** (DB `DISABLED`, route 404, container recreated
+  without Webapp). Roll back the rollout by turning off the backend flag and dashboard build flag.
+
+## Capacity and known limitations
+
+- Canary measurements on v1.0.6: 1 CPU / 1 GiB, peak cgroup memory about 447–488 MiB on start/restart, first status 45–77 s;
+  post-restart sample ~433 MiB and ~1.94% CPU. Safe density must be measured per host before raising beta slots; this does
+  not establish sustained concurrent-chat density.
+- Portal registration is manual per customer (Nous has no documented delegated registration/introspection API). One owner
+  per instance; remote fleet nodes are not supported in this beta.
+- Removing the Nous Portal registration blocks new logins; existing Hermes sessions are not revoked remotely by Portal.
+  Use **Nonaktifkan akses** to terminate access and active connections.
+- Verification transactions are in-memory per backend process (single backend in production compose); a backend restart
+  discards pending verification (fail closed, retry is safe).
+- BYOK and NibieRouter inference behavior is unchanged; Web & Mobile activation creates no API keys and does not change
+  Rp25.000/month pricing or inference billing.
+- Legacy canary evidence and temporary cleanup: the isolated canary expired 2026-12-17 14:04:49 UTC; Docker containers,
+  volumes, networks, user/systemd units, timers and iptables rules were verified removed, and the residual temporary
+  canary directory (including `founder-client.id`, verifier scripts and isolated source) was removed. Cloudflare
+  DNS/tunnel deletion must be confirmed with a DNS-write-capable account (the canary timer does not delete DNS).
+
+## Historical baseline and evidence
+
+Base 07891bd. Customer authentication and membership come from `src/http/customer-auth.ts` and
+`src/modules/auth/identity-service.ts`. `src/modules/instances/runtime-apply.ts` carries the configuration revision through
+restart/recreate. `src/modules/runtime/hardening.ts` provides per-instance bridges, volume, limits and loopback bindings.
+`src/modules/runtime/docker-runtime-manager.ts` seeds config in the stopped container. Remote fleet nodes are excluded.
+[v1.0.6](https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.6) is the version validated on the canary; the
+image allowlist must be set explicitly. MIT license notices are retained. Portal service terms, branding and any separate
+connector terms still need review.
+
+- Two disposable v1.0.5/v1.0.6 containers: 1 CPU, 1 GiB, anonymous volume; `/api/status` 57.3/104.8 s first response;
+  anonymous `/api/sessions` 401, `/api/auth/me` 401, anonymous WebSocket upgrade 403, missing PKCE callback 400.
+- Caddy transport fixture (`test/validation/mobile-access-ingress.mjs`): known host 200, unknown/spoofed/deeper/wrong
+  domain/raw IP 404, WebSocket echo, cookie/bearer reach upstream, lookup sees no credentials, CDN no-store headers.
+- Founder canary on 2026-12-17: first-party binding, BYOK free model, real AI reply, refresh and restart persistence,
+  official Hermes Mobile owner access, non-owner denial and revocation all passed. See
+  [mobile-access-workflow.md](mobile-access-workflow.md) and [customer-web-mobile.md](customer-web-mobile.md).

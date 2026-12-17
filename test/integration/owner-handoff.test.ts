@@ -18,7 +18,7 @@ it('requires signed aal2 and a current owner assignment over a local socket', as
   const server = createServer((req, res) => {
     calls++;
     if (req.headers['x-canary-binding'] !== expected) return res.writeHead(403).end();
-    res.end(req.url === '/begin' ? 'a'.repeat(43) : 'identity only');
+    res.end(req.url === '/begin' ? 'a'.repeat(43) : 'subject:' + 'b'.repeat(64));
   });
   await new Promise<void>(resolve => server.listen(socketPath, resolve));
   try {
@@ -31,6 +31,6 @@ it('requires signed aal2 and a current owner assignment over a local socket', as
     expect(await handoff(deps, 'begin', token)).toHaveLength(43);
     await expect(handoff(deps, 'confirm', await signed('aal2', randomUUID()))).rejects.toThrow();
     await expect(handoff({ ...deps, resolveOwner: async () => ({ ...owner, revision: 2 }) }, 'confirm', token)).rejects.toThrow();
-    expect(await handoff(deps, 'confirm', token)).toBe('identity_only');
+    expect(await handoff(deps, 'confirm', token)).toBe('b'.repeat(64));
   } finally { server.close(); }
 });

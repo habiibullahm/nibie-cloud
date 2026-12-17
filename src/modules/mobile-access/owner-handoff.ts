@@ -36,7 +36,10 @@ export async function handoff(deps: Dependencies, action: 'begin' | 'confirm', a
       });
       res.on('end', () => {
         if (res.statusCode !== 200) return failed();
-        if (action === 'confirm') return resolve('identity_only');
+        if (action === 'confirm') {
+          if (!/^subject:[a-f0-9]{64}$/.test(body)) return failed();
+          return resolve(body.slice(8));
+        }
         if (!/^[A-Za-z0-9_-]{43}$/.test(body)) return failed();
         resolve(body);
       });
