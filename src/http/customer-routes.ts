@@ -13,9 +13,8 @@ import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
 import { idempotencyKey } from './operator-routes.js';
 import { stockLeft, totalLoad } from '../modules/instances/capacity.js';
-import { freeBetaRemaining, hasActiveInvite } from '../modules/instances/free-beta.js';
+import { freeBetaRemaining } from '../modules/instances/free-beta.js';
 import { markWaitlistRegistered } from '../modules/waitlist/waitlist.js';
-import { isInvited } from '../modules/beta/invites.js';
 import { registerBillingRoutes } from './billing-routes.js';
 import { registerAiRoutes } from './ai-routes.js';
 import type { AiAccountService } from '../modules/nibierouter/ai-account.js';
@@ -48,12 +47,7 @@ export interface CustomerDeps extends CustomerAuthDeps {
 export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: CustomerDeps; service: InstanceService; commands: InstanceCommands; config: Config; integrations: Integrations | null; logs: LogService | null; billing: BillingService | null; mailer?: Mailer | null; captcha?: CaptchaVerifier | null; ai?: AiAccountService | null; router?: Pick<RouterProvisioner, 'restore'> | null; mobileAccess?: MobileAccessService | null }): void {
   const { service, commands, config } = deps;
   const { prisma } = deps.customer;
-  const allowed = new Set(config.betaAllowedEmails);
   const admins = new Set(config.adminEmails);
-  // Invited means listed in BETA_ALLOWED_EMAILS or holding an active BetaInvite row.
-  const isInvitedEmail = async (email: string): Promise<boolean> => allowed.has(email.toLowerCase()) || (await isInvited(prisma, email));
-  // With email configured the platform invites people already waiting, so a freed slot is theirs before a visitor's.
-  const queueFirst = config.mail !== null;
   app.register(async (api) => {
     // Auth first so the rate limit below can key on the user. Token verification is local and cheap;
     // brute-forcing credentials is Supabase's job to limit, not ours.
@@ -80,15 +74,11 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     // Resource limits, plus the monthly price once the operator has set one (null: not for sale, PRD 5.2).
     api.get('/plans', async (req) => {
       // Every active plan is listed for everyone; `available` says whether this account can take it now (the dashboard
-      // shows the others as out of stock). A plan without a price is the free beta preview plan: available to invited
-      // accounts, and to everyone else only while free slots remain. Priced plans are available to everyone unless the
-      // launch switch (PAID_CHECKOUT_OPEN) is off or their stock (set by an admin) is used up, for invited accounts too.
+      // shows the others as out of stock). The unpriced plan is Starter Free: available while free slots remain, subject
+      // to its trial eligibility. Priced plans are available when checkout is open and their stock is not used up.
       // POST /instances and checkout enforce the same rules.
-      const email = principalOf(req).email;
-      const invited = await isInvitedEmail(email);
-      const freeOpen = invited || (config.freeBetaSlots > 0
-        && ((await freeBetaRemaining(prisma, config.freeBetaSlots, { queueFirst })) > 0 || (await hasActiveInvite(prisma, email, new Date()))));
-      const paidOpen = invited || config.paidCheckoutOpen;
+      const freeOpen = config.freeBetaSlots > 0 && (await freeBetaRemaining(prisma, config.freeBetaSlots)) > 0;
+      const paidOpen = config.paidCheckoutOpen;
       const rows = await prisma.plan.findMany({
         where: { active: true },
         orderBy: [{ cpuMillis: 'asc' }, { slug: 'asc' }],
@@ -117,19 +107,18 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const key = idempotencyKey.parse(req.headers['idempotency-key']);
       const body = customerCreateBody.parse(req.body);
       // Paid instances are created by the billing flow after a verified payment. Only an admin (ADMIN_EMAILS) may create one
-      // here directly, for testing; an invited account may not, or it would get a paid plan without paying.
+      // here directly, for testing; a customer may not, or they would get a paid plan without paying.
       const plan = isUuid(body.planId) ? await prisma.plan.findUnique({ where: { id: body.planId } }) : null;
       if (plan && plan.monthlyPriceIdr !== null && !admins.has(p.email.toLowerCase())) {
         throw new ForbiddenError('Paid plans are created through checkout', 'provisioning_not_enabled');
       }
-      // Invited accounts skip the free slots. Everyone else may take only the free plan, and only while free slots remain.
-      if (!(await isInvitedEmail(p.email))) {
-        if (!plan || config.freeBetaSlots <= 0) {
-          throw new ForbiddenError('Instance creation is not enabled for this account yet', 'provisioning_not_enabled');
+      // Normal customers may take Starter Free while slots remain. Waitlist invitations no longer gate onboarding.
+      if (plan && plan.monthlyPriceIdr === null) {
+        if (config.freeBetaSlots <= 0) {
+          throw new ForbiddenError('The free plan is not open right now', 'provisioning_not_enabled');
         }
         const replay = await prisma.instance.findFirst({ where: { tenantId: p.tenantId, idempotencyKey: key }, select: { id: true } });
-        // An open waiting-list invitation holds a slot for exactly this person, so it never meets `beta_full`.
-        if (!replay && (await freeBetaRemaining(prisma, config.freeBetaSlots, { queueFirst })) <= 0 && !(await hasActiveInvite(prisma, p.email, new Date()))) throw new BetaFullError();
+        if (!replay && (await freeBetaRemaining(prisma, config.freeBetaSlots)) <= 0) throw new BetaFullError();
       }
       // Whole-server cap. A replay of a creation that already exists is not a new instance and is never refused.
       // Fleet mode checks this atomically inside `createPlaced` under the placement lock.
@@ -148,7 +137,6 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
         ...(model ? { model } : {}),
         ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
-        ...(deps.customer.fleet && config.freeBetaSlots > 0 ? { waitlistEmail: p.email } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
       });
       // The person now holds a free instance: stop counting them as waiting or invited.
@@ -204,10 +192,10 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     });
 
     // A production deployment on the SumoPod sandbox takes no real money, so a sandbox "payment" would hand out a
-    // free instance. Until SUMOPOD_ENV is production, only invited beta users may start a purchase.
+    // free instance. Until SUMOPOD_ENV is production, checkout stays closed except for admins testing the flow.
     const sandboxOnly = config.nodeEnv === 'production' && config.billing?.sumopod.env === 'sandbox';
     const payGate = async (email: string): Promise<void> => {
-      if ((sandboxOnly || !config.paidCheckoutOpen) && !(await isInvitedEmail(email))) throw new ForbiddenError('Payments are not open yet', 'billing_not_open');
+      if ((sandboxOnly || !config.paidCheckoutOpen) && !admins.has(email.toLowerCase())) throw new ForbiddenError('Payments are not open yet', 'billing_not_open');
     };
     if (deps.billing) {
       registerBillingRoutes(api, deps.billing, payGate, deps.captcha ?? null, deps.ai ?? null);

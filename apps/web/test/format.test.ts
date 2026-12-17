@@ -11,8 +11,9 @@ import {
 } from "@/lib/admin-format"
 
 describe("customer price", () => {
-  it("shows a plan without a price as free during the beta", () => {
-    expect(formatPriceIdr(null)).toBe("Free during the beta")
+  it("shows a plan without a price as free", () => {
+    expect(formatPriceIdr(null)).toBe("Free")
+    expect(formatPriceIdr(null, "id")).toBe("Gratis")
   })
 })
 

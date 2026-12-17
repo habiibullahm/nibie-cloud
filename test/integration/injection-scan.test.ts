@@ -43,7 +43,7 @@ function app() {
   });
   return buildServer({
     service, logger: silentLogger,
-    config: testConfig(IMAGE, TEST_MASTER_KEY, { betaAllowedEmails: [CUSTOMER], adminEmails: [ADMIN] }),
+    config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 1, adminEmails: [ADMIN] }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
     admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }) },
   });

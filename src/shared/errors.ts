@@ -73,7 +73,7 @@ export class ForbiddenError extends AppError {
 
 export class BetaFullError extends AppError {
   constructor() {
-    super('The free beta preview is full. Join the waiting list on the website.', 409, 'beta_full');
+    super('The free plan is full right now. Try again later or choose a paid plan.', 409, 'beta_full');
   }
 }
 

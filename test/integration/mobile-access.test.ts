@@ -38,14 +38,20 @@ async function fixture(allowedEmails: string[] = [], extra: Partial<ConstructorP
   return { id, tenantId: tenant.id, other: other.id, service, restart, expire: () => { time += PROVISION_TIMEOUT_MS + 1; } };
 }
 
-it('denies other tenants and an empty rollout list, even for a valid instance ID', async () => {
+it('allows every eligible owner with an empty rollout list and still denies other tenants', async () => {
   const { id, other, service } = await fixture();
-  expect(service.allows('owner@example.test')).toBe(false);
+  expect(service.allows('owner@example.test')).toBe(true);
   for (const operation of [service.get, service.enable, service.disable]) {
     await expect(operation.call(service, other, id)).rejects.toThrow('Instance not found');
   }
   await expect(service.setClient(other, id, 'agent:foreign')).rejects.toThrow('Instance not found');
   expect(await prisma.mobileAccess.count()).toBe(0);
+});
+
+it('keeps an optional rollout allowlist when one is configured', async () => {
+  const { service } = await fixture(['owner@example.test']);
+  expect(service.allows('Owner@Example.Test')).toBe(true);
+  expect(service.allows('other@example.test')).toBe(false);
 });
 
 it('serializes duplicate enables, recovers an interrupted restart and never promotes an unverified owner', async () => {

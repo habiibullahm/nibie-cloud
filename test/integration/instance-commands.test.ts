@@ -140,7 +140,7 @@ describe('InstanceCommands', () => {
       const commands = queued();
       const app = buildServer({
         service, commands, logger: silentLogger,
-        config: testConfig(IMAGE, TEST_MASTER_KEY, { betaAllowedEmails: ['a@example.test'] }),
+        config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 1 }),
         customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
       });
       const headers = { authorization: `Bearer ${await auth.signToken({ sub: randomUUID(), email: 'a@example.test' })}` };

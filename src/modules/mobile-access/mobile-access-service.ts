@@ -69,9 +69,10 @@ export class MobileAccessService {
     this.now = d.now ?? (() => new Date());
   }
 
-  /** Rollout allowlist (MOBILE_ACCESS_ALLOWED_EMAILS); empty denies everyone. */
+  /** Optional rollout allowlist; empty allows every eligible owner. */
   allows(email: string): boolean {
-    return this.d.cfg.allowedEmails.includes(email.toLowerCase());
+    const allowed = this.d.cfg.allowedEmails;
+    return allowed.length === 0 || allowed.includes(email.toLowerCase());
   }
 
   async isOwner(userId: string, tenantId: string): Promise<boolean> {

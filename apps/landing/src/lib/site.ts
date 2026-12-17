@@ -22,7 +22,7 @@ export const SITE = {
   registerUrl: `${DASHBOARD}/register`,
   docsUrl: "/docs",
   /** Date shown on the legal pages. Update it whenever their text changes. */
-  legalUpdated: "6 Desember 2026",
+  legalUpdated: "17 Desember 2026",
 } as const
 
 /**
@@ -88,12 +88,12 @@ export function parseBetaSlots(body: unknown): BetaSlots | null {
   return { total, remaining }
 }
 
-/** Pre-filled email body for an access request, so the owner gets what is needed to pick the free beta users. */
+/** Pre-filled email body for an access or onboarding question. */
 export const ACCESS_REQUEST_BODY = [
-  "Halo Nibie Cloud, saya mau ikut beta preview gratis.",
+  "Halo Nibie Cloud,",
   "",
   "Nama:",
-  "Email yang mau didaftarkan:",
+  "Email akun:",
   "Agent Hermes mau dipakai untuk apa:",
 ].join("\n")
 

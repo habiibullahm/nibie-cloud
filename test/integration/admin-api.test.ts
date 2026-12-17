@@ -26,7 +26,7 @@ function app(cfg: Partial<Config> = {}) {
   const service = new InstanceService({ prisma, runtime: new FakeRuntime(), image: IMAGE, production: false, logger: silentLogger, masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off' });
   return buildServer({
     service, logger: silentLogger,
-    config: testConfig(IMAGE, TEST_MASTER_KEY, { adminEmails: [BOSS], betaAllowedEmails: ['alice@example.test'], ...cfg }),
+    config: testConfig(IMAGE, TEST_MASTER_KEY, { adminEmails: [BOSS], freeBetaSlots: 1, ...cfg }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
     admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }) },
   });

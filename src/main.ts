@@ -33,7 +33,6 @@ import { BillingService } from './modules/billing/billing-service.js';
 import { BillingTick } from './modules/billing/billing-tick.js';
 import { createSumoPodClient } from './modules/billing/sumopod-client.js';
 import { createMailer } from './modules/billing/mailer.js';
-import { WaitlistInviter } from './modules/waitlist/waitlist-inviter.js';
 import { createTurnstileVerifier } from './modules/waitlist/turnstile.js';
 import { Reconciler } from './modules/instances/reconciler.js';
 import { AlertScanner } from './modules/ops/alert-scanner.js';
@@ -154,13 +153,11 @@ const billingTick = billing
       autoRenew: config.walletEnabled === true && config.walletAutoRenew === true,
     })
   : null;
-// Automatic waiting list: invites the oldest waiting entry whenever a free beta slot opens. Needs the free slots and email.
-const waitlistInviter = customer && config.freeBetaSlots > 0
-  ? new WaitlistInviter({ prisma, mailer, logger, slots: config.freeBetaSlots, placement, trialDays: config.freeTrialDays, retentionDays: config.freeRetentionDays, registerUrl: `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/register` })
-  : null;
-// Captcha on the public waiting-list form (the same Turnstile widget as the dashboard sign-up).
+// Public waitlist invitations are retired for the official launch. Existing WaitlistEntry rows stay in the
+// database for history, but the inviter no longer runs and onboarding no longer waits for an invitation.
+// Captcha on public forms (the same Turnstile widget as the dashboard sign-up).
 const captcha = config.turnstileSecret ? createTurnstileVerifier({ secret: config.turnstileSecret }) : null;
-logger.info({ waitlist: waitlistInviter !== null, mail: mailer.enabled, captcha: captcha !== null }, 'waiting list');
+logger.info({ mail: mailer.enabled, captcha: captcha !== null }, 'public forms');
 logger.info({ billing: billing !== null, mail: mailer.enabled, walletAutoRenew: config.walletEnabled === true && config.walletAutoRenew === true, invoiceExpiryMinutes: config.invoiceExpiryMinutes }, 'billing');
 // The admin API exists only when a Supabase project is configured: it authenticates the same tokens
 // the customer API does. An empty ADMIN_EMAILS opens it to nobody (fail closed).
@@ -202,7 +199,6 @@ if (config.redisUrl && queue) {
       await reconciler.reconcileAll();
       await router?.runNewFree();
       await billingTick?.run();
-      await waitlistInviter?.run();
       await alertScanner.run();
     },
   };
@@ -215,8 +211,6 @@ if (config.redisUrl && queue) {
   const stopRec = reconciler.start(15_000);
   const billingTimer = billingTick ? setInterval(() => void billingTick.run(), 60_000) : null;
   billingTimer?.unref();
-  const waitlistTimer = waitlistInviter ? setInterval(() => void waitlistInviter.run(), 60_000) : null;
-  waitlistTimer?.unref();
   const alertTimer = setInterval(() => void alertScanner.run(), 60_000);
   alertTimer.unref();
   const routerTimer = router ? setInterval(() => void router.runNewFree(), 15_000) : null;
@@ -224,7 +218,6 @@ if (config.redisUrl && queue) {
   stopReconciler = () => {
     if (routerTimer) clearInterval(routerTimer);
     if (billingTimer) clearInterval(billingTimer);
-    if (waitlistTimer) clearInterval(waitlistTimer);
     clearInterval(alertTimer);
     return stopRec();
   };

@@ -1,13 +1,11 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { ctaHref, freeBetaOpen, freeTrialDays, signupOpen, SITE, trialLabel } from "@/lib/site"
-import { FreeBetaBadgeText, FreeBetaCta } from "@/components/site/free-beta"
+import { ctaHref, freeTrialDays, signupOpen, SITE, trialLabel } from "@/lib/site"
 
 /** `trialDays` is the free trial length from the build variable; 0 leaves the badge and the buttons as they were. */
 export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
   const open = signupOpen()
   const trial = trialLabel(trialDays)
-  const freeBeta = freeBetaOpen() && !open
   const docsButton = (
     <Button asChild variant="outline">
       <a href={SITE.docsUrl}>Baca dokumentasi</a>
@@ -20,7 +18,7 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
         <div className="min-w-0">
           <Badge className="hc-rise">
             <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
-            {trial && !freeBeta ? trial : open ? "Beta terbuka" : freeBeta ? <FreeBetaBadgeText trialDays={trialDays} /> : "Beta gratis · slot terbatas"}
+            {trial ?? "Webapp + Hermes Mobile"}
           </Badge>
           <h1 className="type-display hc-rise hc-rise-1 mt-4">Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
@@ -29,16 +27,10 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
             tetap tersedia sebagai integrasi opsional. Tanpa VPS, tanpa Docker, tanpa perawatan.
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
-            {freeBeta ? (
-              <FreeBetaCta trialDays={trialDays}>{docsButton}</FreeBetaCta>
-            ) : (
-              <>
-                <Button asChild>
-                  <a href={ctaHref("Minta akses beta Nibie Cloud", open)}>{open ? "Daftar dan pilih paket" : "Minta akses beta"}</a>
-                </Button>
-                {docsButton}
-              </>
-            )}
+            <Button asChild>
+              <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Daftar sekarang" : "Hubungi kami"}</a>
+            </Button>
+            {docsButton}
           </div>
           <ul className="hc-rise hc-rise-4 mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
             <li>1 container per pelanggan</li>

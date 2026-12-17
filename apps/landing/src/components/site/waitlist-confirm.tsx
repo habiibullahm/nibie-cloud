@@ -54,9 +54,9 @@ export function WaitlistConfirm() {
         role="status"
         className="max-w-[62ch] rounded-md border bg-card p-6 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <p className="type-label">Email terkonfirmasi, kamu sudah masuk antrean</p>
+        <p className="type-label">Email terkonfirmasi</p>
         <p className="mt-2 text-muted-foreground">
-          Saat slot gratis kosong, kami kirim undangan ke alamat ini sesuai urutan. Setelah undangan datang, daftar dengan email yang sama dalam 48 jam.
+          Terima kasih. Kami akan menghubungi alamat ini lewat email bila ada informasi terbaru.
         </p>
       </div>
     )
@@ -65,7 +65,7 @@ export function WaitlistConfirm() {
   if (token === null || !url) {
     return (
       <p role="alert" className="max-w-[62ch] text-muted-foreground">
-        Tautan ini tidak lengkap. Buka lagi tautan dari email konfirmasi, atau isi formulir daftar tunggu di beranda untuk tautan baru.
+        Tautan ini tidak lengkap. Buka lagi tautan dari email konfirmasi.
       </p>
     )
   }
@@ -73,7 +73,7 @@ export function WaitlistConfirm() {
   return (
     <div className="grid max-w-[62ch] gap-4">
       <p className="text-muted-foreground">
-        Tekan Konfirmasi untuk memastikan alamat email ini milikmu. Setelah itu kamu masuk antrean beta gratis.
+        Tekan Konfirmasi untuk memastikan alamat email ini milikmu.
       </p>
       {/* Foreground color, not the destructive token (below 4.5:1 for small text); the icon and "Gagal:" carry the meaning. */}
       <p

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
-import { BETA_USERS, FIRST_MONTH_PLANS, creditText, formatIdr } from "@/lib/plans"
+import { FIRST_MONTH_PLANS, creditText, formatIdr } from "@/lib/plans"
 import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
@@ -23,7 +23,7 @@ export default function SyaratLayananPage() {
           <p>
             {SITE.name} dioperasikan oleh {SITE.operator} (&ldquo;kami&rdquo;). Kami menyediakan hosting terkelola untuk
             agent AI Hermes: satu container terisolasi dan satu volume penyimpanan untuk setiap pelanggan, beserta
-            dashboard untuk mengelolanya. Layanan ini berada dalam tahap <strong>beta undangan</strong>.
+            dashboard untuk mengelolanya. Layanan ini adalah layanan hosting terkelola berlangganan.
           </p>
         </section>
         <section>
@@ -31,7 +31,7 @@ export default function SyaratLayananPage() {
           <ul>
             <li>Kamu wajib memberikan email yang aktif dan menjaga kerahasiaan akunmu.</li>
             <li>Kamu bertanggung jawab atas semua aktivitas yang terjadi lewat akunmu dan instance miliknya.</li>
-            <li>Akses beta dapat diberikan, ditolak, atau dicabut oleh kami.</li>
+            <li>Akun dapat ditangguhkan atau ditutup bila melanggar Syarat Layanan ini.</li>
           </ul>
         </section>
         <section>
@@ -42,7 +42,7 @@ export default function SyaratLayananPage() {
               halaman <a href="/harga">Harga</a>.
             </li>
             <li>
-              Harga beta berlaku hanya untuk pengguna beta ({BETA_USERS} pengguna pertama). Setelah beta, harga normal berlaku.
+              Harga yang berlaku adalah harga yang tercantum di halaman <a href="/harga">Harga</a> pada saat pembelian.
             </li>
             {FIRST_MONTH_PLANS.length > 0 ? (
               <li>
@@ -130,15 +130,14 @@ export default function SyaratLayananPage() {
               bot yang kamu masukkan.
             </li>
             <li>
-              Fitur backup masih dalam pengembangan. Selama beta, jangan menyimpan satu-satunya salinan data penting di
-              instance.
+              Fitur backup masih dalam pengembangan. Jangan menyimpan satu-satunya salinan data penting di instance.
             </li>
           </ul>
         </section>
         <section>
           <h2>7. Ketersediaan</h2>
           <p>
-            Layanan beta diberikan sebagaimana adanya, tanpa jaminan ketersediaan tertentu. Kami dapat melakukan
+            Layanan disediakan sebagaimana adanya, tanpa jaminan ketersediaan tertentu. Kami dapat melakukan
             pemeliharaan, dan dapat menyampaikan pemberitahuan lewat dashboard atau email.
           </p>
         </section>

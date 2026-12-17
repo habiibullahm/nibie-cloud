@@ -67,8 +67,8 @@ export const ID: Record<string, string> = {
   // Billing page
     "your subscriptions": "langganan kamu",
   "No subscriptions yet": "Belum ada langganan",
-  "Free beta instances have nothing to pay. A paid plan shows up here after you order it.":
-    "Instance free beta tidak perlu dibayar. Plan berbayar muncul di sini setelah kamu memesannya.",
+  "Free instances have nothing to pay. A paid plan shows up here after you order it.":
+    "Instance gratis tidak perlu dibayar. Plan berbayar muncul di sini setelah kamu memesannya.",
   Instance: "Instance",
   Status: "Status",
   Period: "Periode",
@@ -257,8 +257,8 @@ export const ID: Record<string, string> = {
   "All regions are full right now. Try again later.": "Semua region sedang penuh. Coba lagi nanti.",
   Plan: "Plan",
   "No plan is open for your account": "Belum ada plan yang terbuka untuk akunmu",
-  "Every plan is out of stock for your account right now. Ask for beta access on":
-    "Semua plan sedang habis untuk akunmu. Minta akses beta di",
+  "Every plan is out of stock for your account right now. Try again later or contact support.":
+    "Semua plan sedang habis untuk akunmu saat ini. Coba lagi nanti atau hubungi bantuan.",
   "and we will email you when a plan opens for you.": "dan kami akan mengirim email saat ada plan yang terbuka untukmu.",
   "Out of stock": "Habis",
   "per month": "per bulan",
@@ -294,7 +294,7 @@ export const ID: Record<string, string> = {
   "AI credit": "Kredit AI",
   "US${amount} with every paid period": "US${amount} setiap periode yang dibayar",
   "Pay with QRIS": "Bayar lewat QRIS",
-  "Free during the beta": "Gratis selama beta",
+  "Free plan": "Paket gratis",
   "You pay by QRIS on the SumoPod payment page. Your instance is created after the payment is confirmed, usually within a minute.":
     "Kamu bayar dengan QRIS di halaman pembayaran SumoPod. Instance dibuat setelah pembayaran dikonfirmasi, biasanya dalam semenit.",
   "There is nothing to pay. Deploying starts provisioning right away.":
@@ -323,7 +323,7 @@ export const ID: Record<string, string> = {
   "Saving…": "Menyimpan…",
   "Set a password": "Buat kata sandi",
   "Orders and payments": "Pesanan dan pembayaran",
-  "Paid plans only. Free beta instances have no orders.": "Hanya plan berbayar. Instance beta gratis tidak punya pesanan.",
+  "Paid plans only. Free instances have no orders.": "Hanya plan berbayar. Instance gratis tidak punya pesanan.",
   "No orders yet.": "Belum ada pesanan.",
   "{amount}, paid {date}": "{amount}, dibayar {date}",
   "{amount}, waiting for payment": "{amount}, menunggu pembayaran",
@@ -510,7 +510,7 @@ export const ID: Record<string, string> = {
   "It may have been deleted, or the link is wrong.": "Mungkin sudah dihapus, atau tautannya salah.",
   "Back to instances": "Kembali ke daftar instance",
   "monthly": "bulanan",
-  "Not available in the beta yet": "Belum tersedia selama beta",
+  "Not available yet": "Belum tersedia",
   "This section is still being built. Overview, Logs, Configuration and Upgrade & renew work today.": "Bagian ini masih dibangun. Ringkasan, Log, Konfigurasi, dan Upgrade & perpanjang sudah bisa dipakai.",
   "Back to overview": "Kembali ke ringkasan",
   "All instances": "Semua instance",
@@ -576,9 +576,9 @@ export const ID: Record<string, string> = {
   "{plan} costs {price} per month.": "{plan} harganya {price} per bulan.",
   "Keep it running": "Tetap jalankan",
   "Continue with {plan}": "Lanjutkan dengan {plan}",
-  "Free beta instance": "Instance beta gratis",
-  "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your connections.": "Instance ini memakai beta gratis. Upgrade ke paket berbayar agar tetap berjalan setelah beta, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan koneksimu.",
-  "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your Telegram bot.": "Instance ini memakai beta gratis. Upgrade ke paket berbayar agar tetap berjalan setelah beta, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan bot Telegram kamu.",
+  "Starter Free instance": "Instance Starter Free",
+  "This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.": "Instance ini memakai Starter Free. Upgrade ke paket berbayar agar tetap berjalan setelah uji coba gratis, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan koneksimu.",
+  "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your Telegram bot.": "Instance ini memakai Starter Free. Upgrade ke paket berbayar agar tetap berjalan setelah uji coba gratis, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan bot Telegram kamu.",
   "Upgrade to {plan} is waiting for payment": "Upgrade ke {plan} menunggu pembayaran",
   "Finish the payment to apply the new plan. This page updates by itself once it is paid.": "Selesaikan pembayaran untuk menerapkan paket baru. Halaman ini diperbarui sendiri setelah dibayar.",
   "Finish the payment before {until} to apply the new plan. This page updates by itself once it is paid.": "Selesaikan pembayaran sebelum {until} untuk menerapkan paket baru. Halaman ini diperbarui sendiri setelah dibayar.",
@@ -592,7 +592,6 @@ export const ID: Record<string, string> = {
   "{price} per 30 days": "{price} per 30 hari",
   "First month {promo}, then {price} per month": "Bulan pertama {promo}, lalu {price} per bulan",
   "includes US${amount} AI credit every month": "termasuk kredit AI US${amount} setiap bulan",
-  "Not available yet": "Belum tersedia",
   "Upgrade to {plan} from balance": "Upgrade ke {plan} dari saldo",
   "Upgrade to {plan}": "Upgrade ke {plan}",
   "This instance runs in Singapore. Paid plans run in Jakarta. Contact support to move it first.":

@@ -71,7 +71,7 @@ export function BillingView() {
         <EmptyState
           icon={<CreditCard aria-hidden="true" />}
           title={t("No subscriptions yet")}
-          description={t("Free beta instances have nothing to pay. A paid plan shows up here after you order it.")}
+          description={t("Free instances have nothing to pay. A paid plan shows up here after you order it.")}
           action={
             <Button asChild>
               <Link href="/deploy">{t("Deploy")}</Link>

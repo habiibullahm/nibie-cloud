@@ -1,57 +1,122 @@
 ---
 title: Web & Mobile
-description: Buka agen Hermes dari Webapp resmi atau aplikasi Hermes Mobile, dengan Telegram tetap opsional.
+description: Panduan langkah demi langkah membuka agen Hermes di Webapp resmi dan aplikasi Hermes Mobile, cocok untuk pengguna non-teknis.
 ---
 
-Webapp resmi Hermes dan aplikasi **Hermes Mobile** adalah cara utama memakai agenmu. Telegram tetap tersedia sebagai
-integrasi opsional; kamu tidak perlu membuat bot Telegram untuk mulai memakai Hermes.
+Hermes Webapp dan aplikasi resmi **Hermes Mobile** adalah cara utama memakai agenmu. Kamu tidak perlu membuat bot
+Telegram untuk mulai memakai Hermes; Telegram tetap tersedia sebagai integrasi opsional di bagian bawah panduan ini.
 
-## Aktifkan Web & Mobile Access
+<Callout type="info" title="Yang kamu butuhkan">
+- Instance Nibie Cloud berstatus **Active**.
+- Akun Nous pribadi (akun yang sama untuk mendaftarkan Dashboard dan login ke Hermes).
+- Browser di komputer atau HP. Kamu **tidak** perlu memasukkan kata sandi atau token Nous ke dashboard Nibie Cloud.
+</Callout>
 
-1. Buka instance di dashboard, lalu pada kartu **Web & Mobile Access** klik **Aktifkan Web & Mobile Access**.
-2. Buka [Nous Portal Local Dashboards](https://portal.nousresearch.com/local-dashboards) dengan akun Nous pribadimu.
-3. Pilih **Register Dashboard**, isi nama, dan pastikan aksesnya personal hanya untuk akunmu.
-4. Salin URL callback dari dashboard Nibie Cloud ke **Base URL** di Nous Portal, lalu simpan.
-5. Salin **Client ID** berawalan `agent:` dari Nous Portal ke dashboard Nibie Cloud, lalu klik **Simpan dan mulai ulang**.
+<Callout type="warn" title="Penting: Base URL berbeda dengan Callback URL">
+Di kartu **Web & Mobile Access**, salin **Base URL** (contoh: `https://agent-abcdefghijk2.nibie.app`) dan tempel ke kolom **Base URL** di Nous Portal.
+Nous Portal otomatis menambahkan `/auth/callback` sendiri. **Jangan** menempel Callback URL lengkap
+(`https://agent-abcdefghijk2.nibie.app/auth/callback`) ke kolom Base URL, karena Portal akan menambahkan
+`/auth/callback` dua kali.
+</Callout>
 
-![Registrasi Dashboard personal di Nous Portal](/mobile/portal-personal.png)
+## 1. Aktifkan Web & Mobile Access
 
-## Verifikasi kepemilikan
+1. Buka instance di dashboard Nibie Cloud.
+2. Pada kartu **Web & Mobile Access**, klik **Aktifkan Web & Mobile Access**.
+3. Tunggu sampai muncul **Base URL** dan formulir **Client ID**. Jangan menutup halaman ini.
+4. Butuh bantuan kapan saja? Klik tautan **Panduan Setup** di kartu tersebut untuk membuka halaman ini.
 
-1. Klik **1. Verifikasi kepemilikan Nous**, lalu login dengan akun Nous yang sama di browser.
-2. Setelah kembali ke dashboard, klik **2. Konfirmasi & aktifkan**.
-3. Alamat Webapp HTTPS akan muncul setelah verifikasi selesai.
+## 2. Daftarkan Dashboard di Nous Portal
 
-Jangan pernah mengirim token atau kata sandi Nous ke chat, tiket bantuan, atau dashboard.
+1. Buka [Nous Portal Local Dashboards](https://portal.nousresearch.com/local-dashboards) dengan **akun Nous pribadimu**.
+2. Klik **Register Dashboard**.
+3. Isi **Dashboard Name**, misalnya `Nibie Cloud - <nama agenmu>`, lalu klik **Register**.
 
-## Buka Webapp dan Hermes Mobile
+![Formulir Register Dashboard di Nous Portal](/mobile/portal-register.png)
 
-- **Webapp:** klik **Buka Webapp** di kartu Web & Mobile Access, lalu login dengan akun Nous pemilik agen.
-- **Hermes Mobile:** pasang aplikasi resmi Hermes Agent, pilih **Connect to a Self-Hosted Server** → **Direct**, masukkan alamat HTTPS tanpa garis miring, `#`, atau parameter, biarkan **Method** di **Browser**, lalu ketuk **Connect**.
+4. Pada baris Dashboard yang baru dibuat, klik ikon **Settings** (gerigi).
+5. Di bagian **Who can access**, pastikan tertulis **Only you. This is a personal account - sign-in is limited to you.**
+   Jangan memakai akun tim atau akun bersama.
+
+![Bagian Who can access menampilkan akses personal Only you](/mobile/portal-personal.png)
+
+6. Di kolom **BASE URL**, tempel **Base URL** dari kartu Web & Mobile Access di dashboard Nibie Cloud.
+   Portal menambahkan `/auth/callback` otomatis. Klik **SAVE**.
+   Setelah disimpan, nilai yang tampil di Portal adalah Callback URL lengkap (`https://.../auth/callback`); ini normal.
+
+## 3. Salin Client ID ke dashboard Nibie Cloud
+
+1. Tutup jendela Settings, lalu lihat baris Dashboard di tabel Nous Portal.
+2. Salin **OAuth client ID** yang berawalan `agent:` (gunakan tombol salin atau blok teksnya).
+
+![OAuth client ID berawalan agent: pada tabel Local Dashboards](/mobile/portal-client-id.png)
+
+3. Kembali ke dashboard Nibie Cloud, tempel di kolom **Client ID dari Nous Portal**.
+4. Klik **Simpan dan mulai ulang**. Agen akan dimulai ulang sebentar dan status berubah menjadi siap verifikasi.
+5. Jangan memasukkan token, kata sandi, atau kode rahasia Nous di kolom mana pun di Nibie Cloud.
+
+## 4. Verifikasi kepemilikan Nous
+
+1. Setelah agen selesai dimulai ulang, klik **1. Verifikasi kepemilikan Nous**.
+2. Browser akan membuka halaman verifikasi di alamat agen, lalu melanjutkan ke Nous Portal.
+3. Login dengan **akun Nous yang sama** dengan pendaftar Dashboard di atas, lalu setujui permintaan akses bila muncul.
+4. Setelah kembali ke dashboard Nibie Cloud, klik **2. Konfirmasi & aktifkan** di browser yang sama.
+5. Jika berhasil, kartu menampilkan **Akses siap** dan tombol utama **Buka Hermes Webapp**.
+
+> Verifikasi hanya berlaku 5 menit. Jika terputus, kedaluwarsa, atau muncul **Akses ditolak**, ulangi dari tombol
+> **1. Verifikasi kepemilikan Nous**.
+
+## 5. Buka Hermes Webapp terlebih dahulu
+
+1. Klik tombol utama **Buka Hermes Webapp** di kartu Web & Mobile Access.
+2. Bila diminta login, masuk dengan akun Nous pemilik agen.
+3. Tunggu sampai Hermes siap (bukan lagi "Waking up"), lalu kirim pesan singkat, misalnya `Halo, balas singkat.`
+4. Balasan AI memakai provider yang sudah diatur (NibieRouter atau BYOK). Biaya inference AI ditagih terpisah.
 
 ![Hermes Webapp terbuka](/mobile/webapp-welcome.png)
 
-## Kirim pesan pertama
-
-Kirim pesan singkat dari Webapp atau Hermes Mobile. Balasan AI muncul menggunakan provider yang sudah diatur
-(NibieRouter atau BYOK). Riwayat tetap tersimpan setelah refresh dan restart instance.
-
 ![Balasan AI di Hermes Webapp](/mobile/webapp-reply.png)
 
-## Nonaktifkan akses
+Riwayat percakapan tetap tersimpan setelah refresh browser dan setelah instance dimulai ulang.
+
+## 6. Hubungkan Hermes Mobile
+
+1. Pasang aplikasi resmi **Hermes Agent by Nous Research** dari App Store atau Google Play.
+2. Pilih **Connect to a Self-Hosted Server**, lalu pilih **Direct**.
+3. Tempel URL HTTPS dari kartu Web & Mobile Access **persis seperti yang tampil**: tanpa garis miring di akhir,
+   tanpa `#`, dan tanpa parameter tambahan.
+4. Biarkan **Method** di **Browser**, lalu ketuk **Connect**.
+5. Login dengan akun Nous pemilik agen. Akun Nous lain akan ditolak oleh registrasi Dashboard personal ini.
+6. Kirim pesan singkat dan pastikan agen membalas.
+
+## 7. Pemulihan masalah umum
+
+| Yang kamu lihat | Yang perlu dilakukan |
+| --- | --- |
+| Nous Portal menolak Base URL atau login berputar-putar | Pastikan kolom **Base URL** hanya berisi alamat awal, misalnya `https://agent-xxxx.nibie.app`, tanpa `/auth/callback`. Hapus `/auth/callback` bila terlanjur ditempel, lalu klik **SAVE**. |
+| Muncul **Akses ditolak** atau verifikasi kedaluwarsa | Klik **1. Verifikasi kepemilikan Nous** lagi, selesaikan login dalam 5 menit, lalu klik **2. Konfirmasi & aktifkan**. |
+| Login Nous memakai akun yang salah | Keluar dari Nous Portal, lalu masuk dengan akun pribadi yang mendaftarkan Dashboard dan memilih akses **Only you**. |
+| Client ID ditolak saat disimpan | Salin ulang seluruh teks yang berawalan `agent:` tanpa spasi, tempel, lalu klik **Simpan dan mulai ulang**. Tunggu agen selesai restart. |
+| Webapp kosong, "Backend offline", atau belum terbuka | Pastikan instance berstatus **Active** di dashboard. Tunggu agen selesai dimulai ulang, lalu muat ulang halaman Webapp. |
+| Hermes Mobile gagal terhubung | Gunakan URL HTTPS tanpa garis miring di akhir, `#`, atau parameter; pilih **Direct**; biarkan **Method** di **Browser**; login dengan akun Nous yang sama. |
+| Akun Nous lain ditolak | Itu memang disengaja: registrasi Dashboard bersifat personal. Gunakan akun yang mendaftarkan Dashboard. |
+| Masih belum berhasil | Buka halaman [Bantuan](/bantuan) atau hubungi support lewat dashboard. Jangan pernah mengirim kata sandi atau token Nous. |
+
+## 8. Nonaktifkan akses
 
 Klik **Nonaktifkan akses** di kartu Web & Mobile Access. Akses publik langsung ditolak, binding kepemilikan dihapus,
-dan agen dibuat ulang tanpa Webapp. Kamu bisa mengaktifkannya lagi dengan verifikasi ulang.
+dan agen dibuat ulang tanpa Webapp. Untuk mengaktifkan lagi, ulangi verifikasi kepemilikan Nous.
 
 ## Telegram opsional
 
 Bila kamu tetap ingin memakai Telegram, buka tab **Telegram (optional)** di Configuration dan ikuti
 [panduan Telegram](/telegram). Koneksi dan token Telegram yang sudah ada tetap berfungsi seperti sebelumnya.
 
-## Batasan
+## Batasan yang perlu diketahui
 
 - Registrasi Dashboard Nous bersifat personal; satu instance untuk satu pemilik Nous.
 - Menghapus registrasi di Nous Portal menghentikan login baru; sesi Hermes yang sudah terbuka tetap berlaku sampai
-  kedaluwarsa atau akses dinonaktifkan dari dashboard.
-- Web & Mobile Access belum tersedia untuk node remote pada rilis beta.
+  kedaluwarsa atau akses dinonaktifkan dari dashboard Nibie Cloud. Gunakan **Nonaktifkan akses** untuk mencabut akses segera.
+- Web & Mobile Access belum tersedia untuk instance di node remote.
 - Biaya hosting tetap Rp25.000/bulan dan Web & Mobile Access termasuk; pemakaian AI ditagih terpisah.
+- Aktivasi Web & Mobile Access tidak membuat API key baru dan tidak mengubah pengaturan NibieRouter atau BYOK.

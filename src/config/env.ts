@@ -186,7 +186,7 @@ const schema = z.object({
   MOBILE_ACCESS_IMAGES: z.preprocess(emptyToUndefined, z.string().optional()),
   /** Shared secret between Caddy's forward_auth lookup and the backend. Required when enabled; never logged. */
   MOBILE_ACCESS_INGRESS_KEY: z.preprocess(emptyToUndefined, z.string().min(24).max(128).optional()),
-  /** Comma-separated emails that may use it while it is rolled out. Empty: no account. */
+  /** Optional rollout allowlist (MOBILE_ACCESS_ALLOWED_EMAILS); empty allows every eligible owner. */
   MOBILE_ACCESS_ALLOWED_EMAILS: z.preprocess(
     emptyToUndefined,
     z.string().refine(
@@ -227,8 +227,8 @@ const schema = z.object({
     ctx.addIssue({ code: 'custom', path: ['SECRETS_KEK'], message: 'required in production' });
   }
   // Web & Mobile Access needs the shared ingress lookup secret, a dashboard return origin and an
-  // explicit image allowlist. Production beta additionally requires a non-empty owner allowlist and
-  // digest-pinned images; everything else stays fail closed.
+  // explicit image allowlist. Production additionally requires digest-pinned images; an empty
+  // owner allowlist means every eligible owner may use it (the optional allowlist remains for staged rollouts).
   if (e.MOBILE_ACCESS_ENABLED === 'true') {
     if (!e.MOBILE_ACCESS_INGRESS_KEY) {
       ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_INGRESS_KEY'], message: 'required when mobile access is enabled' });
@@ -241,9 +241,6 @@ const schema = z.object({
       ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_IMAGES'], message: 'required when mobile access is enabled' });
     }
     if (e.NODE_ENV === 'production') {
-      if (splitList(e.MOBILE_ACCESS_ALLOWED_EMAILS ?? '').length === 0) {
-        ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_ALLOWED_EMAILS'], message: 'required in production while mobile access is enabled' });
-      }
       if (mobileImages.some((image) => !DIGEST_PINNED.test(image))) {
         ctx.addIssue({ code: 'custom', path: ['MOBILE_ACCESS_IMAGES'], message: 'must be digest-pinned images in production' });
       }

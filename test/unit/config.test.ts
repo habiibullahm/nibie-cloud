@@ -608,7 +608,7 @@ describe('Web & Mobile Access config', () => {
     }
   });
 
-  it('requires a non-empty owner allowlist, rejects tag-only images in production and never echoes the ingress key', () => {
+  it('allows an empty owner allowlist in production, rejects tag-only images and never echoes the ingress key', () => {
     const prod = {
       ...base, ...mobile, NODE_ENV: 'production', HERMES_RUNTIME: 'runsc', HERMES_DNS_RESOLVERS: '1.1.1.1',
       HERMES_DISK_QUOTA: 'enforce', HERMES_EGRESS_POLICY: 'enforce', HERMES_CANARY_IMAGE: `alpine@sha256:${'a'.repeat(64)}`,
@@ -616,7 +616,7 @@ describe('Web & Mobile Access config', () => {
       HERMES_IMAGE: `nousresearch/hermes-agent@sha256:${'a'.repeat(64)}`,
     };
     expect(loadConfig(prod).mobileAccess?.images).toHaveLength(1);
-    expect(() => loadConfig({ ...prod, MOBILE_ACCESS_ALLOWED_EMAILS: '' })).toThrow('MOBILE_ACCESS_ALLOWED_EMAILS');
+    expect(loadConfig({ ...prod, MOBILE_ACCESS_ALLOWED_EMAILS: '' }).mobileAccess?.allowedEmails).toEqual([]);
     expect(() => loadConfig({ ...prod, MOBILE_ACCESS_IMAGES: 'nousresearch/hermes-agent:latest' })).toThrow('MOBILE_ACCESS_IMAGES');
     let message = '';
     try {

@@ -5,7 +5,7 @@ import { Section } from "./section"
 const FAQ = [
   {
     q: "Apakah saya perlu punya VPS atau mengerti Docker?",
-    a: "Tidak. Kami menyediakan container dan penyimpanan untuk instance Hermes-mu, dan mengurus operasinya. Kamu bekerja lewat dashboard dan shell di dalam container.",
+    a: "Tidak. Kami menyediakan container dan penyimpanan untuk instance Hermes-mu, dan mengurus operasinya. Kamu bekerja lewat dashboard, Hermes Webapp, atau aplikasi resmi Hermes Mobile; Telegram tersedia sebagai integrasi opsional.",
   },
   {
     q: "Apakah pemakaian AI sudah termasuk di paket?",

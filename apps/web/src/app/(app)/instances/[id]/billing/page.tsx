@@ -227,9 +227,9 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
   return (
     <div className="grid gap-6">
       <Alert>
-        <AlertTitle>{t("Free beta instance")}</AlertTitle>
+        <AlertTitle>{t("Starter Free instance")}</AlertTitle>
         <AlertDescription>
-          {t("This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your connections.")}
+          {t("This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.")}
         </AlertDescription>
       </Alert>
 

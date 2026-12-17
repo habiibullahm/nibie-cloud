@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
   {
     id: "5b0c6a2e-1f1d-4c55-9a7e-0d1f3a000001",
     slug: "starter",
-    name: "Starter",
+    name: "Starter Free",
     cpuMillis: 500,
     memoryMb: 1024,
     storageMb: 5120,
