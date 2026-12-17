@@ -34,7 +34,7 @@ function app(cfg: Partial<Config> = {}, backupMetadataDir?: string, withAi = fal
       { id: 'free-model', name: 'Free', contextLength: null, promptUsdPerM: 0, completionUsdPerM: 0, free: true },
       { id: 'paid-model', name: 'Paid', contextLength: null, promptUsdPerM: 1, completionUsdPerM: 1, free: false },
     ] } }) : null,
-    config: testConfig(IMAGE, TEST_MASTER_KEY, { betaAllowedEmails: [ALICE, BOB], ...cfg }),
+    config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 100, ...cfg }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma, backupMetadataDir },
   });
 }
@@ -193,27 +193,23 @@ describe('customer API', () => {
       // One token per person: each call to user() would otherwise be a new tenant.
       const h1 = await user(STRANGER1);
       const h2 = await user(STRANGER2);
-      const hAlice = await user(ALICE);
       expect(await plansFor(a, STRANGER1)).toEqual(['paid', 'test-small']);
       const key = randomUUID();
       const first = await create(a, h1, undefined, key);
       expect(first.statusCode).toBe(202);
-      // Slots are used: the free plan disappears for strangers and creating on it answers beta_full.
+      // Slots are used: the free plan disappears for everyone and creating on it answers beta_full.
       expect(await plansFor(a, STRANGER2)).toEqual(['paid']);
       const full = await create(a, h2);
       expect(full.statusCode).toBe(409);
       expect(full.json().error.code).toBe('beta_full');
-      // A replay of the stranger's own request is not a new slot.
+      // A replay of the first request is not a new slot.
       expect((await create(a, h1, undefined, key)).statusCode).toBe(202);
-      // Invited accounts are never refused and still see the free plan.
-      expect(await plansFor(a, ALICE)).toEqual(['paid', 'test-small']);
-      const alice = await create(a, hAlice);
-      expect(alice.statusCode).toBe(202);
-      // Invited accounts share the same free slots: deleting only the stranger's instance leaves none free...
+      // There is no invite bypass: another account cannot take a free slot until one is freed.
+      const hAlice = await user(ALICE);
+      expect(await plansFor(a, ALICE)).toEqual(['paid']);
+      expect((await create(a, hAlice)).statusCode).toBe(409);
+      // Deleting the instance frees the slot again.
       await a.inject({ method: 'DELETE', url: `/api/v1/instances/${first.json().instance.id}`, headers: h1 });
-      expect((await create(a, h2)).statusCode).toBe(409);
-      // ...and deleting the invited one too frees the slot again.
-      await a.inject({ method: 'DELETE', url: `/api/v1/instances/${alice.json().instance.id}`, headers: hAlice });
       expect((await create(a, h2)).statusCode).toBe(202);
     });
 
@@ -227,11 +223,11 @@ describe('customer API', () => {
       expect(off.statusCode).toBe(403);
     });
 
-    it('PAID_CHECKOUT_OPEN=false hides the priced plans from strangers only', async () => {
+    it('PAID_CHECKOUT_OPEN=false hides the priced plans from every customer', async () => {
       await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
       const a = app({ freeBetaSlots: 1, paidCheckoutOpen: false });
       expect(await plansFor(a, STRANGER1)).toEqual(['test-small']);
-      expect(await plansFor(a, ALICE)).toEqual(['paid', 'test-small']);
+      expect(await plansFor(a, ALICE)).toEqual(['test-small']);
     });
 
     it('publishes the slot counter without authentication', async () => {
@@ -353,14 +349,15 @@ describe('customer API', () => {
     });
   });
 
-  it('shows the unpriced beta preview plan only to invited accounts', async () => {
+  it('shows the Starter Free plan to every signed-in user while slots remain', async () => {
     await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
-    const slugs = async (email: string) => {
-      const res = await app().inject({ method: 'GET', url: '/api/v1/plans', headers: await user(email) });
+    const slugs = async (a: ReturnType<typeof app>, email: string) => {
+      const res = await a.inject({ method: 'GET', url: '/api/v1/plans', headers: await user(email) });
       return (res.json().plans as Array<{ slug: string; available: boolean }>).filter((p) => p.available).map((p) => p.slug).sort();
     };
-    expect(await slugs(ALICE)).toEqual(['paid', 'test-small']);
-    expect(await slugs('stranger@example.test')).toEqual(['paid']);
+    expect(await slugs(app(), ALICE)).toEqual(['paid', 'test-small']);
+    expect(await slugs(app(), 'stranger@example.test')).toEqual(['paid', 'test-small']);
+    expect(await slugs(app({ freeBetaSlots: 0 }), 'stranger@example.test')).toEqual(['paid']);
   });
 
   it('provisions, lists, reads status and events, restarts, stops, starts and deletes', async () => {
@@ -389,20 +386,20 @@ describe('customer API', () => {
   });
 
   describe('provisioning gate', () => {
-    it('refuses users outside the beta allowlist with 403 provisioning_not_enabled', async () => {
-      const res = await create(app(), await user('stranger@example.test'));
+    it('refuses a free instance when free slots are off with 403 provisioning_not_enabled', async () => {
+      const res = await create(app({ freeBetaSlots: 0 }), await user('stranger@example.test'));
       expect(res.statusCode).toBe(403);
       expect(res.json().error.code).toBe('provisioning_not_enabled');
       expect(await prisma.instance.count()).toBe(0);
     });
 
-    it('fails closed: an empty allowlist lets nobody provision', async () => {
-      const res = await create(app({ betaAllowedEmails: [] }), await user(ALICE));
-      expect(res.statusCode).toBe(403);
+    it('does not require an invitation: any signed-in user may take a free slot', async () => {
+      const res = await create(app({ freeBetaSlots: 1 }), await user('stranger@example.test'));
+      expect(res.statusCode).toBe(202);
     });
 
-    it('matches the allowlist case-insensitively', async () => {
-      const res = await create(app(), await user('Alice@Example.Test'));
+    it('matches emails case-insensitively and keeps working with an empty legacy allowlist', async () => {
+      const res = await create(app({ betaAllowedEmails: [], freeBetaSlots: 1 }), await user('Alice@Example.Test'));
       expect(res.statusCode).toBe(202);
     });
 

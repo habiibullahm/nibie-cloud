@@ -5,13 +5,12 @@ import { signInToken } from "../../support/supabase-admin"
 
 test.use({ storageState: authFile("outsider") })
 
-test("a user outside the beta list is refused with a clear message and gets no container", async ({ page }) => {
+test("a signed-in user without an invitation can open onboarding and choose Starter Free", async ({ page }) => {
   await page.goto("/dashboard/deploy")
+  await expect(page.getByText("Demo small")).toBeVisible()
+  await expect(page.getByText(/No plan is open for your account/)).toHaveCount(0)
   await page.getByLabel("Instance name").fill("e2e-outsider")
-  await page.getByRole("button", { name: "Deploy instance" }).click()
-  await page.getByRole("alertdialog", { name: "Deploy instance?" }).getByRole("button", { name: "Deploy instance" }).click()
-  const alert = page.getByRole("alert").filter({ hasText: "Deployment failed" })
-  await expect(alert).toContainText("not enabled for this account")
+  await expect(page.getByRole("button", { name: "Deploy instance" })).toBeEnabled()
   const token = await signInToken(emailOf("outsider"), required(USER_PASSWORD_VAR))
   expect(await listInstances(token)).toEqual([])
 })

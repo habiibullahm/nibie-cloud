@@ -228,7 +228,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <Card>
       <CardHeader>
         <h1 className="type-h1">{register ? "Create account" : "Sign in"}</h1>
-        <CardDescription>{register ? "Your personal AI agent, hosted for you." : "Welcome back."}</CardDescription>
+        <CardDescription>{register ? "Your personal AI agent on Web, Mobile and Telegram." : "Welcome back."}</CardDescription>
       </CardHeader>
       <form onSubmit={submit}>
         <CardContent className="grid gap-4">

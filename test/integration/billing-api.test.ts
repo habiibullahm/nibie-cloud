@@ -58,49 +58,38 @@ describe('billing API', () => {
   afterAll(() => prisma.$disconnect());
 
   describe('SumoPod sandbox on a production deployment', () => {
-    const sandboxApp = (billing: typeof billingCfg | Record<string, unknown>) => buildServer({
+    const sandboxApp = (billing: typeof billingCfg | Record<string, unknown>, extra: Record<string, unknown> = {}) => buildServer({
       service: env.service, commands: env.commands, logger: silentLogger,
-      config: testConfig('hermes-stub:0.2.0', TEST_MASTER_KEY, { nodeEnv: 'production', betaAllowedEmails: ['invited@example.test'], billing: billing as never, maxInstancesPerTenant: 1 }),
+      config: testConfig('hermes-stub:0.2.0', TEST_MASTER_KEY, { nodeEnv: 'production', betaAllowedEmails: ['invited@example.test'], billing: billing as never, maxInstancesPerTenant: 1, ...extra } as never),
       customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
       billing: env.billing,
     });
 
-    it('lets only invited beta users start a purchase while SumoPod is in sandbox', async () => {
+    it('lets only admins start a purchase while SumoPod is in sandbox', async () => {
       const a = sandboxApp(billingCfg);
-      const refused = await checkout(a, await user('stranger@example.test'));
-      expect(refused.statusCode).toBe(403);
-      expect(refused.json().error.code).toBe('billing_not_open');
+      for (const email of ['stranger@example.test', 'invited@example.test']) {
+        const refused = await checkout(a, await user(email));
+        expect(refused.statusCode).toBe(403);
+        expect(refused.json().error.code).toBe('billing_not_open');
+      }
       expect(await prisma.subscription.count()).toBe(0);
-      expect((await checkout(a, await user('Invited@Example.test'))).statusCode).toBe(201);
+      const admin = sandboxApp(billingCfg, { adminEmails: ['invited@example.test'] });
+      expect((await checkout(admin, await user('Invited@Example.test'))).statusCode).toBe(201);
     });
 
-    it('PAID_CHECKOUT_OPEN=false refuses everyone but invited accounts, even outside production', async () => {
+    it('PAID_CHECKOUT_OPEN=false refuses every customer, even with an invite', async () => {
+      await prisma.betaInvite.create({ data: { email: 'table-invited@example.test' } });
       const a = buildServer({
         service: env.service, commands: env.commands, logger: silentLogger,
         config: testConfig('hermes-stub:0.2.0', TEST_MASTER_KEY, { betaAllowedEmails: ['invited@example.test'], paidCheckoutOpen: false, billing: billingCfg, maxInstancesPerTenant: 1 }),
         customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
         billing: env.billing,
       });
-      const refused = await checkout(a, await user('stranger@example.test'));
-      expect(refused.statusCode).toBe(403);
-      expect(refused.json().error.code).toBe('billing_not_open');
-      expect((await checkout(a, await user('invited@example.test'))).statusCode).toBe(201);
-    });
-
-    it('PAID_CHECKOUT_OPEN=false also lets an account that only has a database invite start a purchase, until it is revoked', async () => {
-      await prisma.betaInvite.create({ data: { email: 'table-invited@example.test' } });
-      const a = buildServer({
-        service: env.service, commands: env.commands, logger: silentLogger,
-        config: testConfig('hermes-stub:0.2.0', TEST_MASTER_KEY, { paidCheckoutOpen: false, billing: billingCfg, maxInstancesPerTenant: 1 }),
-        customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
-        billing: env.billing,
-      });
-      expect((await checkout(a, await user('stranger@example.test'))).statusCode).toBe(403);
-      expect((await checkout(a, await user('Table-Invited@example.test'))).statusCode).toBe(201);
-      await prisma.betaInvite.updateMany({ data: { revokedAt: new Date() } });
-      const refused = await checkout(a, await user('table-invited@example.test'));
-      expect(refused.statusCode).toBe(403);
-      expect(refused.json().error.code).toBe('billing_not_open');
+      for (const email of ['stranger@example.test', 'invited@example.test', 'table-invited@example.test']) {
+        const refused = await checkout(a, await user(email));
+        expect(refused.statusCode).toBe(403);
+        expect(refused.json().error.code).toBe('billing_not_open');
+      }
     });
 
     it('is open to everyone once SumoPod is in production', async () => {

@@ -3,8 +3,8 @@ title: Pengenalan
 description: Nibie Cloud menjalankan agen AI Hermes milikmu di container sendiri, tanpa kamu perlu mengurus VPS, Docker, atau server.
 ---
 
-<Callout type="warn" title="Status: beta">
-Nibie Cloud sedang beta dan terus dikembangkan. Halaman yang menjelaskan fitur yang belum tersedia ditandai
+<Callout type="info" title="Status layanan">
+Nibie Cloud sudah tersedia untuk umum. Halaman yang menjelaskan fitur yang belum tersedia ditandai
 callout **Draft**. Harga paket ada di [halaman harga](https://cloud.nibie.app/harga).
 </Callout>
 
@@ -27,9 +27,10 @@ Setiap pelanggan mendapat satu container Hermes dengan penyimpanan permanen send
 membuat instance, melihat statusnya, menyalakan, menghentikan, memulai ulang, dan menghapusnya, serta membaca
 log container dengan kredensial yang disamarkan.
 
-Agenmu tersambung ke Telegram lewat bot milikmu sendiri. NibieRouter dipasang otomatis sebagai penyedia AI,
-dan kamu bisa menggantinya dengan API key sendiri. Bila container crash, Nibie Cloud mencoba memulainya lagi
-secara otomatis.
+Agenmu bisa dibuka di **Hermes Webapp** resmi dan **Hermes Mobile** untuk iOS atau Android setelah verifikasi akun
+Nous. Telegram tetap tersedia sebagai integrasi opsional, jadi kamu tidak perlu membuat bot untuk mulai memakai
+Hermes. NibieRouter dipasang otomatis sebagai penyedia AI, dan kamu bisa menggantinya dengan API key sendiri. Bila
+container crash, Nibie Cloud mencoba memulainya lagi secara otomatis.
 
 ## Yang menyusul
 
@@ -41,8 +42,8 @@ Fitur berikut belum tersedia di dashboard. Halamannya di dokumentasi ini menjela
 - [Custom domain](/custom-domain).
 - Ganti paket (upgrade atau downgrade).
 - Laporan pemakaian AI di dashboard.
-- Platform pesan selain Telegram. Hermes sendiri mendukung banyak platform, tetapi dashboard baru menyambungkan
-  Telegram.
+- Formulir khusus platform pesan selain Web/Mobile dan Telegram. Hermes sendiri mendukung banyak platform, tetapi
+  dashboard tidak membuat UI integrasi terpisah untuk setiap platform.
 
 ## Biaya hosting dan biaya AI
 
@@ -62,7 +63,10 @@ bukan marketplace skill, bukan VPS serbaguna, dan tidak memberi akses SSH atau D
   <Card title="Quickstart" href="/quickstart">
     Daftar dan deploy instance Hermes pertamamu.
   </Card>
-  <Card title="Telegram" href="/telegram">
+  <Card title="Web & Mobile" href="/web-mobile">
+    Buka agen di Webapp resmi dan Hermes Mobile.
+  </Card>
+  <Card title="Telegram (opsional)" href="/telegram">
     Sambungkan bot Telegram milikmu ke agen.
   </Card>
   <Card title="Instance dan status" href="/instance-dan-status">

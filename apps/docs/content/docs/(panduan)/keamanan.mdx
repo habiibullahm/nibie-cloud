@@ -31,7 +31,10 @@ paket) diatur di level jaringan, bukan hanya lewat pemeriksaan alamat URL.
 
 ## Secret
 
-- API key penyedia dan token Telegram dienkripsi saat disimpan.
+- API key penyedia dan token Telegram (opsional) dienkripsi saat disimpan. Client ID Dashboard Nous untuk Web & Mobile
+  Access bukan rahasia; kami tidak menyimpan kata sandi atau token login Nous Portal.
+- Akses Web & Mobile baru dibuka setelah verifikasi kepemilikan akun Nous di sesi dashboard asli, dan dapat
+  dinonaktifkan kapan saja dari dashboard.
 - Secret tidak pernah dikembalikan dalam teks biasa setelah kamu menyimpannya.
 - Secret disamarkan dari log, trace, dan pesan galat.
 - Kamu bisa mengganti token bot dan API key kapan saja, atau memutus bot dari instance.

@@ -17,9 +17,9 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-/** `null` is a plan with no price: during the beta that is the free plan. */
+/** `null` is a plan with no price: the Starter Free plan. */
 export function formatPriceIdr(price: number | null, lang: "en" | "id" = "en"): string {
-  if (price === null) return lang === "id" ? "Gratis selama beta" : "Free during the beta"
+  if (price === null) return lang === "id" ? "Gratis" : "Free"
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(price)
 }
 

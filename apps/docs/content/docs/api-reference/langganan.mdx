@@ -12,7 +12,7 @@ Endpoint ini hanya aktif bila penagihan dinyalakan di server. Selama pembayaran 
 | `GET /subscriptions` | Daftar langgananmu: `{ "subscriptions": [ … ] }`. |
 | `GET /subscriptions/:subscriptionId` | Satu langganan: `{ "subscription": { … } }`. |
 | `POST /subscriptions/checkout` | Memulai langganan baru dan membuat invoice pertama. |
-| `POST /subscriptions/upgrade` | Menaikkan instance beta gratis ke paket berbayar. |
+| `POST /subscriptions/upgrade` | Menaikkan instance Starter Free ke paket berbayar. |
 | `POST /subscriptions/:subscriptionId/change-plan` | Mengganti paket langganan berbayar ke paket berbayar lain. |
 | `POST /subscriptions/:subscriptionId/renew` | Membuat invoice untuk periode berikutnya. |
 | `POST /subscriptions/:subscriptionId/cancel` | Menghentikan perpanjangan di akhir periode yang sudah dibayar. |
@@ -36,7 +36,7 @@ dari halaman pembayaran.
 
 ## POST /subscriptions/upgrade
 
-Menaikkan instance beta gratis ke paket berbayar sambil mempertahankan instance dan datanya. Memerlukan header
+Menaikkan instance Starter Free ke paket berbayar sambil mempertahankan instance dan datanya. Memerlukan header
 [`Idempotency-Key`](/api-reference/error-dan-idempotensi#idempotency-key).
 
 | Body | Tipe | Keterangan |

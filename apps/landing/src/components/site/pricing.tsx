@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { BETA_USERS, CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PLAN_SPECS, PRICING_INTRO, discountPercent, firstMonthLine, formatIdr, formatUsd, type Plan } from "@/lib/plans"
+import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PLAN_SPECS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd, type Plan } from "@/lib/plans"
 import { ctaHref } from "@/lib/site"
 import { Section } from "./section"
 
@@ -19,17 +19,15 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
         pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
       </p>
       <p className="mt-4 max-w-[840px] text-[0.8125rem] text-muted-foreground">
-        Harga beta khusus untuk pengguna beta ({BETA_USERS} pengguna pertama). Setelah beta, harga normal yang dicoret
-        berlaku. Seluruh harga dalam Rupiah (IDR) per bulan.
+        Seluruh harga dalam Rupiah (IDR) per bulan.
         {FIRST_MONTH_PLANS.length > 0 ? " Harga bulan pertama berlaku untuk bulan berbayar pertama setiap akun, bulan berikutnya memakai harga biasa." : ""} Lihat <a href="/kebijakan-refund" className="text-foreground underline underline-offset-4">Kebijakan Refund</a> dan{" "}
         <a href="/syarat-layanan" className="text-foreground underline underline-offset-4">Syarat Layanan</a>.
       </p>
     </>
   )
-  const intro = `${PRICING_INTRO} Harga beta khusus untuk pengguna beta (${BETA_USERS} pengguna pertama).`
   if (headingLevel === "page") return <div>{body}</div>
   return (
-    <Section id="harga" label="Harga" title="Langganan bulanan dalam Rupiah" intro={intro}>
+    <Section id="harga" label="Harga" title="Langganan bulanan dalam Rupiah" intro={PRICING_INTRO}>
       {body}
     </Section>
   )
@@ -50,16 +48,10 @@ function PlanCard({ plan }: { plan: Plan }) {
         <h3 className="type-label text-muted-foreground">{plan.name}</h3>
         <div className="flex flex-wrap items-center gap-2">
           {plan.id === "hosting-kredit" ? <Badge variant="outline">Disarankan untuk mulai</Badge> : null}
-          <Badge variant="outline">Beta · diskon {discountPercent(plan)}%</Badge>
         </div>
       </div>
       <p className="font-heading text-[2rem] leading-tight font-bold tracking-tight">
-        <s className="mr-1 font-sans text-base font-normal text-muted-foreground">
-          <span className="sr-only">Harga normal </span>
-          {formatIdr(plan.normalPriceIdr)}
-        </s>{" "}
-        <span className="sr-only">harga beta </span>
-        {formatIdr(plan.betaPriceIdr)}{" "}
+        {formatIdr(plan.priceIdr)}{" "}
         <small className="font-sans text-sm font-normal tracking-normal text-muted-foreground">/ bulan</small>
       </p>
       {firstMonthLine(plan) ? <p className="font-medium text-foreground">{firstMonthLine(plan)}</p> : null}
@@ -72,7 +64,7 @@ function PlanCard({ plan }: { plan: Plan }) {
         ))}
       </dl>
       <Button asChild variant="outline">
-        <a href={ctaHref(`Minta akses beta Nibie Cloud: paket ${plan.name}`)}>Pilih {plan.name}</a>
+        <a href={ctaHref(`Pilih paket ${plan.name}`)}>Pilih {plan.name}</a>
       </Button>
     </article>
   )

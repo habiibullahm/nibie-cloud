@@ -44,17 +44,17 @@ export default function OverviewPage() {
       ) : null}
       <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
       <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
+      <MobileAccessCard id={id} />
       <StatusCard instance={instance} />
       <HealthCard instance={instance} />
-      <MobileAccessCard id={id} />
       <EventsCard instance={instance} />
     </div>
   )
 }
 
 function StatusCard({ instance }: { instance: Instance }) {
-  // The access URL is the host-internal address of the container, useless to a customer. In the beta the agent is
-  // reached through Telegram, so the URL is only shown outside customer mode.
+  // The access URL is the host-internal address of the container, useless to a customer. Customers reach Hermes
+  // through Web & Mobile Access or an optional Telegram bot, so the internal URL is only shown outside customer mode.
   const showUrl = useApiMode() !== "customer"
   const p = presentStatus(instance.status)
   const reason = instance.statusReason ?? p.defaultReason
@@ -119,7 +119,7 @@ function HealthCard({ instance }: { instance: Instance }) {
   const telegram = useTelegram(instance.id)
   // Provider and Telegram are real in customer mode; only the mock and the dev bridge serve sample health.
   const customer = useApiMode() === "customer"
-  // A late-payment notice owns the screen's one primary button ("Renew now"), so Connect Telegram steps back.
+  // A late-payment notice owns the screen's one primary button ("Renew now"), so secondary actions step back.
   const subs = useSubscriptions()
   const billingLate = billingNotice(subscriptionOfInstance(subs.data, instance.id)) !== null
   const s = instance.status
@@ -155,7 +155,7 @@ function HealthCard({ instance }: { instance: Instance }) {
     : !telegram.data
     ? ["none", "Loading"]
     : !telegram.data.configured
-      ? ["none", "Not set up"]
+      ? ["none", "Not set up (optional)"]
       : telegram.data.verified
         ? ["ok", `@${telegram.data.botUsername}`]
         : ["warn", "Not verified"]
@@ -167,7 +167,7 @@ function HealthCard({ instance }: { instance: Instance }) {
         <CardDescription>Each layer is checked separately.</CardDescription>
         {customer ? null : (
           <CardAction>
-            <PreviewNote what="Provider and Telegram health" />
+            <PreviewNote what="Provider, Web & Mobile and Telegram health" />
           </CardAction>
         )}
       </CardHeader>
@@ -176,17 +176,16 @@ function HealthCard({ instance }: { instance: Instance }) {
           <HealthRow label="Runtime" state={runtime[0]} text={runtime[1]} />
           <HealthRow label="Hermes gateway" state={gateway[0]} text={gateway[1]} />
           <HealthRow label="AI provider" state={prov[0]} text={prov[1]} />
-          <HealthRow label="Telegram" state={tg[0]} text={tg[1]} />
+          <HealthRow label="Telegram (optional)" state={tg[0]} text={tg[1]} />
         </ul>
         <div className="flex flex-wrap gap-2 pt-4">
-          {/* The next step after deploying: the primary action until a bot is connected. */}
-          <Button asChild variant={telegram.data && !telegram.data.configured && !billingLate ? "default" : "outline"} size="sm">
-            <Link href={`/instances/${instance.id}/configuration?tab=telegram`}>
-              {telegram.data?.configured ? "Telegram settings" : "Connect Telegram"}
-            </Link>
+          <Button asChild variant={provider.data && !provider.data.configured && !billingLate ? "default" : "outline"} size="sm">
+            <Link href={`/instances/${instance.id}/configuration?tab=provider`}>AI provider settings</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link href={`/instances/${instance.id}/configuration?tab=provider`}>AI provider settings</Link>
+            <Link href={`/instances/${instance.id}/configuration?tab=telegram`}>
+              {telegram.data?.configured ? "Telegram settings (optional)" : "Connect Telegram (optional)"}
+            </Link>
           </Button>
         </div>
       </CardContent>

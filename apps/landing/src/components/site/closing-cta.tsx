@@ -1,30 +1,20 @@
 import { Button } from "@/components/ui/button"
-import { ctaHref, freeBetaOpen, signupOpen, SITE } from "@/lib/site"
-import { FreeBetaCta } from "@/components/site/free-beta"
+import { ctaHref, signupOpen, SITE } from "@/lib/site"
 
 export function ClosingCta() {
   const open = signupOpen()
-  const freeBeta = freeBetaOpen() && !open
   return (
     <section className="border-t border-border py-16">
       <div className="mx-auto grid max-w-[1120px] justify-items-start gap-4 px-4 sm:px-6">
         <h2 className="type-h2 max-w-[24ch]">Mulai jalankan agent Hermes-mu hari ini</h2>
         <p className="text-muted-foreground">
           {open
-            ? `${SITE.name} sedang beta. Daftar, pilih paket, bayar, dan instance-mu aktif setelah pembayaran terverifikasi.`
-            : (freeBeta
-              ? `${SITE.name} sedang beta preview gratis dengan slot terbatas. Daftar sekarang, siapa cepat dia dapat; kalau slot habis kamu bisa masuk daftar tunggu.`
-              : `${SITE.name} sedang beta preview gratis dengan slot terbatas. Minta akses dan kami kabari lewat email saat slotmu siap.`)}
+            ? `${SITE.name} siap dipakai. Daftar, pilih Starter Free atau paket berbayar, lalu buka Hermes di Webapp atau Hermes Mobile.`
+            : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memilih paket atau memulai instance.`}
         </p>
-        {freeBeta ? (
-          <div className="flex flex-wrap gap-3">
-            <FreeBetaCta />
-          </div>
-        ) : (
-          <Button asChild>
-            <a href={ctaHref("Minta akses beta Nibie Cloud", open)}>{open ? "Daftar dan pilih paket" : "Minta akses beta"}</a>
-          </Button>
-        )}
+        <Button asChild>
+          <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Daftar sekarang" : "Hubungi kami"}</a>
+        </Button>
       </div>
     </section>
   )

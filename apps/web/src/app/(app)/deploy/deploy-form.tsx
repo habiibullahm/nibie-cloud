@@ -196,11 +196,7 @@ export function DeployForm() {
                   <Info aria-hidden="true" />
                   <AlertTitle>{t("No plan is open for your account")}</AlertTitle>
                   <AlertDescription>
-                    {t("Every plan is out of stock for your account right now. Ask for beta access on")}{" "}
-                    <a href="https://cloud.nibie.app/#daftar-tunggu" className="text-foreground underline underline-offset-4">
-                      cloud.nibie.app/#daftar-tunggu
-                    </a>{" "}
-                    {t("and we will email you when a plan opens for you.")}
+                    {t("Every plan is out of stock for your account right now. Try again later or contact support.")}
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -320,7 +316,7 @@ export function DeployForm() {
           {plan ? (
             <Alert>
               <Info aria-hidden="true" />
-              <AlertTitle>{!priced ? t("Free during the beta") : fromBalance ? t("Pay from your balance") : t("Pay with QRIS")}</AlertTitle>
+              <AlertTitle>{!priced ? t("Free plan") : fromBalance ? t("Pay from your balance") : t("Pay with QRIS")}</AlertTitle>
               <AlertDescription>
                 {!priced
                   ? t("There is nothing to pay. Deploying starts provisioning right away.")

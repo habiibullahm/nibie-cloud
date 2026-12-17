@@ -149,7 +149,7 @@ export function SupportView() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>{t("Guides")}</CardTitle>
-            <CardDescription>{t("Step-by-step help for deploying, connecting Telegram and payments.")}</CardDescription>
+            <CardDescription>{t("Step-by-step help for deploying, opening Hermes on Web or Mobile, and payments.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-x-6 gap-y-3">
             <a href={SUPPORT.docsUrl} className={`${linkClass} inline-flex items-center gap-2`}>

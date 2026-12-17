@@ -97,53 +97,37 @@ describe('beta invite list', () => {
     });
   });
 
-  describe('customer API with zero free slots', () => {
-    it('lets an account on the env list deploy, as before', async () => {
+  describe('customer API at official launch', () => {
+    it('no longer uses invites to bypass closed free slots', async () => {
       const a = app();
-      const h = await user(ENV_ONLY);
-      expect(await plansFor(a, h)).toEqual(['test-small']);
-      expect((await create(a, h)).statusCode).toBe(202);
-    });
-
-    it('lets an account that only has a table invite see the free plan and deploy', async () => {
-      await addInvite(prisma, { email: TABLE_ONLY });
-      const a = app();
-      const h = await user(TABLE_ONLY.toUpperCase());
-      expect(await plansFor(a, h)).toEqual(['test-small']);
-      expect((await create(a, h)).statusCode).toBe(202);
-    });
-
-    it('refuses an unlisted account: no free plan, 403 provisioning_not_enabled', async () => {
-      const a = app();
-      const h = await user(STRANGER);
-      expect(await plansFor(a, h)).toEqual([]);
-      const res = await create(a, h);
-      expect(res.statusCode).toBe(403);
-      expect(res.json().error.code).toBe('provisioning_not_enabled');
+      for (const email of [ENV_ONLY, TABLE_ONLY.toUpperCase(), STRANGER]) {
+        const h = await user(email);
+        expect(await plansFor(a, h)).toEqual([]);
+        const res = await create(a, h);
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error.code).toBe('provisioning_not_enabled');
+      }
       expect(await prisma.instance.count()).toBe(0);
     });
 
-    it('refuses an account whose invite was revoked, and accepts it again when re-invited', async () => {
-      await addInvite(prisma, { email: TABLE_ONLY });
-      await revokeInvite(prisma, TABLE_ONLY);
-      const a = app();
-      const h = await user(TABLE_ONLY);
-      expect(await plansFor(a, h)).toEqual([]);
-      expect((await create(a, h)).statusCode).toBe(403);
-      await addInvite(prisma, { email: TABLE_ONLY });
+    it('lets any signed-in customer take a free slot when free slots are open, regardless of invites', async () => {
+      const a = app({ freeBetaSlots: 1 });
+      const h = await user(STRANGER);
       expect(await plansFor(a, h)).toEqual(['test-small']);
       expect((await create(a, h)).statusCode).toBe(202);
+      // The second customer sees the slot is full, whether or not they hold an invite.
+      const invited = await user(ENV_ONLY);
+      expect(await plansFor(a, invited)).toEqual([]);
+      expect((await create(a, invited)).statusCode).toBe(409);
     });
 
-    it('never lets an invited account create a priced plan through this route; only an admin may', async () => {
+    it('never lets a customer create a priced plan through this route; only an admin may', async () => {
       const ADMIN = 'boss@example.test';
       const paid = await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
-      await addInvite(prisma, { email: TABLE_ONLY });
-      // The admin is also invited: being an admin alone does not skip the invite gate.
-      const a = app({ adminEmails: [ADMIN], betaAllowedEmails: [ENV_ONLY, ADMIN] });
+      const a = app({ freeBetaSlots: 1, adminEmails: [ADMIN] });
       const createPaid = (headers: Record<string, string>) =>
         a.inject({ method: 'POST', url: '/api/v1/instances', headers: { ...headers, 'idempotency-key': randomUUID() }, payload: { name: 'agent', planId: paid.id } });
-      for (const email of [ENV_ONLY, TABLE_ONLY]) {
+      for (const email of [ENV_ONLY, TABLE_ONLY, STRANGER]) {
         const res = await createPaid(await user(email));
         expect(res.statusCode).toBe(403);
         expect(res.json().error.code).toBe('provisioning_not_enabled');
@@ -151,14 +135,6 @@ describe('beta invite list', () => {
       expect(await prisma.instance.count()).toBe(0);
       // The admin keeps direct creation for testing, matched case-insensitively.
       expect((await createPaid(await user('Boss@Example.Test'))).statusCode).toBe(202);
-    });
-
-    it('takes effect without a restart: an invite added while the server runs applies to the next request', async () => {
-      const a = app();
-      const h = await user(STRANGER);
-      expect((await create(a, h)).statusCode).toBe(403);
-      await addInvite(prisma, { email: STRANGER });
-      expect((await create(a, h)).statusCode).toBe(202);
     });
   });
 });

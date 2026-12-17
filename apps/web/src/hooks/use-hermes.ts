@@ -35,6 +35,7 @@ export const keys = {
   provider: (id: string) => ["provider", id] as const,
   routerModels: (id: string) => ["router-models", id] as const,
   telegram: (id: string) => ["telegram", id] as const,
+  mobileAccess: (id: string) => ["mobile-access", id] as const,
   files: (id: string, path: string) => ["files", id, path] as const,
   file: (id: string, path: string) => ["file", id, path] as const,
   backups: (id: string) => ["backups", id] as const,
@@ -396,6 +397,17 @@ export function useTelegram(id: string) {
     queryKey: keys.telegram(id),
     queryFn: () => getApi().preview.telegram(id),
     refetchInterval: (q) => (q.state.data?.restartRequired ? POLL_MS * 3 : false),
+  })
+}
+
+/** Web & Mobile Access state; disabled unless the build flag is on and the API exposes the feature. */
+export function useMobileAccess(id: string) {
+  const enabled = process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED === "true" && !!getApi().mobileAccess
+  return useQuery({
+    queryKey: keys.mobileAccess(id),
+    queryFn: () => getApi().mobileAccess!(id, "GET"),
+    enabled,
+    retry: false,
   })
 }
 

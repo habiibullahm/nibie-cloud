@@ -8,7 +8,8 @@ import { Progress } from "@/components/ui/progress"
 import { PageHeader } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
-import { useApiMode, useDisplayName, useInstances, useProvider, useTelegram } from "@/hooks/use-hermes"
+import { useApiMode, useDisplayName, useInstances, useMobileAccess, useProvider, useTelegram } from "@/hooks/use-hermes"
+import type { MobileAccess } from "@/lib/api"
 import type { Instance, ProviderConfig, TelegramConfig } from "@/lib/api/types"
 import { useT } from "@/lib/i18n"
 import { quickstartDone, quickstartInstance } from "@/lib/quickstart"
@@ -21,7 +22,7 @@ export function QuickstartView() {
     <div className="mx-auto grid w-full max-w-[720px] gap-6">
       <PageHeader
         title={name.data ? t("Welcome, {name}", { name: name.data }) : t("Welcome")}
-        description={t("Get your Hermes agent answering on Telegram in a few minutes.")}
+        description={t("Get your Hermes agent running on Web and Mobile in a few minutes.")}
       />
       <InstanceChecklist instances={instances} />
     </div>
@@ -31,26 +32,41 @@ export function QuickstartView() {
 function InstanceChecklist({ instances }: { instances: ReturnType<typeof useInstances> }) {
   if (!instances.data) return <QueryFallback what="your instances" queries={[instances]} className="h-64" />
   const instance = quickstartInstance(instances.data)
-  // Provider and Telegram are per instance, so their queries run only once there is one.
+  // Provider, Web & Mobile and Telegram are per instance, so their queries run only once there is one.
   return instance ? <WithIntegrations instance={instance} /> : <Checklist instance={null} />
 }
 
 function WithIntegrations({ instance }: { instance: Instance }) {
   const provider = useProvider(instance.id)
   const telegram = useTelegram(instance.id)
+  const mobile = useMobileAccess(instance.id)
+  const telegramRequired = process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED !== "true"
   // Unknown is not "not done": wait (or offer a retry) rather than ask for a setup that may already be finished.
-  if (!provider.data || !telegram.data) return <QueryFallback what="setup status" queries={[provider, telegram]} className="h-64" />
-  return <Checklist instance={instance} provider={provider.data} telegram={telegram.data} />
+  if (!provider.data || !telegram.data || (telegramRequired && !mobile.data)) {
+    return <QueryFallback what="setup status" queries={[provider, telegram, mobile]} className="h-64" />
+  }
+  return <Checklist instance={instance} provider={provider.data} telegram={telegram.data} mobile={mobile.data} />
 }
 
-function Checklist({ instance, provider, telegram }: { instance: Instance | null; provider?: ProviderConfig; telegram?: TelegramConfig }) {
+function Checklist({
+  instance,
+  provider,
+  telegram,
+  mobile,
+}: {
+  instance: Instance | null
+  provider?: ProviderConfig
+  telegram?: TelegramConfig
+  mobile?: MobileAccess
+}) {
   const t = useT()
-  // Provider and Telegram are real in customer mode; the mock and the dev bridge serve sample status.
+  // Provider, Telegram and Mobile Access are real in customer mode; mock/dev serve sample status.
   const sample = useApiMode() !== "customer"
-  const done = quickstartDone(instance, provider, telegram)
+  const done = quickstartDone(instance, provider, telegram, mobile)
   const config = instance ? `/instances/${instance.id}/configuration` : null
+  const overview = instance ? `/instances/${instance.id}` : null
   // The one primary (terracotta) button belongs to the first step still open.
-  const next = (["deploy", "provider", "telegram"] as const).find((k) => !done[k])
+  const next = (["deploy", "provider", "channel"] as const).find((k) => !done[k])
 
   const steps = [
     {
@@ -74,15 +90,15 @@ function Checklist({ instance, provider, telegram }: { instance: Instance | null
       action: config ? { href: `${config}?tab=provider`, label: t("AI provider settings") } : null,
     },
     {
-      id: "telegram",
-      done: done.telegram,
-      title: t("Connect Telegram"),
-      body: done.telegram
-        ? t("@{bot} is connected. Send it a message to talk to your agent.", { bot: telegram?.botUsername ?? "" })
-        : t("Create a bot with @BotFather, paste its token, and send a test message."),
-      action: config
-        ? { href: `${config}?tab=telegram`, label: telegram?.configured ? t("Telegram settings") : t("Connect Telegram") }
-        : null,
+      id: "channel",
+      done: done.channel,
+      title: t("Open Hermes on Web & Mobile"),
+      body: done.channel
+        ? mobile?.status === "READY" && mobile.url
+          ? t("Web & Mobile Access is ready. Open the Webapp or connect the official Hermes Mobile app.")
+          : t("@{bot} is connected. Send it a message to talk to your agent.", { bot: telegram?.botUsername ?? "" })
+        : t("Activate Web & Mobile Access on your instance, verify your Nous account, and open Hermes from your browser or phone."),
+      action: overview ? { href: overview, label: t("Open Web & Mobile Access") } : null,
     },
   ]
   const count = steps.filter((s) => s.done).length
@@ -95,7 +111,7 @@ function Checklist({ instance, provider, telegram }: { instance: Instance | null
             <p className="font-medium">
               {count === steps.length ? t("You're all set") : t("{done} of {total} steps done", { done: count, total: steps.length })}
             </p>
-            {sample && instance ? <PreviewNote what="Provider and Telegram status" /> : null}
+            {sample && instance ? <PreviewNote what="Provider, Web & Mobile and Telegram status" /> : null}
           </div>
           <Progress value={(count / steps.length) * 100} aria-label={t("Setup progress")} />
         </CardContent>
@@ -124,6 +140,15 @@ function Checklist({ instance, provider, telegram }: { instance: Instance | null
           </li>
         ))}
       </ol>
+
+      {!done.telegram && config ? (
+        <p className="text-sm text-muted-foreground">
+          {t("Prefer Telegram?")}{" "}
+          <Link className="underline underline-offset-4" href={`${config}?tab=telegram`}>
+            {t("Connect Telegram (optional)")}
+          </Link>
+        </p>
+      ) : null}
     </>
   )
 }

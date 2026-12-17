@@ -123,6 +123,7 @@ function backendEnv(): Record<string, string> {
     SUPABASE_URL: required("E2E_SUPABASE_URL"),
     DASHBOARD_ORIGIN: DASHBOARD_URL,
     BETA_ALLOWED_EMAILS: BETA_USERS.map(emailOf).join(","),
+    FREE_BETA_SLOTS: "10",
     MAX_INSTANCES_PER_TENANT: "1",
   }
 }

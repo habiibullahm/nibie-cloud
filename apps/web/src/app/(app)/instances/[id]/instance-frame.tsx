@@ -159,7 +159,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
       <div className="min-w-0">
         {hiddenSection ? (
           <Alert>
-            <AlertTitle>{t("Not available in the beta yet")}</AlertTitle>
+            <AlertTitle>{t("Not available yet")}</AlertTitle>
             <AlertDescription>
               <p>{t("This section is still being built. Overview, Logs, Configuration and Upgrade & renew work today.")}</p>
               <Button asChild variant="outline" size="sm">

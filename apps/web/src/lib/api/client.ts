@@ -140,6 +140,7 @@ export interface MobileAccess {
   callbackUrl: string | null
   oauthClientId?: string | null
   statusReason: string | null
+  readyAt?: string | null
   unavailableReason: "node_unsupported" | "image_unsupported" | null
   instanceRunning: boolean
 }

@@ -54,13 +54,13 @@ Respons `202 Accepted`:
 
 `jobId` adalah ID pekerjaan di antrean, atau `null` bila pekerjaan langsung dijalankan.
 
-Lewat endpoint ini kamu hanya bisa membuat instance di **paket beta gratis**. Instance berbayar dibuat otomatis
+Lewat endpoint ini kamu hanya bisa membuat instance di **paket Starter Free**. Instance berbayar dibuat otomatis
 setelah pembayaran terverifikasi, lewat [langganan](/api-reference/langganan).
 
 | Respons | Kapan |
 | --- | --- |
-| `403 provisioning_not_enabled` | `planId` bukan paket beta gratis, atau beta gratis sedang tidak dibuka. |
-| `409 beta_full` | Slot beta gratis habis. Masuk daftar tunggu di cloud.nibie.app. Undangan yang masih berlaku menyimpan slot untukmu. |
+| `403 provisioning_not_enabled` | `planId` bukan paket Starter Free, atau paket gratis sedang tidak dibuka. |
+| `409 beta_full` | Slot Starter Free habis. Coba lagi nanti atau pilih paket berbayar. |
 | `409 capacity_full` | Server sedang penuh. Coba lagi nanti. |
 | `409 free_trial_used` | Akunmu sudah memakai satu uji coba gratisnya, juga bila instance-nya sudah dihapus. Pilih paket berbayar. |
 | `409 instance_limit_reached` | Akunmu sudah mencapai batas jumlah instance. |

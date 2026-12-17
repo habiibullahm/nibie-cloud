@@ -50,7 +50,7 @@ function app(withSecrets = true, router: Parameters<typeof buildServer>[0]['rout
   return buildServer({
     service, logger: silentLogger,
     logs: new LogService({ prisma, runtime, loader: createRuntimeConfigLoader({ prisma, secrets }), masterKey: TEST_MASTER_KEY }),
-    config: testConfig(IMAGE, TEST_MASTER_KEY, { betaAllowedEmails: [ALICE] }),
+    config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 1 }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
     integrations: withSecrets
       ? { secrets, kekVersion: 1, telegram: new TelegramService({ prisma, secrets, logger: silentLogger, fetcher }), providers: new ProviderService({ prisma, secrets, logger: silentLogger, fetcher, catalog: { list: async () => CATALOG } }) }

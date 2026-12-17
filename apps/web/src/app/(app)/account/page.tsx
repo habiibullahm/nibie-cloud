@@ -216,7 +216,7 @@ function OrdersCard() {
     <Card>
       <CardHeader>
         <CardTitle>{t("Orders and payments")}</CardTitle>
-        <CardDescription>{t("Paid plans only. Free beta instances have no orders.")}</CardDescription>
+        <CardDescription>{t("Paid plans only. Free instances have no orders.")}</CardDescription>
       </CardHeader>
       <CardContent>
         {!subs.data ? (

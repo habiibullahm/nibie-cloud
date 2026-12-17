@@ -5,7 +5,7 @@ import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
   title: "Kontak",
-  description: "Hubungi tim Nibie Cloud untuk pertanyaan, akses beta, refund, atau bantuan teknis.",
+  description: "Hubungi tim Nibie Cloud untuk pertanyaan, bantuan onboarding, refund, atau bantuan teknis.",
   path: "/kontak",
 })
 
@@ -16,7 +16,7 @@ const linkClass =
 export default function KontakPage() {
   const email = contactEmail()
   return (
-    <PageShell title="Kontak" intro="Pertanyaan tentang layanan, akses beta, pembayaran, refund, atau masalah teknis? Hubungi kami lewat email di bawah.">
+    <PageShell title="Kontak" intro="Pertanyaan tentang layanan, bantuan onboarding, pembayaran, refund, atau masalah teknis? Hubungi kami lewat email di bawah.">
       <dl className="grid max-w-[620px] gap-4">
         {email ? (
           <Row label="Email">

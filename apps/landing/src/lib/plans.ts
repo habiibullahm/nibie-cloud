@@ -1,15 +1,13 @@
 /**
- * Public price list, decided by the owner on 2026-11-14 (docs/prd.md left pricing open; this
- * overrides it). All amounts are whole rupiah. Beta prices apply to the first 100 beta users only.
+ * Public price list. All amounts are whole rupiah. These are the current monthly prices
+ * (Hosting stays at Rp25.000/month).
  */
 
 export type Plan = {
   id: "hosting" | "hosting-kredit" | "pro" | "pro-kredit"
   name: string
-  /** Normal price per month, shown struck through during the beta. */
-  normalPriceIdr: number
-  /** Beta price per month. */
-  betaPriceIdr: number
+  /** Current monthly price in Rupiah. */
+  priceIdr: number
   /** Price of an account's first paid month; must match `Plan.firstMonthPriceIdr` in the production database. Absent: no promo. */
   firstMonthPriceIdr?: number
   /** NibieRouter credit granted with every paid period, in US dollars (may be fractional). 0 means none. */
@@ -20,8 +18,6 @@ export type Plan = {
   storageGb: number
 }
 
-export const BETA_USERS = 100
-
 export const PLAN_SPECS = {
   app: "Hermes Agent",
   region: "Jakarta",
@@ -30,19 +26,19 @@ export const PLAN_SPECS = {
 // Hosting 5 GB since 2026-11-17 (Hermes warns about low disk below 2 GiB free), 10 GB since 2026-12-05 (owner); Kredit 10 GB since 2026-11-20 (owner).
 // Pro plans since 2026-11-23 (owner, deploy/sql/2026-11-23-pro-plans.sql).
 export const PLANS: readonly Plan[] = [
-  { id: "hosting", name: "Hosting", normalPriceIdr: 50_000, betaPriceIdr: 25_000, firstMonthPriceIdr: 10_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 10 },
-  { id: "hosting-kredit", name: "Hosting + Kredit AI", normalPriceIdr: 75_000, betaPriceIdr: 50_000, creditUsd: 1.5, cpu: 1, ramGb: 1, storageGb: 10 },
-  { id: "pro", name: "Pro", normalPriceIdr: 79_000, betaPriceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 },
-  { id: "pro-kredit", name: "Pro + Kredit AI", normalPriceIdr: 119_000, betaPriceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 },
+  { id: "hosting", name: "Hosting", priceIdr: 25_000, firstMonthPriceIdr: 10_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 10 },
+  { id: "hosting-kredit", name: "Hosting + Kredit AI", priceIdr: 50_000, creditUsd: 1.5, cpu: 1, ramGb: 1, storageGb: 10 },
+  { id: "pro", name: "Pro", priceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 },
+  { id: "pro-kredit", name: "Pro + Kredit AI", priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 },
 ]
 
 /** Plans that have a first month price, for the terms page. */
 export const FIRST_MONTH_PLANS = PLANS.filter((p) => p.firstMonthPriceIdr !== undefined)
 
 /** "Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan", or null when the plan has no first month price. */
-export function firstMonthLine(plan: Pick<Plan, "betaPriceIdr" | "firstMonthPriceIdr">): string | null {
+export function firstMonthLine(plan: Pick<Plan, "priceIdr" | "firstMonthPriceIdr">): string | null {
   if (plan.firstMonthPriceIdr === undefined) return null
-  return `Bulan pertama ${formatIdr(plan.firstMonthPriceIdr)}, lalu ${formatIdr(plan.betaPriceIdr)} per bulan`
+  return `Bulan pertama ${formatIdr(plan.firstMonthPriceIdr)}, lalu ${formatIdr(plan.priceIdr)} per bulan`
 }
 
 /** Smallest plan on sale, for the "from X" line in the intros. */
@@ -76,7 +72,3 @@ export function creditText(id: Plan["id"]): string {
 export const CREDIT_AMOUNTS_TEXT = PLANS.filter((p) => p.creditUsd > 0)
   .map((p) => `$${formatUsd(p.creditUsd)}`)
   .join(" atau ")
-
-export function discountPercent(plan: Pick<Plan, "normalPriceIdr" | "betaPriceIdr">): number {
-  return Math.round((1 - plan.betaPriceIdr / plan.normalPriceIdr) * 100)
-}
