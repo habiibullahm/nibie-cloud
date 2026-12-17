@@ -1,4 +1,4 @@
-﻿/** Offline native Hermes preflight. No published ports, real client, credentials or tenant data. */
+/** Offline native Hermes preflight. No published ports, real client, credentials or tenant data. */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 const image = process.argv[2];
 if (!/^nousresearch\/hermes-agent@sha256:[a-f0-9]{64}$/.test(image ?? '')) throw Error('Pass a pinned official image');
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', timeout: 220000 }).trim();
+const hostname = process.argv[3] ?? 'founder-canary.agent.test';
+if (!/^(?:founder-canary\.agent\.test|verify-[a-f0-9]{16}\.agent\.nibie\.app)$/.test(hostname)) throw Error('Invalid canary host');
 const dir = mkdtempSync(join(tmpdir(), 'mobile-preflight-'));
 const file = join(dir, 'config.yaml');
 const name = 'nibie-mobile-' + randomUUID();
@@ -15,7 +17,7 @@ const caps = ['SETUID', 'SETGID', 'CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'KILL', 'AU
 const probe = String.raw`
 import http.client, json, time, urllib.parse as url
 start = time.monotonic()
-host = 'founder-canary.agent.test'
+host = '${hostname}'
 def get(path, headers={}):
     c = http.client.HTTPConnection('127.0.0.1',9120,timeout=3)
     try:
@@ -35,6 +37,7 @@ s=json.loads(body)
 assert s.get('auth_required') is True and s.get('auth_providers') == ['nous']
 assert get('/api/sessions')[0] == 401
 assert get('/api/auth/me')[0] == 401
+assert get('/auth/callback?code=invalid&state=invalid')[0] == 400
 assert get('/api/ws',{'Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ=='})[0] == 403
 status,location,_ = get('/auth/login?provider=nous')
 assert status in (302,303,307), status
@@ -44,11 +47,11 @@ q=url.parse_qs(u.query)
 assert q.get('redirect_uri')==['https://'+host+'/auth/callback']
 assert q.get('client_id')==['agent:offline-preflight']
 assert q.get('code_challenge_method')==['S256'] and q.get('code_challenge') and q.get('state')
-print(json.dumps(dict(seconds=round(time.monotonic()-start,1),anonymousApi=401,anonymousMe=401,anonymousWs=403,authorizeRequest='S256, exact callback, state present')))
+print(json.dumps(dict(seconds=round(time.monotonic()-start,1),anonymousApi=401,anonymousMe=401,missingPKCE=400,anonymousWs=403,authorizeRequest='S256, exact callback, state present')))
 `;
 let id;
 try {
-  writeFileSync(file, 'webapp:\n  enabled: true\n  host: 0.0.0.0\n  port: 9120\n  public_url: https://founder-canary.agent.test\n');
+  writeFileSync(file, 'webapp:\n  enabled: true\n  host: 0.0.0.0\n  port: 9120\n  public_url: https://' + hostname + '\n');
   id = docker('create', '--pull=never', '--name', name, '--network=none', '--read-only',
     '--security-opt=no-new-privileges:true', '--cap-drop=ALL', ...caps.map(c => '--cap-add=' + c),
     '--memory=1g', '--memory-swap=1g', '--cpus=1', '--pids-limit=256',

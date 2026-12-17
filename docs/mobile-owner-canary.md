@@ -40,3 +40,15 @@ Both pinned images returned 401 for anonymous sessions and identity, 403 for the
 | 1.0.6 | 31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b | 77.0 / 63.8 | 487841792 / 447074304 |
 
 These were sequential disposable runs. No gateway is left listening. No CPU peak, inference, messaging, authenticated session, revocation, conversation persistence or device acceptance is inferred from this probe.
+
+## Phase 2B - restricted ingress preflight
+
+External verification is blocked. No active certificate matched the candidate, automatic Total TLS was off, and no eligible dedicated tunnel was available. No external record, route, certificate, policy, customer instance or credential was changed. Keep the actual host and IDs out of this public repository.
+
+The offline v1.0.6 preflight now accepts a candidate hostname as the second argument after the digest. With the candidate, the native authorization redirect had the exact expected callback, client, state and S256. Start and restart returned 401 for anonymous session and identity, 403 for the anonymous WebSocket, and 400 for a callback without the PKCE cookie. First status took 55.4 and 74.0 seconds respectively. The isolated container and its volume were removed.
+
+The standalone Caddyfile.mobile-verifier is a loopback-only staging template. The two allowed GET paths point to a reserved verifier port with no service installed. In a network-disabled test namespace both returned 502 as expected. A different host, root, sessions, identity, WebSocket path, terminal, files and tools returned 404. Never connect it directly to Hermes. Validate edge cache bypass, direct-origin isolation and the full TLS chain separately before use.
+
+CanaryTransaction tests continuity only. A server adapter must obtain verified claims.sessionId and the OWNER mapping directly from the Nibie authentication path, use an authoritative instance snapshot and the trusted Hermes redirect, set a host-only secure HttpOnly SameSite=Lax correlation cookie and consume the transaction before exchange. Never use client-supplied context. Validate the exact raw paths and reject duplicate callback parameters. Forward only Hermes PKCE material to the isolated upstream. Require independent owner evidence before binding. No adapter, production endpoint or READY path is installed by this change.
+
+Before any external mutation, snapshot the specific DNS name, certificate coverage, tunnel ingress version and cache rules in restricted operator storage. Use dedicated short-lived resources only. Record only newly created IDs and schedule expiry before opening ingress. On failure close the listener and active sockets first, stop the dedicated connector, delete only the created DNS and tunnel IDs, remove only the canary cache rule and dedicated certificate if issued, revoke the test registration, destroy the empty ephemeral volume and verify the original inventory. Never restore a whole shared zone or overwrite unrelated changes.
