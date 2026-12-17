@@ -1,4 +1,5 @@
 import type Docker from 'dockerode';
+import { createHash } from 'node:crypto';
 import { DNS_RESOLV_SUBPATH, DNS_RESOLV_VOLUME } from './dns-resolv-conf.js';
 import { ValidationError } from '../../shared/errors.js';
 import { WEBAPP_PORT } from './hermes-config.js';
@@ -71,13 +72,37 @@ export const BRIDGE_NAME_OPTION = 'com.docker.network.bridge.name';
  */
 export const bridgeName = (id: string): string => `hn${uuid(id).replace(/-/g, '').slice(0, 12)}`;
 
+/** 10.128.0.0/10 split into 16384 /24 networks, outside Docker's default pools and the host LAN. */
+const TENANT_SUBNET_COUNT = 16_384;
+
+export function networkSubnets(
+  networks: Array<{ IPAM?: { Config?: Array<{ Subnet?: string }> | null } | null }>,
+): Set<string> {
+  const used = new Set<string>();
+  for (const n of networks) for (const c of n.IPAM?.Config ?? []) if (c.Subnet) used.add(c.Subnet);
+  return used;
+}
+
+/** Deterministic first free /24 for a tenant network; Docker's default pool exhausts at 31 networks. */
+export function tenantNetworkSubnet(instanceId: string, used: ReadonlySet<string> = new Set()): string {
+  const id = uuid(instanceId);
+  const start = createHash('sha256').update('tenant-network:' + id).digest().readUInt16BE(0) % TENANT_SUBNET_COUNT;
+  for (let i = 0; i < TENANT_SUBNET_COUNT; i++) {
+    const index = (start + i) % TENANT_SUBNET_COUNT;
+    const subnet = `10.${128 + (index >> 8)}.${index & 255}.0/24`;
+    if (!used.has(subnet)) return subnet;
+  }
+  throw new Error('No free tenant subnet');
+}
+
 /** Tenant network: its own bridge with the policy-matched name, ICC off and IPv6 off. */
-export function buildNetworkConfig(instanceId: string, tenantId?: string): Docker.NetworkCreateOptions {
+export function buildNetworkConfig(instanceId: string, tenantId?: string, subnet?: string): Docker.NetworkCreateOptions {
   const id = uuid(instanceId);
   return {
     Name: networkName(id),
     Driver: 'bridge',
     EnableIPv6: false,
+    ...(subnet ? { IPAM: { Driver: 'default', Config: [{ Subnet: subnet }] } } : {}),
     Options: {
       [BRIDGE_NAME_OPTION]: bridgeName(id),
       'com.docker.network.bridge.enable_icc': 'false',

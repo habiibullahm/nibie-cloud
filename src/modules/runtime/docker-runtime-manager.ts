@@ -13,6 +13,8 @@ import {
   buildNetworkConfig,
   containerName,
   networkName,
+  networkSubnets,
+  tenantNetworkSubnet,
   volumeName,
 } from './hardening.js';
 import { demuxLogs } from './docker-logs.js';
@@ -356,7 +358,13 @@ export class DockerRuntimeManager implements RuntimeManager {
       if (statusCode(e) !== 404) throw e;
     }
     try {
-      await this.docker.createNetwork(buildNetworkConfig(spec.instanceId, spec.tenantId));
+      // Docker's default address pool only holds 31 networks. Give new tenant networks an explicit
+      // subnet from our own range, skipping any subnet already in use by another Docker network.
+      const lister = this.docker as unknown as {
+        listNetworks?: () => Promise<Array<{ IPAM?: { Config?: Array<{ Subnet?: string }> | null } | null }>>;
+      };
+      const used = typeof lister.listNetworks === 'function' ? networkSubnets(await lister.listNetworks()) : new Set<string>();
+      await this.docker.createNetwork(buildNetworkConfig(spec.instanceId, spec.tenantId, tenantNetworkSubnet(spec.instanceId, used)));
     } catch (e) {
       if (statusCode(e) === 409) {
         // Lost a race with a concurrent ensure: judge the winner, never retry.
