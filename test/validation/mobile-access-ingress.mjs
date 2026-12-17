@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const KEY = 'test-ingress-key-0123456789abcdefghij';
-const DOMAIN = 'agent.test';
-const GOOD = `abcdefghijk2.${DOMAIN}`;
+const DOMAIN = 'nibie.test';
+const GOOD = `agent-abcdefghijk2.${DOMAIN}`;
 const NAME = 'ma-ingress-' + process.pid;
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const quiet = (...args) => { try { docker(...args); } catch { /* absent */ } };
@@ -75,7 +75,7 @@ process.stdout.write(JSON.stringify(out, null, 2), () => process.exit(0));
 
 const snippet = resolve('deploy/Caddyfile.mobile-access');
 try {
-  docker('run', '-d', '--name', NAME, '-e', `MOBILE_ACCESS_DOMAIN=${DOMAIN}`, '-e', `MOBILE_ACCESS_INGRESS_KEY=${KEY}`,
+  docker('run', '-d', '--name', NAME, '-e', `MOBILE_ACCESS_HOST=${GOOD}`, '-e', `MOBILE_ACCESS_INGRESS_KEY=${KEY}`,
     '-v', `${join(dir, 'Caddyfile')}:/etc/caddy/Caddyfile:ro`, '-v', `${snippet}:/etc/caddy/Caddyfile.mobile-access:ro`, 'caddy:2.10');
   docker('run', '-d', '--name', NAME + '-router', '--network', `container:${NAME}`, '-v', `${dir}:/w:ro`, 'node:22-alpine', 'node', '/w/router.mjs');
   docker('run', '-d', '--name', NAME + '-echo', '--network', `container:${NAME}`, 'traefik/whoami:v1.10', '--port', '2001');

@@ -28,7 +28,7 @@ async function fixture(allowedEmails: string[] = []) {
   const restart = vi.fn(async () => undefined);
   const service = new MobileAccessService({
     prisma, logger: silentLogger, restart, now: () => new Date(time),
-    cfg: { domain: 'agent.test', images: ['fixture:1'], allowedEmails },
+    cfg: { domain: 'nibie.test', images: ['fixture:1'], allowedEmails },
     probe: async () => readStatus({ auth_required: true, auth_providers: ['nous'] }),
   });
   return { id, tenantId: tenant.id, other: other.id, service, restart, expire: () => { time += PROVISION_TIMEOUT_MS + 1; } };
@@ -49,7 +49,7 @@ it('serializes duplicate enables, recovers an interrupted restart and never prom
   const enable = () => service.enable(tenantId, id);
   const [a, b] = await Promise.all([enable(), enable()]);
   expect(a.url).toBeNull();
-  expect(a.callbackUrl).toMatch(/^https:\/\/[a-z2-7]{12}\.agent\.test\/auth\/callback$/);
+  expect(a.callbackUrl).toMatch(/^https:\/\/agent-[a-z2-7]{12}\.nibie\.test\/auth\/callback$/);
   expect(a.callbackUrl).toBe(b.callbackUrl);
   await expect(service.setClient(tenantId, id, 'invalid')).rejects.toThrow();
   await Promise.all([1, 2].map(() => service.setClient(tenantId, id, 'agent:fixture')));

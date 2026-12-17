@@ -413,7 +413,7 @@ enum MobileAccessStatus {
 model MobileAccess {
   instanceId      String             @id @db.Uuid
   tenantId        String             @db.Uuid
-  /// Full hostname, `<opaque label>.<MOBILE_ACCESS_DOMAIN>`.
+  /// Full hostname, `agent-<opaque label>.<MOBILE_ACCESS_DOMAIN>`.
   hostname        String             @unique
   /// Host loopback port the Webapp (container port 9120) is published on.
   hostPort        Int                @unique

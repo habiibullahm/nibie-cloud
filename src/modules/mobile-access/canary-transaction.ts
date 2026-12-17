@@ -1,5 +1,5 @@
-﻿import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { CLIENT_ID } from './mobile-access-service.js';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { CLIENT_ID } from './client-id.js';
 
 /** From verified Nibie claims and a fresh OWNER lookup, never from callback parameters. */
 export type CanaryContext = Readonly<{
@@ -31,7 +31,7 @@ export class CanaryTransaction {
 
   constructor(context: CanaryContext, private readonly now = Date.now) {
     if (![context.userId, context.sessionId, context.tenantId, context.instanceId].every(v => typeof v === 'string' && v.trim())
-      || !/^verify-[a-f0-9]{16}\.agent\.nibie\.app$/.test(context.hostname)
+      || !/^agent-verify-[a-f0-9]{16}\.nibie\.app$/.test(context.hostname)
       || !CLIENT_ID.test(context.clientId) || !Number.isSafeInteger(context.revision) || context.revision < 0) {
       throw new Error('Invalid canary context');
     }

@@ -1,10 +1,10 @@
-# Mobile & Web Access: the origin behind the Cloudflare Tunnel for https://<label>.<MOBILE_ACCESS_DOMAIN>.
+# Mobile & Web Access: the origin behind the Cloudflare Tunnel for https://agent-<label>.<MOBILE_ACCESS_DOMAIN>.
 # Local transport fixture only. No backend lookup is registered until owner verification exists.
 # Plain HTTP on loopback only: cloudflared (same host) terminates nothing itself, Cloudflare's edge holds the
 # certificate, WAF and DDoS protection. No public listener and no DNS record point at the origin, so the only way in is
 # the tunnel. Cloudflare Access must NOT sit in front of these hostnames (Hermes Mobile and Desktop need Hermes's own
 # Nous sign-in directly); admin hostnames keep their Access policies.
-http://*.{$MOBILE_ACCESS_DOMAIN}:8088 {
+http://{$MOBILE_ACCESS_HOST:disabled.invalid}:8088 {
 	bind 127.0.0.1
 
 	route {

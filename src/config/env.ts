@@ -181,7 +181,7 @@ const schema = z.object({
   /** `true` offers Mobile & Web Access (local preparation only). Default: off (routes 404). */
   MOBILE_ACCESS_ENABLED: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
   /** Parent domain of the per-instance hostnames (`<label>.<domain>`), routed by the tunnel to the host proxy. */
-  MOBILE_ACCESS_DOMAIN: z.preprocess(emptyToUndefined, z.string().max(100).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/).default('agent.nibie.app')),
+  MOBILE_ACCESS_DOMAIN: z.preprocess(emptyToUndefined, z.string().max(100).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/).default('nibie.app')),
   /** Comma-separated images (as stored in `Instance.image`) whose Hermes has the Webapp. Empty: no instance qualifies. */
   MOBILE_ACCESS_IMAGES: z.preprocess(emptyToUndefined, z.string().optional()),
   /** Comma-separated emails that may use it while it is rolled out. Empty: no account. */

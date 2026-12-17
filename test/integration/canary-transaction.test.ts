@@ -1,9 +1,9 @@
-﻿import { expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { CanaryTransaction } from '../../src/modules/mobile-access/canary-transaction.js';
 
 const owner = {
   userId: 'owner', sessionId: 'session', tenantId: 'tenant', instanceId: 'empty',
-  hostname: 'verify-0123456789abcdef.agent.nibie.app', clientId: 'agent:fixture', revision: 2,
+  hostname: 'agent-verify-0123456789abcdef.nibie.app', clientId: 'agent:fixture', revision: 2,
 };
 const redirect = 'https://portal.nousresearch.com/oauth/authorize?' + new URLSearchParams({
   client_id: owner.clientId, state: 'fixture', redirect_uri: 'https://' + owner.hostname + '/auth/callback',
@@ -38,4 +38,10 @@ it('expires at five minutes and rejects substituted OAuth parameters', () => {
   now = 300_000;
   expect(t.consume(owner, cookie, 'fixture')).toBe(false);
   expect(() => new CanaryTransaction({ ...owner, sessionId: '' })).toThrow();
+});
+
+it('rejects nested, foreign and unrelated sibling hostnames', () => {
+  for (const hostname of ['verify-0123456789abcdef.agent.nibie.app', 'agent-verify-0123456789abcdef.nibie.app.invalid', 'cloud.nibie.app']) {
+    expect(() => new CanaryTransaction({ ...owner, hostname })).toThrow();
+  }
 });

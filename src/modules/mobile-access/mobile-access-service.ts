@@ -1,3 +1,4 @@
+import { CLIENT_ID } from './client-id.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { createServer } from 'node:net';
 import { Prisma, type MobileAccess, type MobileAccessStatus, type PrismaClient } from '@prisma/client';
@@ -9,7 +10,7 @@ import type { WebappProber } from './webapp-probe.js';
 export const PORT_MIN = 21000;
 export const PORT_MAX = 28999;
 /** A customer-owned Nous Portal client id, the shape Hermes's Nous sign-in requires (`agent:{instance_id}`). */
-export const CLIENT_ID = /^agent:[A-Za-z0-9._-]{4,128}$/;
+export { CLIENT_ID } from './client-id.js';
 /** How long the container may take to come back with the Webapp before the attempt is reported as failed. */
 export const PROVISION_TIMEOUT_MS = 5 * 60_000;
 export const NOUS_PORTAL_CLIENTS_URL = 'https://portal.nousresearch.com/local-dashboards';
@@ -90,7 +91,7 @@ export class MobileAccessService {
           await tx.$queryRaw`SELECT id FROM "Instance" WHERE id = ${instanceId}::uuid FOR UPDATE`;
           const row = await tx.mobileAccess.findUnique({ where: { instanceId, tenantId } });
           if (!row) {
-            await tx.mobileAccess.create({ data: { instanceId, tenantId, hostname: `${newLabel()}.${this.d.cfg.domain}`, hostPort: await freePort(tx), status: 'AUTH_REQUIRED' } });
+            await tx.mobileAccess.create({ data: { instanceId, tenantId, hostname: `agent-${newLabel()}.${this.d.cfg.domain}`, hostPort: await freePort(tx), status: 'AUTH_REQUIRED' } });
             return false;
           }
           if (row.status !== 'DISABLED' && row.status !== 'ERROR') return false;
