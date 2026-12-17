@@ -2,7 +2,7 @@
 
 ## 2026-12-17 - Mobile & Web Access draft, local only
 
-Phase 2B reached an external HTTPS registration-only checkpoint with a dedicated temporary connector and explicit first-level DNS record. The public adapter denies callbacks without a transaction. Founder registration, private owner-session handoff, native login, independent ownership and revocation tests remain pending. No production flag or customer access. See [evidence and rollback](mobile-owner-canary.md).
+Phase 2B reached an external HTTPS registration-only checkpoint with a dedicated temporary connector and explicit first-level DNS record. The public adapter denies callbacks without a transaction. Personal founder registration saved and registered-client offline preflight passed. [Workflow and redacted evidence](mobile-access-workflow.md). Nibie sign-in, live handoff, native login, independent ownership and revocation tests remain pending. No production flag or customer access. See [evidence and rollback](mobile-owner-canary.md).
 
 Last updated: 2026-12-06 (PR #147 deployed at `9c72a18`, `jkt-2` moves completed, 14-day free trial live, expired-trial upgrade verified). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and

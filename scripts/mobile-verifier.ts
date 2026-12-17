@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync } from 'node:fs';
 import { createTokenVerifier } from '../src/modules/auth/token-verifier.js';
-import { CanaryTransaction, type CanaryContext } from '../src/modules/mobile-access/canary-transaction.js';
+import { canaryFingerprint, CanaryTransaction, type CanaryContext } from '../src/modules/mobile-access/canary-transaction.js';
 
 const host = process.env.CANARY_HOST ?? '';
 if (!/^agent-verify-[a-f0-9]{16}\.nibie\.app$/.test(host)) throw Error('Invalid host');
@@ -38,6 +38,8 @@ async function control(req: IncomingMessage, res: ServerResponse) {
     instanceId: process.env.CANARY_INSTANCE_ID ?? '', revision: Number(process.env.CANARY_REVISION),
     hostname: host, clientId: process.env.CANARY_CLIENT_ID ?? '',
   };
+  const supplied = req.headers['x-canary-binding'];
+  if (typeof supplied !== 'string' || !same(supplied, canaryFingerprint(context).toString('hex'))) return reply(res, 403);
   if (req.url === '/begin' && !active) {
     const attempt = { context, tx: new CanaryTransaction(context), ticket: random() };
     active = attempt;
@@ -82,7 +84,7 @@ async function browser(req: IncomingMessage, res: ServerResponse) {
     const csrf = random();
     // Keep the OAuth correlation cookie intact if a visitor reloads during the exchange.
     if (!attempt?.pkce) res.setHeader('Set-Cookie', cookie(csrf));
-    if (!attempt?.ticket) return reply(res, 200, 'Verifikasi internal Nibie Cloud. Menunggu registrasi dan sesi pemilik. Akses agen ditutup.');
+    if (!attempt?.ticket) return reply(res, 200, 'Verifikasi internal Nibie Cloud. Menunggu sesi pemilik Nibie Cloud. Akses agen ditutup.');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
     res.end('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verifikasi Nibie</title><form method="post"><input type="hidden" name="csrf" value="' + csrf + '"><label>Kode sekali pakai dari Nibie <input name="ticket" autocomplete="off" required pattern="[A-Za-z0-9_\\-]{43}"></label><button>Lanjut ke Nous</button></form></html>');
     return;

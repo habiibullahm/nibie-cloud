@@ -13,7 +13,7 @@ export type CanaryContext = Readonly<{
 }>;
 
 const hash = (input: string) => createHash('sha256').update(input).digest();
-const fingerprint = (c: CanaryContext) => hash(JSON.stringify([
+export const canaryFingerprint = (c: CanaryContext) => hash(JSON.stringify([
   c.userId, c.sessionId, c.tenantId, c.instanceId, c.revision, c.hostname, c.clientId,
   'https://' + c.hostname + '/auth/callback',
 ]));
@@ -35,7 +35,7 @@ export class CanaryTransaction {
       || !CLIENT_ID.test(context.clientId) || !Number.isSafeInteger(context.revision) || context.revision < 0) {
       throw new Error('Invalid canary context');
     }
-    this.binding = fingerprint(context);
+    this.binding = canaryFingerprint(context);
     this.expires = now() + 300_000;
   }
 
@@ -75,6 +75,6 @@ export class CanaryTransaction {
   }
 
   private matches(context: CanaryContext): boolean {
-    return this.now() < this.expires && timingSafeEqual(this.binding, fingerprint(context));
+    return this.now() < this.expires && timingSafeEqual(this.binding, canaryFingerprint(context));
   }
 }

@@ -1,6 +1,6 @@
 # Phase 2 - founder canary approval plan
 
-**Registration checkpoint only.** One explicit proxied agent-verify-<opaque>.nibie.app record uses the active first-level wildcard certificate and a dedicated temporary connector. No wildcard DNS, paid certificate, agent route or production flag. Keep concrete hostnames, user IDs and credentials outside this public repository. Normal instance names use agent-<opaque>.nibie.app with a separate exact DNS record and exact host mapping per enabled instance. A future shared connector can dispatch those exact mappings without creating per-customer tunnels.
+**Registration saved, owner login pending.** See [the workflow and redacted screenshots](mobile-access-workflow.md). One explicit proxied agent-verify-<opaque>.nibie.app record uses the active first-level wildcard certificate and a dedicated temporary connector. No wildcard DNS, paid certificate, agent route or production flag. Keep concrete hostnames, user IDs and credentials outside this public repository. Normal instance names use agent-<opaque>.nibie.app with a separate exact DNS record and exact host mapping per enabled instance. A future shared connector can dispatch those exact mappings without creating per-customer tunnels.
 
 ## Upstream contract
 
