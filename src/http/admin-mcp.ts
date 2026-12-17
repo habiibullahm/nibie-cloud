@@ -47,7 +47,7 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
 
   server.registerTool('get_overview', { description: 'Counts of customers, instances, subscriptions, pending payments and instances by status.', annotations: ro },
     () => call('GET', '/overview'));
-  server.registerTool('get_settings', { description: 'Server settings by section (billing, email, sign-in and beta, AI/NibieRouter). Read only; values come from the server environment and never include secrets.', annotations: ro },
+  server.registerTool('get_settings', { description: 'Server settings by section (billing including walletAutoRenew, email, sign-in and beta including freeTrialDays and freeRetentionDays, AI/NibieRouter). Read only; values come from the server environment and never include secrets.', annotations: ro },
     () => call('GET', '/system'));
   server.registerTool('list_customers', {
     description: 'Customers (tenants), newest first. `q` searches by email, case-insensitive, partial match.',
@@ -67,19 +67,19 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, (a) => call('POST', '/settings/ai-credit-rate', { idrPerUsd: a.idrPerUsd, reason: a.reason }));
   server.registerTool('list_instances', {
-    description: 'Instances, newest first, optionally filtered by status.',
+    description: 'Instances, newest first, optionally filtered by status. Free-plan rows include trialEndsAt, trialDataUntil, and sent trialNotices.',
     inputSchema: { ...page, status: z.enum(['PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'ACTIVE', 'DEGRADED', 'STOPPING', 'STOPPED', 'FAILED', 'DELETING', 'DELETED']).optional() },
     annotations: ro,
   }, (a) => call('GET', `/instances${query(a, ['limit', 'cursor', 'status'])}`));
-  server.registerTool('get_instance', { description: 'One instance with its recent events.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
+  server.registerTool('get_instance', { description: 'One instance with its trial expiry (trialEndsAt, trialDataUntil, trialNotices) and recent events.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
     (a) => call('GET', `/instances/${encodeURIComponent(a.instanceId)}`));
-  server.registerTool('list_subscriptions', { description: 'Subscriptions, newest first.', inputSchema: page, annotations: ro },
+  server.registerTool('list_subscriptions', { description: 'Subscriptions, newest first, including autoRenew and currentPeriodEnd.', inputSchema: page, annotations: ro },
     (a) => call('GET', `/subscriptions${query(a, ['limit', 'cursor'])}`));
   server.registerTool('list_payments', { description: 'Payments, newest first.', inputSchema: page, annotations: ro },
     (a) => call('GET', `/payments${query(a, ['limit', 'cursor'])}`));
   server.registerTool('list_waitlist', { description: 'The free beta waiting list with counts per status.', annotations: ro },
     () => call('GET', '/waitlist'));
-  server.registerTool('list_beta_invites', { description: 'Beta invites in the database (revoked ones included) and the count from the server environment.', annotations: ro },
+  server.registerTool('list_beta_invites', { description: 'Beta invites in the database with per-row expiresAt and expired flag, summary counts (active, expired, revoked), and the count from the server environment.', annotations: ro },
     () => call('GET', '/beta-invites'));
   server.registerTool('add_beta_invite', {
     description: 'Invite an email to the beta (or restore a revoked invite). Changes data: confirm with the human first.',

@@ -6,10 +6,9 @@ Phase 2B reached an external HTTPS registration-only checkpoint with a dedicated
 
 Production release preparation (not deployed, not merged, flags off): first-party backend owner verification routes replace localhost/operator handoff; session-bound five-minute single-use transactions validate exact `https://<host>` Origin, state/cookie, OAuth client/redirect/S256 and `/api/auth/me` subject; `MobileAccessService.route()` is the loopback ingress lookup with fail-closed checks for READY, verified revision, current OWNER, ACTIVE local instance and allowlisted image; unverified hosts only reach `/auth/login` and `/auth/callback`; disable/delete clear client and binding and recreate without the Webapp listener. Config requires ingress key, dashboard origin, image allowlist, production owner allowlist and digest-pinned images; production already uses `HERMES_DNS_RESOLVERS` + `HERMES-EGRESS` so no `/etc/hosts` pins are needed. Dashboard card implements the two-step verify/confirm flow and customer copy. See [production beta runbook](runbook-mobile-access.md), [customer guide](customer-web-mobile.md), [canary workflow](mobile-access-workflow.md) and [evidence](mobile-owner-canary.md).
 
-Last updated: 2026-12-06 (PR #147 deployed at `9c72a18`, `jkt-2` moves completed, 14-day free trial live, expired-trial upgrade verified). Earlier entries below keep their own dates, and
+Last updated: 2026-12-17 (Web & Mobile Access production beta hardening on this branch; shared Nibie header and admin API/MCP visibility from main). Earlier entries below keep their own dates, and
 several still describe branches as "not committed" or billing as "OFF" that have since merged or changed; the first section and
 [HANDOFF.md](HANDOFF.md) win. Index of all docs: [README.md](README.md). New session? Start with [HANDOFF.md](HANDOFF.md) and [START_PROMPT.md](START_PROMPT.md).
-
 
 ## Shared Nibie header and footer on the landing page (2026-12-14, `feat/nibie-ui-shared-chrome`, pull request, not merged or deployed)
 
@@ -17,6 +16,19 @@ several still describe branches as "not committed" or billing as "OFF" that have
 - Colors come from DESIGN.md through a token mapping at the end of `apps/landing/src/app/globals.css`. DESIGN.md has a Proposed exception entry for it.
 - Checks: `apps/landing` typecheck, lint, 85 tests and build passed, built against a local `npm pack` of the package because 0.2.0 is not published yet.
 - Owner steps before merge: publish `@habiibullahm/ui` 0.2.0 (nibie-ui repo, tag `v0.2.0`); add `NODE_AUTH_TOKEN` (GitHub token with `read:packages`) to the `nibie-cloud-landing` Workers Builds settings and to CI; run `pnpm install` in `apps/landing` and commit the lockfile.
+
+## Admin API & MCP trial/invite visibility (2026-12-09, `fix/admin-mcp-trial-expiry-visibility`, local)
+
+- **Admin API & MCP (`src/http/admin-routes.ts`, `src/http/admin-mcp.ts`, `src/modules/beta/invites.ts`):**
+  - `GET /api/v1/admin/system` (`get_settings`): exposes `freeTrialDays` and `freeRetentionDays` under `settings.signIn` (alongside `walletAutoRenew` under `settings.billing`).
+  - `GET /api/v1/admin/instances` (`list_instances`), `GET /api/v1/admin/instances/:instanceId` (`get_instance`), and `GET /api/v1/admin/customers/:tenantId` (`get_customer`): expose `trialEndsAt`, `trialDataUntil`, and ordered `trialNotices` (`kind`, `sentAt`) on instances, plus `freeTrialUsedAt` on `customer` and `autoRenew` on customer subscriptions.
+  - `GET /api/v1/admin/subscriptions` (`list_subscriptions`): exposes `autoRenew`.
+  - `GET /api/v1/admin/beta-invites` (`list_beta_invites`): adds per-row `expired` boolean (`isInviteExpired`) and summary `counts: { active, expired, revoked }` (`inviteCounts`).
+  - Updated `apps/web/src/lib/api/admin-types.ts` with matching optional wire fields so older backends remain compatible.
+- **Checks (Windows):**
+  - Backend: `pnpm build` (`tsc --noEmit`) passed; `test/unit/beta-invites.test.ts` and `test/unit/secrets-boundary.test.ts` passed (`5/5`); `pnpm test:unit` passed `47` non-egress files (`606` passed, `6` skipped, `2` known Windows Linux-shell failures in `egress-canary` and `egress-rules` totaling `14` tests).
+  - Integration tests (`test/integration/admin-api.test.ts`, `admin-beta-invites.test.ts`, `admin-api-keys.test.ts`): updated and type-checked via `pnpm build`, not run locally (`docker info` unavailable on this machine).
+  - Dashboard (`apps/web`): `pnpm typecheck`, `pnpm lint`, `pnpm test` (`37` files, `300` tests), and `pnpm build` passed.
 
 ## Free trial live, `jkt-2` moves and expired-trial upgrade (2026-12-06, deployed at `9c72a18`)
 

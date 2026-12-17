@@ -89,3 +89,24 @@ export async function listInvites(db: Db, o: { includeRevoked?: boolean } = {}):
     select: INVITE_SELECT,
   });
 }
+
+/** True when an unrevoked invite has a past or current `expiresAt`. */
+export function isInviteExpired(row: Pick<BetaInviteRow, 'expiresAt' | 'revokedAt'>, now: Date = new Date()): boolean {
+  return row.revokedAt === null && row.expiresAt !== null && row.expiresAt.getTime() <= now.getTime();
+}
+
+/** Counts invites into mutually exclusive `active`, `expired`, and `revoked` buckets. */
+export function inviteCounts(
+  rows: readonly Pick<BetaInviteRow, 'expiresAt' | 'revokedAt'>[],
+  now: Date = new Date(),
+): { active: number; expired: number; revoked: number } {
+  let active = 0;
+  let expired = 0;
+  let revoked = 0;
+  for (const r of rows) {
+    if (r.revokedAt !== null) revoked += 1;
+    else if (isInviteExpired(r, now)) expired += 1;
+    else active += 1;
+  }
+  return { active, expired, revoked };
+}
