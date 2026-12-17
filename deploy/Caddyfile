@@ -5,6 +5,10 @@
 	admin off
 }
 
+# Web & Mobile Access ingress on loopback :8088 (reached only through the shared Cloudflare Tunnel).
+# Unknown/disabled/unsupported hosts return 404 from the backend lookup and never reach a tenant container.
+import /etc/caddy/Caddyfile.mobile-access
+
 api.cloud.nibie.app {
 	encode zstd gzip
 	request_body {
