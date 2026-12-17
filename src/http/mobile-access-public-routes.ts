@@ -14,7 +14,8 @@ const VERIFY_PAGE = '<!doctype html><html lang="id"><meta charset="utf-8"><meta 
   + 'var f=document.createElement("form");f.method="POST";f.action="/auth/login";var i=document.createElement("input");i.type="hidden";i.name="ticket";i.value=m[1];f.appendChild(i);document.body.appendChild(f);f.submit();})();</script></html>';
 const VERIFY_PAGE_HEADERS = {
   ...NO_STORE,
-  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  // form-action applies to redirects after the form POST; /auth/login answers 303 to Nous Portal.
+  'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'self' https://portal.nousresearch.com; frame-ancestors 'none'; base-uri 'none'",
 };
 
 function hostOf(req: FastifyRequest): string | null {
