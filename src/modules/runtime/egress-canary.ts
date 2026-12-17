@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import type Docker from 'dockerode';
 import type { Logger } from '../../shared/logger.js';
-import { buildNetworkConfig, networkName } from './hardening.js';
+import { buildNetworkConfig, networkName, networkSubnets, tenantNetworkSubnet } from './hardening.js';
 import type { SupportedRuntime } from './types.js';
 
 export type CanaryCheck = 'gateway' | 'private' | 'metadata';
@@ -30,6 +30,7 @@ export type ListenFn = (host: string) => Promise<{ port: number; close(): Promis
 export interface DockerLike {
   getImage(name: string): { inspect(): Promise<unknown> };
   createNetwork(o: Docker.NetworkCreateOptions): Promise<unknown>;
+  listNetworks?: () => Promise<Array<{ IPAM?: { Config?: Array<{ Subnet?: string }> | null } | null }>>;
   getNetwork(name: string): {
     inspect(): Promise<{ IPAM?: { Config?: { Gateway?: string }[] | null } | null }>;
     remove(): Promise<unknown>;
@@ -140,7 +141,8 @@ export async function runEgressCanary(deps: {
       fail(statusCode(e) === 404 ? 'image_missing' : 'docker_error', e);
     }
     try {
-      await docker.createNetwork(buildNetworkConfig(id));
+      const used = typeof docker.listNetworks === 'function' ? networkSubnets(await docker.listNetworks()) : new Set<string>();
+      await docker.createNetwork(buildNetworkConfig(id, undefined, tenantNetworkSubnet(id, used)));
       networkCreated = true;
     } catch (e) {
       fail('network_create_failed', e);

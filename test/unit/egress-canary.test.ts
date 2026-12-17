@@ -15,7 +15,7 @@ const GATEWAY = '172.31.0.1';
 const PRIVATE_IP = '192.0.2.77';
 const IMAGE = `canary@sha256:${'b'.repeat(64)}`;
 
-type NetCreate = { Name: string; EnableIPv6?: boolean; Options?: Record<string, string> };
+type NetCreate = { Name: string; EnableIPv6?: boolean; Options?: Record<string, string>; IPAM?: { Config?: Array<{ Subnet?: string }> } };
 type CtrCreate = { Image: string; Cmd: string[]; HostConfig: Record<string, unknown>; [k: string]: unknown };
 
 function setup(opts: {
@@ -104,6 +104,12 @@ describe('evaluateCanary', () => {
 describe('runEgressCanary', () => {
   it('resolves when no probe connects', async () => {
     await expect(run(setup())).resolves.toBeUndefined();
+  });
+
+  it('creates the canary network with an explicit subnet outside Docker default pools', async () => {
+    const s = setup();
+    await run(s);
+    expect(s.networks[0]?.IPAM?.Config?.[0]?.Subnet).toMatch(/^10\.(12[89]|1[3-8]\d|19[01])\.\d+\.0\/24$/);
   });
 
   it('rejects with EgressPolicyError naming gateway only when the gateway probe connects', async () => {

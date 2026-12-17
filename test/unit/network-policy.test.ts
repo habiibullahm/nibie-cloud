@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DockerRuntimeManager } from '../../src/modules/runtime/docker-runtime-manager.js';
-import { BRIDGE_NAME_OPTION, bridgeName, buildNetworkConfig, networkName } from '../../src/modules/runtime/hardening.js';
+import { BRIDGE_NAME_OPTION, bridgeName, buildNetworkConfig, networkName, tenantNetworkSubnet } from '../../src/modules/runtime/hardening.js';
 import type { RuntimeSpec } from '../../src/modules/runtime/types.js';
 import { NetworkPolicyMissingError } from '../../src/shared/errors.js';
 
-type Net = { Name: string; Options: Record<string, string> | null };
-type Created = { Name: string; Options?: Record<string, string>; EnableIPv6?: boolean };
+type Net = { Name: string; Options: Record<string, string> | null; IPAM?: { Config?: Array<{ Subnet?: string }> } };
+type Created = { Name: string; Options?: Record<string, string>; EnableIPv6?: boolean; IPAM?: { Config?: Array<{ Subnet?: string }> } };
 
 const status = (statusCode: number, message = 'x') => Object.assign(new Error(message), { statusCode });
 
@@ -28,9 +28,10 @@ function fakeDocker(opts: { createError?: Error; raceWith?: Net } = {}) {
       if (opts.raceWith) networks.set(o.Name, opts.raceWith); // a concurrent ensure won the race
       if (opts.createError) throw opts.createError;
       created.push(o);
-      networks.set(o.Name, { Name: o.Name, Options: o.Options ?? null });
+      networks.set(o.Name, { Name: o.Name, Options: o.Options ?? null, IPAM: o.IPAM });
       return {};
     },
+    listNetworks: async () => [...networks.values()].map((n) => ({ IPAM: n.IPAM })),
     getContainer: () => ({ inspect: async () => { throw status(404); } }),
     getImage: () => ({ inspect: async () => ({}) }),
     createContainer: async () => ({}),
@@ -62,6 +63,24 @@ describe('tenant network identity', () => {
       Options: { [BRIDGE_NAME_OPTION]: bridgeName(s.instanceId) },
     });
     expect(f.created[0]).toMatchObject({ Options: buildNetworkConfig(s.instanceId).Options });
+  });
+
+  it('creates new tenant networks with an explicit subnet outside Docker default pools', async () => {
+    const f = fakeDocker();
+    await manager(f).ensure(spec());
+    const subnet = f.created[0]?.IPAM?.Config?.[0]?.Subnet;
+    expect(subnet).toMatch(/^10\.(12[89]|1[3-8]\d|19[01])\.\d+\.0\/24$/);
+  });
+
+  it('skips a subnet already used by another Docker network', async () => {
+    const s = spec();
+    const taken = tenantNetworkSubnet(s.instanceId);
+    const f = fakeDocker();
+    f.networks.set('other', { Name: 'other', Options: null, IPAM: { Config: [{ Subnet: taken }] } });
+    await manager(f).ensure(s);
+    const subnet = f.created[0]?.IPAM?.Config?.[0]?.Subnet;
+    expect(subnet).not.toBe(taken);
+    expect(subnet).toMatch(/^10\.(12[89]|1[3-8]\d|19[01])\.\d+\.0\/24$/);
   });
 
   it('reuses an existing network that has the bridge name', async () => {
