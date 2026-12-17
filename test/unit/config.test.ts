@@ -587,6 +587,48 @@ describe('loadConfig: free trial', () => {
   });
 });
 
+describe('Web & Mobile Access config', () => {
+  const mobile = {
+    MOBILE_ACCESS_ENABLED: 'true',
+    MOBILE_ACCESS_IMAGES: `nousresearch/hermes-agent@sha256:${'a'.repeat(64)}`,
+    MOBILE_ACCESS_ALLOWED_EMAILS: 'owner@example.test',
+    MOBILE_ACCESS_INGRESS_KEY: 'i'.repeat(32),
+    DASHBOARD_ORIGIN: 'https://cloud.nibie.app',
+  };
+
+  it('is off by default and enables outside production with its required settings', () => {
+    expect(loadConfig(base).mobileAccess).toBeNull();
+    const cfg = loadConfig({ ...base, ...mobile });
+    expect(cfg.mobileAccess).toMatchObject({ domain: 'nibie.app', ingressKey: 'i'.repeat(32), allowedEmails: ['owner@example.test'] });
+  });
+
+  it('rejects an enabled configuration without ingress key, dashboard origin or images', () => {
+    for (const key of ['MOBILE_ACCESS_INGRESS_KEY', 'DASHBOARD_ORIGIN', 'MOBILE_ACCESS_IMAGES']) {
+      expect(() => loadConfig({ ...base, ...mobile, [key]: '' })).toThrow(key);
+    }
+  });
+
+  it('requires a non-empty owner allowlist, rejects tag-only images in production and never echoes the ingress key', () => {
+    const prod = {
+      ...base, ...mobile, NODE_ENV: 'production', HERMES_RUNTIME: 'runsc', HERMES_DNS_RESOLVERS: '1.1.1.1',
+      HERMES_DISK_QUOTA: 'enforce', HERMES_EGRESS_POLICY: 'enforce', HERMES_CANARY_IMAGE: `alpine@sha256:${'a'.repeat(64)}`,
+      REDIS_URL: 'redis://127.0.0.1:6379', SECRETS_KEK: Buffer.alloc(32, 7).toString('base64'),
+      HERMES_IMAGE: `nousresearch/hermes-agent@sha256:${'a'.repeat(64)}`,
+    };
+    expect(loadConfig(prod).mobileAccess?.images).toHaveLength(1);
+    expect(() => loadConfig({ ...prod, MOBILE_ACCESS_ALLOWED_EMAILS: '' })).toThrow('MOBILE_ACCESS_ALLOWED_EMAILS');
+    expect(() => loadConfig({ ...prod, MOBILE_ACCESS_IMAGES: 'nousresearch/hermes-agent:latest' })).toThrow('MOBILE_ACCESS_IMAGES');
+    let message = '';
+    try {
+      loadConfig({ ...prod, MOBILE_ACCESS_INGRESS_KEY: 'short-secret-key' });
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toContain('MOBILE_ACCESS_INGRESS_KEY');
+    expect(message).not.toContain('short-secret-key');
+  });
+});
+
 describe('PAID_NODE_REGIONS', () => {
   it('is undefined when unset or empty, and parses a trimmed comma-separated list', () => {
     expect(loadConfig(base).paidNodeRegions).toBeUndefined();

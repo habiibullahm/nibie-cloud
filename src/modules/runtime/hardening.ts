@@ -1,6 +1,7 @@
 import type Docker from 'dockerode';
 import { DNS_RESOLV_SUBPATH, DNS_RESOLV_VOLUME } from './dns-resolv-conf.js';
 import { ValidationError } from '../../shared/errors.js';
+import { WEBAPP_PORT } from './hermes-config.js';
 import type { RuntimeSpec } from './types.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,6 +102,10 @@ export function buildContainerConfig(spec: RuntimeSpec): Docker.ContainerCreateO
   for (const key of Object.keys(spec.env)) {
     if (/^DOCKER_/i.test(key)) throw new ValidationError('Environment key not allowed');
   }
+  const webappPort = spec.webapp?.enabled ? spec.webapp.hostPort : null;
+  if (webappPort !== null && (!Number.isInteger(webappPort) || webappPort < 1024 || webappPort > 65535)) {
+    throw new ValidationError('webapp.hostPort must be an integer between 1024 and 65535');
+  }
 
   const envMap: Record<string, string> = { ...spec.env };
   if (!envMap.API_SERVER_HOST) {
@@ -134,7 +139,11 @@ export function buildContainerConfig(spec: RuntimeSpec): Docker.ContainerCreateO
       LogConfig: { Type: LOG_CONFIG.Type, Config: { ...LOG_CONFIG.Config } },
       Binds: [`${volumeName(id)}:${DATA_MOUNT}`],
       NetworkMode: networkName(id),
-      PortBindings: { [`${CONTAINER_PORT}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: '0' }] },
+      // Loopback only: the Webapp is reached through the host's tunnel and proxy, never on a public interface.
+      PortBindings: {
+        [`${CONTAINER_PORT}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: '0' }],
+        ...(webappPort !== null ? { [`${WEBAPP_PORT}/tcp`]: [{ HostIp: '127.0.0.1', HostPort: String(webappPort) }] } : {}),
+      },
     };
 
   if (spec.runtime) {
@@ -172,7 +181,7 @@ export function buildContainerConfig(spec: RuntimeSpec): Docker.ContainerCreateO
     Image: spec.image,
     Cmd: ['gateway', 'run'],
     Env: Object.entries(envMap).map(([k, v]) => `${k}=${v}`),
-    ExposedPorts: { [`${CONTAINER_PORT}/tcp`]: {} },
+    ExposedPorts: { [`${CONTAINER_PORT}/tcp`]: {}, ...(webappPort !== null ? { [`${WEBAPP_PORT}/tcp`]: {} } : {}) },
     Labels: {
       [LABEL_MANAGED]: 'true',
       [LABEL_INSTANCE]: id,

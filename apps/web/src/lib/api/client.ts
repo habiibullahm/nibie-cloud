@@ -134,7 +134,28 @@ export interface PreviewApi {
  */
 export type ApiMode = "mock" | "live" | "customer"
 
+export interface MobileAccess {
+  status: "DISABLED" | "AUTH_REQUIRED" | "PROVISIONING" | "READY" | "ERROR"
+  url: string | null
+  callbackUrl: string | null
+  oauthClientId?: string | null
+  statusReason: string | null
+  unavailableReason: "node_unsupported" | "image_unsupported" | null
+  instanceRunning: boolean
+}
+
+export type MobileAction = "GET" | "POST" | "PUT" | "DELETE"
+
+export interface MobileVerification {
+  ticket: string
+  verifyUrl: string
+  expiresAt: string
+}
+
 export interface HermesApi {
+  mobileAccess?: (id: string, method: MobileAction, clientId?: string) => Promise<MobileAccess>
+  mobileAccessVerify?: (id: string) => Promise<MobileVerification>
+  mobileAccessConfirm?: (id: string) => Promise<MobileAccess>
   mode: ApiMode
   instances: InstancesApi
   billing: BillingApi

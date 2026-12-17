@@ -1,0 +1,44 @@
+# Standalone verifier only. Never point port 19121 at Hermes.
+{
+	admin off
+	# Proxy errors can otherwise log the callback query.
+	log default {
+		output discard
+	}
+	auto_https off
+	persist_config off
+}
+
+http://:19120 {
+	bind 127.0.0.1
+	header {
+		Cache-Control "private, no-store"
+		CDN-Cache-Control "no-store"
+		Cloudflare-CDN-Cache-Control "no-store"
+		Referrer-Policy "same-origin"
+		X-Content-Type-Options "nosniff"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; form-action 'self' https://portal.nousresearch.com; base-uri 'none'"
+	}
+	@verification {
+		host {$CANARY_HOST:disabled.invalid}
+		method GET POST
+		path /auth/login /auth/callback
+		not header Upgrade *
+		not header Authorization *
+	}
+	handle @verification {
+		reverse_proxy 127.0.0.1:19121 {
+			header_up -Forwarded
+			header_up -Proxy-Authorization
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-For
+			header_up -X-Original-URL
+			header_up -X-Rewrite-URL
+			header_up X-Forwarded-Proto https
+			header_down -Server
+		}
+	}
+	handle {
+		respond 404
+	}
+}

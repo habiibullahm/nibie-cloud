@@ -1,4 +1,4 @@
-import type { ModelConfig } from './hermes-config.js';
+import type { ModelConfig, WebappConfig } from './hermes-config.js';
 
 export interface ResourceLimits {
   cpuMillis: number;
@@ -37,6 +37,12 @@ export interface RuntimeSpec {
    * a block the platform wrote earlier. The provider key itself is never here; it travels in `env`.
    */
   modelConfig?: ModelConfig | null;
+  /**
+   * Platform-managed `webapp:` block (Mobile & Web Access), applied like `modelConfig`. `enabled`: the Webapp
+   * listener is configured and its container port is published on `127.0.0.1:hostPort` only. `enabled: false`:
+   * a block the platform wrote is switched off. `undefined`: leave the file alone.
+   */
+  webapp?: WebappConfig;
 }
 
 export type RuntimeState = 'absent' | 'created' | 'running' | 'exited' | 'restarting' | 'dead';

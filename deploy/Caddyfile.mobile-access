@@ -1,0 +1,52 @@
+# Web & Mobile Access ingress: the origin behind the Cloudflare Tunnel for
+# https://agent-<label>.<MOBILE_ACCESS_DOMAIN>.
+# Loopback only: cloudflared (same host) terminates nothing itself; Cloudflare's edge holds the
+# certificate, WAF and DDoS protection. Cloudflare Access must NOT sit in front of these hostnames
+# (Hermes Mobile and Desktop need Hermes's own Nous sign-in directly); admin hostnames keep their
+# Access policies. A wildcard tunnel ingress + wildcard DNS record sends every agent host here; the
+# backend lookup decides the exact active hostname and its loopback upstream (404 otherwise).
+http://:8088 {
+	bind 127.0.0.1
+
+	route {
+		# Never trust a client-supplied upstream; only the lookup below sets it.
+		request_header -X-Nibie-Upstream
+		# Exact hostname (+ path for the unverified verification-only routes) -> loopback port, or 404.
+		forward_auth 127.0.0.1:3000 {
+			uri /internal/mobile-access/route?
+			header_up X-Nibie-Host {host}
+			header_up X-Nibie-Path {http.request.uri.path}
+			header_up X-Nibie-Ingress-Key {$MOBILE_ACCESS_INGRESS_KEY}
+			# The lookup needs Host and path only. Visitor credentials (cookies, bearer, WebSocket
+			# `?token=` in the original URI) never reach the control plane.
+			header_up -Cookie
+			header_up -Authorization
+			header_up -X-Hermes-Session-Token
+			header_up -Sec-WebSocket-Protocol
+			header_up -X-Forwarded-Uri
+			copy_headers X-Nibie-Upstream
+		}
+		reverse_proxy {http.request.header.X-Nibie-Upstream} {
+			header_up -X-Nibie-Upstream
+			header_up -X-Nibie-Ingress-Key
+			header_up -X-Nibie-Host
+			header_up -X-Nibie-Path
+			header_up -Forwarded
+			header_down Cache-Control "private, no-store"
+			# Only the tunnel reaches this listener, and the edge always speaks HTTPS to the visitor.
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+			# Agent pages and API answers are private to the signed-in owner: never stored at Cloudflare.
+			header_down Cloudflare-CDN-Cache-Control no-store
+			header_down CDN-Cache-Control no-store
+		}
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		# same-origin (not no-referrer): browsers must send a real Origin on the same-origin
+		# verification form POST. no-referrer produced Origin: null and broke ownership verification.
+		Referrer-Policy "same-origin"
+	}
+}

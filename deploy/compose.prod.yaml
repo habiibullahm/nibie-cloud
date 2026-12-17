@@ -65,8 +65,12 @@ services:
     image: caddy:2.10@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
     restart: unless-stopped
     network_mode: host
+    environment:
+      # Shared with the backend loopback lookup; set in /etc/hermes-cloud/backend.env (never logged).
+      MOBILE_ACCESS_INGRESS_KEY: ${MOBILE_ACCESS_INGRESS_KEY:?set MOBILE_ACCESS_INGRESS_KEY in /etc/hermes-cloud/backend.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.mobile-access:/etc/caddy/Caddyfile.mobile-access:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

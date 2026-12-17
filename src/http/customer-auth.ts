@@ -34,7 +34,8 @@ export function registerCustomerAuth(app: FastifyInstance, deps: CustomerAuthDep
       if (e instanceof AuthUnavailableError) req.log.error('token verification unavailable: key set could not be loaded');
       throw e;
     }
-    req.principal = await deps.identity.resolve(claims);
+    const principal = await deps.identity.resolve(claims);
+    req.principal = { ...principal, ...(claims.sessionId ? { sessionId: claims.sessionId } : {}) };
     if (claims.sessionId && !seenSessions.has(claims.sessionId)) {
       if (seenSessions.size >= 10_000) seenSessions.clear();
       seenSessions.add(claims.sessionId);
