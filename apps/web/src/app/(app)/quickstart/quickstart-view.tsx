@@ -94,11 +94,6 @@ function Checklist({
         : "Gunakan akun Nous pribadi yang sama untuk pendaftaran dan verifikasi.",
       action: overview ? { href: mobile && !mobile.unavailableReason ? `${overview}#web-mobile` : "/support", label: pending ? "Verifikasi Nous" : "Lanjutkan setup" } : null,
     },
-    {
-      id: "chat", done: false, title: "Coba percakapan pertama",
-      body: "Buka Hermes dan kirim “Halo”. Pastikan kamu menerima balasan dari model.",
-      action: connected && mobile?.url ? { href: mobile.url, label: "Buka Hermes Webapp" } : null,
-    },
   ]
   const next = steps.find(step => !step.done)?.id
   const count = steps.filter((s) => s.done).length
@@ -141,6 +136,12 @@ function Checklist({
         ))}
       </ol>
 
+      {connected && mobile?.url && (
+        <div className="grid gap-3">
+          <p>Kirim “Halo” dan pastikan kamu menerima balasan dari model.</p>
+          <Button asChild className="justify-self-start"><a href={mobile.url} target="_blank" rel="noreferrer">Buka Hermes Webapp</a></Button>
+        </div>
+      )}
       {config ? (
         <p className="text-sm text-muted-foreground">
           {telegram?.verified ? "Telegram terhubung." : t("Prefer Telegram?")}{" "}

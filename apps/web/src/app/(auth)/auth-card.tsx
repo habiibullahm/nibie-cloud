@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang } from "@/lib/prefs"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -33,6 +34,7 @@ type Step = { kind: "form" } | { kind: "code"; email: string }
  */
 export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter()
+  const english = useLang() === "en"
   const register = mode === "register"
   const [choice, setChoice] = useState("")
   useEffect(() => {
@@ -240,7 +242,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">{register ? "Create account" : "Sign in"}</h1>
+        <h1 className="type-h1">{english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}</h1>
         <CardDescription>{register ? "Coba Starter Free 14 hari jika slot tersedia. Satu kali per akun, tanpa pembayaran." : "Selamat datang kembali."}</CardDescription>
         {choice && <p>Pilihanmu · {choice}. Periksa harga dan ketersediaan setelah masuk.</p>}
       </CardHeader>
@@ -284,7 +286,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="password">Kata sandi</Label>
+            <Label htmlFor="password">{english ? "Password" : "Kata sandi"}</Label>
             <Input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} />
           </div>
           {captchaWidget}
@@ -297,12 +299,12 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
         </CardContent>
         <CardFooter className="mt-4 flex-col items-stretch gap-3">
           <Button type="submit" disabled={busy || (register && !terms) || needsCaptcha}>
-            {register ? "Create account" : "Sign in"}
+            {english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}
           </Button>
           <p className="text-center text-muted-foreground">
-            {register ? "Already have an account? " : "New to Nibie Cloud? "}
+            {register ? "Sudah punya akun? " : "Baru di Nibie Cloud? "}
             <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground">
-              {register ? "Sign in" : "Create an account"}
+              {english ? (register ? "Sign in" : "Create an account") : (register ? "Masuk" : "Buat akun")}
             </Link>
           </p>
         </CardFooter>

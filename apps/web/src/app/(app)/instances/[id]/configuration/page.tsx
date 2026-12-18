@@ -444,12 +444,12 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
                     onClick={() => confirm({
                       title: t("Fetch provider models?"),
                       description: t("Nibie Cloud will use the API key to request the model list from {provider}.", { provider: labelFor(providerName) }),
-                      label: t("Ambil model"),
+                      label: t("Fetch models"),
                       run: fetchByokModels,
                     })}
                     disabled={fetchingModels || !canFetchModels}
                   >
-                    {fetchingModels ? "Fetching…" : "Ambil model"}
+                    {fetchingModels ? "Memuat…" : t("Fetch models")}
                   </Button>
                 </div>
                 <p id="byok-model-hint" className="text-muted-foreground">
@@ -560,16 +560,16 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
         </CardContent>
         <CardFooter className="flex-wrap border-t">
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Simpan penyedia"}
+            {saving ? "Menyimpan…" : "Simpan penyedia"}
           </Button>
           <Button type="button" variant="outline" disabled={testing || !cfg.configured} onClick={() => confirm({
             title: t("Test provider connection?"),
             description: t("Nibie Cloud will contact the saved provider and update its connection status."),
-            label: t("Uji koneksi"),
+            label: t("Test connection"),
             run: test,
           })}>
             <PlugZap aria-hidden="true" />
-            {testing ? "Testing…" : "Uji koneksi"}
+            {testing ? "Menguji…" : t("Test connection")}
           </Button>
         </CardFooter>
       </Card>

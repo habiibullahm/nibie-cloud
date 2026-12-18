@@ -24,7 +24,7 @@ import { useInstanceId } from "./instance-frame"
 export default function OverviewPage() {
   const id = useInstanceId()
   const { data: instance } = useInstance(id)
-  const plans = usePlans()
+  const plans = usePlans(id)
   const credit = creditOffer(useWallet().data, useAiAccount().data)
   if (!instance) return <Skeleton className="h-64 bg-card" />
 

@@ -96,12 +96,12 @@ export function InstancesView() {
           <>
             {mock ? <PreviewNote what="These instances" reason="mock" /> : null}
             {/* While a purchase can still be paid, "Pay now" is the screen's primary action. */}
-            <Button asChild variant={payable.length > 0 ? "outline" : "default"}>
+            {data?.length || payable.length ? <Button asChild variant={payable.length > 0 ? "outline" : "default"}>
               <Link href="/deploy">
                 <Plus aria-hidden="true" />
                 {t("Deploy instance")}
               </Link>
-            </Button>
+            </Button> : null}
           </>
         }
       />
@@ -158,8 +158,8 @@ export function InstancesView() {
                 "Pick a plan and a name. Nibie Cloud runs the container, keeps its storage and restarts it if it crashes."
               )}
               action={
-                <Button asChild variant="outline">
-                  <Link href="/quickstart">{t("Quickstart")}</Link>
+                <Button asChild>
+                  <Link href="/deploy">{t("Deploy your first instance")}</Link>
                 </Button>
               }
             />

@@ -59,12 +59,12 @@ export function PlanChangeSection({
         </Alert>
       ) : null}
 
-      <ul className="grid gap-4 md:grid-cols-3">
+      <ul className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {plans.map((p) => {
           const isCurrent = p.id === current?.id
           const eligible = canSwitchToPlan(current, p)
           return (
-            <li key={p.id} className={cn("grid gap-3 rounded-md border bg-card p-4", isCurrent && "border-foreground")}>
+            <li key={p.id} className={cn("grid min-w-0 grid-cols-1 gap-3 rounded-md border bg-card p-4", isCurrent && "border-foreground")}>
               <div className="flex items-center justify-between gap-2">
                 <span className="type-label">{p.name}</span>
                 {isCurrent ? <span className="type-label rounded-sm border px-2 py-1 text-muted-foreground">{t("Current")}</span> : null}
@@ -74,17 +74,17 @@ export function PlanChangeSection({
               </p>
               <p className="text-muted-foreground">{t("Price {price}", { price: formatPriceIdr(p.monthlyPriceIdr, lang) })}</p>
               {isCurrent ? (
-                <Button variant="outline" disabled className="mt-auto">
+                <Button variant="outline" disabled className="mt-auto h-auto min-h-10 whitespace-normal">
                   {t("Current plan")}
                 </Button>
               ) : !eligible ? (
-                <Button variant="outline" disabled className="mt-auto">
+                <Button variant="outline" disabled className="mt-auto h-auto min-h-10 whitespace-normal">
                   {t("Not available as a switch")}
                 </Button>
               ) : (
                 <Button
                   variant="outline"
-                  className="mt-auto"
+                  className="mt-auto h-auto min-h-10 whitespace-normal"
                   disabled={!p.available || sub.status !== "ACTIVE" || changePlan.isPending}
                   onClick={() =>
                     confirmAction({
