@@ -1,5 +1,13 @@
 # Current State — Hermes Cloud
 
+## 2026-12-18 · Customer onboarding review (unreleased)
+
+- Branch `feat/customer-onboarding` from `f94e738`. Customer plans now quote scheduler capacity without reserving it. Upgrade quotes use the existing node and held resources. Creation still checks inside the transaction. No migration, pricing change or production rollout.
+- Starter Free and paid package context, compact deployment, automatic AI setup and guided Nous access. Mock readiness is not evidence of inference. Founder visual approval required before merge.
+- Local verification: backend build passed, targeted Vitest 29 passed. Full Windows suite had 14 egress failures and 6 skipped. Web mock build, landing and docs builds passed. Live registration, capacity races, OAuth ownership, first reply, native clients, payments and restore remain unverified.
+- Rollback: revert the onboarding commits in reverse order in a reviewed PR, rebuild the affected packages, then deploy the previous approved images and static bundles. No database changes to reverse. Keep existing tenant data and authentication settings intact.
+
+
 ## 2026-12-18 - Customer changelog published
 
 - Customer-facing [changelog](apps/docs/content/docs/changelog.mdx) (PR #160) starts with the 18 December 2026 official launch. It covers Web & Mobile Access, self-service onboarding and public registration, Starter Free, and the launch security/reliability fixes. It is linked from the docs navigation (`apps/docs/content/docs/meta.json`) and the landing footer (`apps/landing/src/components/site/site-footer.tsx`), and live at https://cloud.nibie.app/docs/changelog. `README.md` status and links are updated to the post-launch state. Pricing, Starter Free, Telegram, BYOK, authentication and the production architecture are unchanged; only documentation and the landing footer link change.
