@@ -21,7 +21,7 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
   await expect(page.getByRole("link", { name: "Coba Starter Free" })).toHaveAttribute("href", "/dashboard/register")
 
   await page.goto("/")
-  const ctas = await page.getByRole("link", { name: "Daftar sekarang" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
+  const ctas = await page.getByRole("link", { name: "Deploy Hermes" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
   expect(ctas.length).toBeGreaterThan(0)
   expect(new Set(ctas)).toEqual(new Set(["/dashboard/register"]))
   await expect(page.locator('a[href*="subject="]')).toHaveCount(0)

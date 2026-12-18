@@ -13,7 +13,7 @@ export function ClosingCta() {
             : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memilih paket atau memulai instance.`}
         </p>
         <Button asChild>
-          <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Daftar sekarang" : "Hubungi kami"}</a>
+          <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Deploy Hermes" : "Hubungi kami"}</a>
         </Button>
       </div>
     </section>
