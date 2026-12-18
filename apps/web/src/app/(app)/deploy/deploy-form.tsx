@@ -117,9 +117,9 @@ export function DeployForm() {
       />
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid min-w-0 gap-4">
-          <section className="grid gap-2" aria-labelledby="sec-name">
+          <section className="grid gap-2">
             <div className="grid max-w-md gap-2">
-              <Label id="sec-name" htmlFor="instance-name">{t("Instance name")}</Label>
+              <Label htmlFor="instance-name">{t("Instance name")}</Label>
               <Input
                 id="instance-name"
                 value={name}
@@ -191,9 +191,9 @@ export function DeployForm() {
               <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
-                    <span className="flex items-start justify-between gap-2">
+                    <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="type-label text-foreground">{p.name}</span>
-                      {p.available ? null : <Badge variant="outline">{reasons[p.availability ?? "unknown"]}</Badge>}
+                      {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{reasons[p.availability ?? "unknown"]}</Badge>}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">

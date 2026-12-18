@@ -1,3 +1,4 @@
+import { trialEnded } from "./trial"
 import type { MobileAccess } from "./api/client"
 import type { Instance, ProviderConfig, TelegramConfig } from "./api/types"
 
@@ -23,11 +24,14 @@ export function quickstartDone(
   mobileAccess?: MobileAccess | undefined
 ): QuickstartDone {
   const telegramDone = instance !== null && telegram?.configured === true && telegram.verified
-  const webMobileDone = instance !== null && mobileAccess?.status === "READY" && !!mobileAccess.url
+  const running = instance?.status === "ACTIVE" && !trialEnded(instance)
+  const configured = running && provider?.configured === true && !provider.restartRequired && provider.status !== "error"
+  const webMobileDone = configured && mobileAccess?.status === "READY" && !!mobileAccess.url &&
+    mobileAccess.instanceRunning && !mobileAccess.unavailableReason
   return {
-    deploy: instance !== null,
-    provider: instance !== null && provider?.configured === true,
-    channel: webMobileDone || telegramDone,
+    deploy: running,
+    provider: configured,
+    channel: webMobileDone || (configured && telegramDone),
     telegram: telegramDone,
   }
 }

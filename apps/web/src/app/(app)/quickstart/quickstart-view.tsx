@@ -13,7 +13,7 @@ import type { MobileAccess } from "@/lib/api"
 import type { Instance, ProviderConfig, TelegramConfig } from "@/lib/api/types"
 import { useT } from "@/lib/i18n"
 import { trialEnded } from "@/lib/trial"
-import { quickstartInstance } from "@/lib/quickstart"
+import { quickstartDone, quickstartInstance } from "@/lib/quickstart"
 
 export function QuickstartView() {
   const t = useT()
@@ -66,9 +66,8 @@ function Checklist({
   const overview = instance ? `/instances/${instance.id}` : null
   const config = overview ? `${overview}/configuration` : null
   const ended = instance && trialEnded(instance)
-  const running = instance?.status === "ACTIVE" && !ended
-  const ai = running && provider?.configured && !provider.restartRequired && provider.status !== "error"
-  const connected = ai && mobile?.status === "READY" && mobile.instanceRunning && !mobile.unavailableReason && !!mobile.url
+  // A verified Telegram bot does not grant Webapp access.
+  const { deploy: running, provider: ai, channel: connected } = quickstartDone(instance, provider, undefined, mobile)
   const pending = mobile?.statusReason === "owner_unverified"
   const steps = [
     {

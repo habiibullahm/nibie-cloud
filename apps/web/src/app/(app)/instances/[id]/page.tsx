@@ -44,8 +44,8 @@ export default function OverviewPage() {
         </Card>
       ) : null}
       <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
-      <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
       <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
+      <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
       <StatusCard instance={instance} />
       <HealthCard instance={instance} />
       <EventsCard instance={instance} />
