@@ -37,6 +37,13 @@ export class NodeScheduler {
 
   async select(tx: Prisma.TransactionClient, demand: NodeCapacity, now: Date, claim: Reservation = {}): Promise<string> {
     await this.lock(tx);
+    const node = (await this.preview(tx, now, claim))(demand);
+    if (!node) throw new CapacityFullError();
+    return node;
+  }
+
+  /** Read-only snapshot. Never reserves space. select rechecks under the transaction lock. */
+  async preview(tx: Prisma.TransactionClient, now: Date, claim: Reservation = {}) {
     const live = this.reachable().filter(({ id }) => !claim.fixedNodeId || id === claim.fixedNodeId);
     const needsCordonCheck = claim.fixedNodeId === undefined;
     const regionFilter = claim.regions?.length ? { region: { in: [...claim.regions] } } : {};
@@ -45,7 +52,7 @@ export class NodeScheduler {
       select: { id: true }, orderBy: { name: 'asc' },
     });
     const ids = candidates.map(({ id }) => id);
-    if (!ids.length) throw new CapacityFullError();
+    if (!ids.length) return (_demand: NodeCapacity) => undefined;
     const [instances, retired, purchases, invitations, freePlan] = await Promise.all([
       tx.instance.findMany({
         where: { OR: [{ nodeId: { in: ids } }, { recoveryNodeId: { in: ids } }], status: { not: 'DELETED' } },
@@ -93,12 +100,11 @@ export class NodeScheduler {
     }
     const ordered = claim.preferredNodeId && ids.includes(claim.preferredNodeId)
       ? [claim.preferredNodeId, ...ids.filter((id) => id !== claim.preferredNodeId)] : ids;
-    for (const id of ordered) {
+    return (demand: NodeCapacity) => ordered.find((id) => {
       const remaining = live.find((node) => node.id === id)!;
-      const allocation = used.get(id)!;
+      const allocation = { ...used.get(id)! };
       add(allocation, demand, claim.currentPlan);
-      if (dimensions.every((key) => allocation[key] <= remaining[key])) return id;
-    }
-    throw new CapacityFullError();
+      return dimensions.every((key) => allocation[key] <= remaining[key]);
+    });
   }
 }

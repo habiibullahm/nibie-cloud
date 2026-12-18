@@ -350,7 +350,7 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
       <Card>
         <CardHeader>
           <CardTitle>AI provider</CardTitle>
-          <CardDescription>Nibie Cloud bills hosting only. AI usage is billed by the provider you choose.</CardDescription>
+          <CardDescription>Biaya hosting dan AI terpisah. Pemakaian AI mengikuti penyedia pilihanmu.</CardDescription>
           {mode !== "customer" ? (
             <CardAction>
               <PreviewNote what="Provider configuration" />
@@ -394,10 +394,10 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
             >
               {cfg.configured && cfg.kind !== "nibierouter"
                 ? "Included with Nibie Cloud. Saving replaces your own key and restarts your instance."
-                : "Works out of the box. Usage is attributed to your account and billed by NibieRouter."}
+                : "Terpasang otomatis. Model berbayar memakai saldo AI NibieRouter."}
             </ChoiceCard>
-            <ChoiceCard id="kind-byok" value="byok" selected={kind === "byok"} title="Bring your own key">
-              Use your own provider account. Charges come from that provider, not Nibie Cloud.
+            <ChoiceCard id="kind-byok" value="byok" selected={kind === "byok"} title="Gunakan kunci sendiri">
+              Biaya ditagih langsung oleh penyedia kuncimu.
             </ChoiceCard>
           </RadioGroup>
 
@@ -449,7 +449,7 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
                     })}
                     disabled={fetchingModels || !canFetchModels}
                   >
-                    {fetchingModels ? "Fetching…" : "Fetch models"}
+                    {fetchingModels ? "Memuat…" : t("Fetch models")}
                   </Button>
                 </div>
                 <p id="byok-model-hint" className="text-muted-foreground">
@@ -560,7 +560,7 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
         </CardContent>
         <CardFooter className="flex-wrap border-t">
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save provider"}
+            {saving ? "Menyimpan…" : "Simpan penyedia"}
           </Button>
           <Button type="button" variant="outline" disabled={testing || !cfg.configured} onClick={() => confirm({
             title: t("Test provider connection?"),
@@ -569,7 +569,7 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
             run: test,
           })}>
             <PlugZap aria-hidden="true" />
-            {testing ? "Testing…" : "Test connection"}
+            {testing ? "Menguji…" : t("Test connection")}
           </Button>
         </CardFooter>
       </Card>

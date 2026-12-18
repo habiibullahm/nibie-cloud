@@ -7,6 +7,11 @@ import { Section } from "./section"
 export function Pricing({ headingLevel = "section" }: { headingLevel?: "section" | "page" }) {
   const body = (
     <>
+      <div className="mb-4 grid max-w-[840px] gap-3 rounded-md border bg-card p-4">
+        <h3 className="font-medium">Starter Free · 14 hari gratis</h3>
+        <p>Tanpa pembayaran, satu kali per akun selama kapasitas tersedia. Setelah 14 hari agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.</p>
+        <Button asChild className="justify-self-start"><a href={ctaHref("Starter Free")}>Coba Starter Free</a></Button>
+      </div>
       <div className="grid max-w-[840px] gap-4 md:grid-cols-2">
         {PLANS.map((p) => (
           <PlanCard key={p.id} plan={p} />
@@ -34,6 +39,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
 }
 
 function PlanCard({ plan }: { plan: Plan }) {
+  const href = ctaHref(`Pilih paket ${plan.name}`)
   const specs: [string, string][] = [
     ["Aplikasi", PLAN_SPECS.app],
     ["CPU", `${plan.cpu} core`],
@@ -64,7 +70,7 @@ function PlanCard({ plan }: { plan: Plan }) {
         ))}
       </dl>
       <Button asChild variant="outline">
-        <a href={ctaHref(`Pilih paket ${plan.name}`)}>Pilih {plan.name}</a>
+        <a href={href.endsWith("/register") ? `${href}?package=${encodeURIComponent(plan.name)}` : href}>Pilih {plan.name}</a>
       </Button>
     </article>
   )

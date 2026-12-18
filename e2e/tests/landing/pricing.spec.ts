@@ -17,7 +17,8 @@ test("the pricing page shows all four plans at the current prices without beta b
 test("the plan buttons and the main call-to-actions go to the dashboard registration", async ({ page }) => {
   await page.goto("/harga")
   const plans = await page.getByRole("link", { name: /^Pilih / }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
-  expect(plans).toEqual(Array(4).fill("/dashboard/register"))
+  expect(plans).toEqual(["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"].map(name => `/dashboard/register?package=${encodeURIComponent(name)}`))
+  await expect(page.getByRole("link", { name: "Coba Starter Free" })).toHaveAttribute("href", "/dashboard/register")
 
   await page.goto("/")
   const ctas = await page.getByRole("link", { name: "Daftar sekarang" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))

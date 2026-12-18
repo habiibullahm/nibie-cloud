@@ -64,7 +64,7 @@ export default function BillingPage() {
   const sub = subscriptionOfInstance(subs.data, id)
   const pendingPlanChange = sub?.latestPayment?.purpose === "PLAN_CHANGE" && payableUrl(sub.latestPayment) !== null
   useSubscriptions((pending !== null && payableUrl(pending.latestPayment) !== null) || pendingPlanChange)
-  const plans = usePlans()
+  const plans = usePlans(id)
   const instance = useInstance(id)
   const renew = useRenew()
   const cancel = useCancelRenewal()
@@ -105,7 +105,7 @@ export default function BillingPage() {
         : { k: t("Paid until"), v: date(sub.currentPeriodEnd) }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       <Card>
         <CardHeader>
           <CardTitle>{t("Subscription")}</CardTitle>
@@ -116,7 +116,7 @@ export default function BillingPage() {
           </CardDescription>
           {mock ? <PreviewNote what="Subscription" /> : null}
         </CardHeader>
-        <CardContent className="grid gap-6">
+        <CardContent className="grid min-w-0 grid-cols-1 gap-6">
           <KeyValue
             items={[
               { k: t("Plan"), v: sub.planName },
@@ -225,7 +225,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
   const pendingPlan = pending ? forSale.find((p) => p.id === pending.planId && p.available) ?? null : null
 
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       <Alert>
         <AlertTitle>{t("Starter Free instance")}</AlertTitle>
         <AlertDescription>
@@ -279,7 +279,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
         {forSale.length === 0 ? (
           <p className="text-muted-foreground">{t("No paid plan is for sale right now.")}</p>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-3">
+          <ul className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
             {forSale.map((p) => (
               <UpgradeCard
                 key={p.id}

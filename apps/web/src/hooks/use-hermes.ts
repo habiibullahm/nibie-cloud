@@ -5,6 +5,16 @@ import { toast } from "sonner"
 import { ApiError, getApi, type CreateInstanceInput, type Instance, type LogLevel, type NewTicket } from "@/lib/api"
 import { isTransitional, type InstanceAction } from "@/lib/api/status"
 import type { AiAlert } from "@/lib/api/types"
+import {
+  PENDING_STATUS,
+  canBePreTransition,
+  clearPendingAction,
+  hasPendingAction,
+  isProgressed,
+  prunePendingActions,
+  reconcilePendingAction,
+  recordPendingAction,
+} from "@/lib/pending-actions"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
 import { translate, useT, type T } from "@/lib/i18n"
 import { DEFAULT_LANG, parseLang } from "@/lib/prefs-core"
@@ -133,7 +143,11 @@ export function useApiMode() {
 export function useInstances() {
   return useQuery({
     queryKey: keys.instances,
-    queryFn: () => getApi().instances.list(),
+    queryFn: async () => {
+      const rows = await getApi().instances.list()
+      prunePendingActions(rows.map((r) => r.id))
+      return rows.map((r) => reconcilePendingAction(r.id, r))
+    },
     refetchInterval: (q) => (q.state.data?.some((i) => isTransitional(i.status)) ? POLL_MS : false),
   })
 }
@@ -141,8 +155,9 @@ export function useInstances() {
 export function useInstance(id: string) {
   return useQuery({
     queryKey: keys.instance(id),
-    queryFn: () => getApi().instances.get(id),
-    refetchInterval: (q) => (q.state.data && isTransitional(q.state.data.status) ? POLL_MS : false),
+    queryFn: async () => reconcilePendingAction(id, await getApi().instances.get(id)),
+    refetchInterval: (q) =>
+      q.state.data && (isTransitional(q.state.data.status) || hasPendingAction(id)) ? POLL_MS : false,
   })
 }
 
@@ -158,8 +173,8 @@ export function useInstanceMeta(id: string) {
   return useQuery({ queryKey: keys.meta(id), queryFn: () => getApi().preview.meta(id) })
 }
 
-export function usePlans() {
-  return useQuery({ queryKey: keys.plans, queryFn: () => getApi().preview.plans(), staleTime: Infinity })
+export function usePlans(instanceId?: string) {
+  return useQuery({ queryKey: instanceId ? [...keys.plans, instanceId] : keys.plans, queryFn: () => getApi().preview.plans(instanceId), staleTime: 15_000 })
 }
 
 export function useRegions() {
@@ -471,12 +486,61 @@ export function useInstanceAction(id: string) {
       }
     },
     onSuccess: (instance, action) => {
-      qc.setQueryData(keys.instance(id), instance)
+      const previous =
+        qc.getQueryData<Instance>(keys.instance(id)) ??
+        qc.getQueryData<Instance[]>(keys.instances)?.find((row) => row.id === id)
+      // An inline backend (or a response already past the old state) needs no optimistic marker.
+      const alreadyMoved = previous
+        ? isProgressed(previous, instance)
+        : !canBePreTransition(action, instance.status)
+      if (alreadyMoved) {
+        clearPendingAction(id)
+        qc.setQueryData(keys.instance(id), instance)
+        qc.setQueryData(keys.instances, (rows: Instance[] | undefined) => rows?.map((r) => (r.id === id ? instance : r)))
+      } else {
+        // With the job queue the API answers before the transition is written, with the old status.
+        // Keep the transitional status (across polls and refreshes) until the server row moves.
+        const status = PENDING_STATUS[action]
+        recordPendingAction(id, {
+          action,
+          status,
+          sourceStatus: instance.status,
+          sourceUpdatedAt: instance.updatedAt ?? null,
+          at: Date.now(),
+        })
+        qc.setQueryData(keys.instance(id), { ...instance, status })
+        qc.setQueryData(keys.instances, (rows: Instance[] | undefined) => rows?.map((r) => (r.id === id ? { ...r, status } : r)))
+      }
       void qc.invalidateQueries({ queryKey: keys.instances })
       void qc.invalidateQueries({ queryKey: keys.events(id) })
       toast.success(`${ACTION_COPY[action].done} for ${instance.name}`)
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e, action) => {
+      // A network failure or timeout may still have reached the backend. Keep a short bounded optimistic
+      // transition so polling can reconcile it; clear HTTP errors (4xx/5xx) mean nothing was queued.
+      const ambiguous = !(e instanceof ApiError) || e.status === 0
+      const previous =
+        qc.getQueryData<Instance>(keys.instance(id)) ??
+        qc.getQueryData<Instance[]>(keys.instances)?.find((row) => row.id === id)
+      clearPendingAction(id)
+      if (ambiguous && previous && canBePreTransition(action, previous.status)) {
+        const status = PENDING_STATUS[action]
+        recordPendingAction(id, {
+          action,
+          status,
+          sourceStatus: previous.status,
+          sourceUpdatedAt: previous.updatedAt ?? null,
+          at: Date.now(),
+          ttlMs: 30_000,
+        })
+        qc.setQueryData(keys.instance(id), { ...previous, status })
+        qc.setQueryData(keys.instances, (rows: Instance[] | undefined) => rows?.map((r) => (r.id === id ? { ...r, status } : r)))
+      }
+      void qc.invalidateQueries({ queryKey: keys.instance(id) })
+      void qc.invalidateQueries({ queryKey: keys.instances })
+      void qc.invalidateQueries({ queryKey: keys.events(id) })
+      toast.error(errorMessage(e))
+    },
   })
 }
 

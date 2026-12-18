@@ -56,7 +56,7 @@ export function BillingView() {
   const mock = useApiMode() === "mock"
   const list = [...(subs.data ?? [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
   return (
-    <div className="grid gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       <PageHeader
         title={t("Billing")}
         description={t("Every subscription on your account. AI usage is paid separately, from your AI balance or your own provider.")}

@@ -7,7 +7,7 @@ test.use({ storageState: authFile("outsider") })
 
 test("a signed-in user without an invitation can open onboarding and choose Starter Free", async ({ page }) => {
   await page.goto("/dashboard/deploy")
-  await expect(page.getByText("Demo small")).toBeVisible()
+  await expect(page.getByText("Demo small", { exact: true })).toBeVisible()
   await expect(page.getByText(/No plan is open for your account/)).toHaveCount(0)
   await page.getByLabel("Instance name").fill("e2e-outsider")
   await expect(page.getByRole("button", { name: "Deploy instance" })).toBeEnabled()

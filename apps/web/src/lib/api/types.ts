@@ -35,6 +35,8 @@ export interface Instance {
   statusReason: string | null
   accessUrl: string | null
   createdAt: string
+  /** Last server-side write; lets the UI tell a pre-transition queued response from a completed transition. */
+  updatedAt?: string
   /** Free trial: when the instance is stopped (ISO). Null: no trial. */
   trialEndsAt: string | null
   /** Free trial: when the kept data of a stopped trial is deleted (ISO). Null: no trial. */
@@ -84,6 +86,7 @@ export interface Plan {
   /** One-time AI credit (US$) that comes with the first payment; null when the plan has none. */
   includedCreditUsd: number | null
   /** Whether this account can take the plan now; the deploy page shows the others as out of stock. */
+  availability?: "available" | "trial_used" | "slots_full" | "infrastructure_full" | "sold_out" | "unknown"
   available: boolean
 }
 

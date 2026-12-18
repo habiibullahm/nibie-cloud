@@ -34,7 +34,7 @@ export function RouterModelList({ models, locked = [], value, onChange, currentI
   return (
     <>
     <div className="grid gap-2">
-      <Label htmlFor={`${idPrefix}-search`}>Search models</Label>
+      <Label htmlFor={`${idPrefix}-search`}>Cari model</Label>
       <Input
         id={`${idPrefix}-search`}
         type="search"
@@ -43,7 +43,7 @@ export function RouterModelList({ models, locked = [], value, onChange, currentI
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }}
-        placeholder="Name or id"
+        placeholder="Nama atau ID"
       />
     </div>
     {shown.length === 0 && !defaultOption ? (

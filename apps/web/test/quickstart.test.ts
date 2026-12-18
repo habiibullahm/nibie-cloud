@@ -27,8 +27,20 @@ describe("quickstartInstance", () => {
 describe("quickstartDone", () => {
   const provider = { configured: true } as ProviderConfig
   const tg = (configured: boolean, verified: boolean) => ({ configured, verified }) as TelegramConfig
-  const ready = { status: "READY", url: "https://agent-preview.nibie.app" } as MobileAccess
+  const ready = { status: "READY", instanceRunning: true, url: "https://agent-preview.nibie.app" } as MobileAccess
   const pending = { status: "AUTH_REQUIRED", url: null } as MobileAccess
+
+  it("requires an active runtime and usable provider before opening the webapp", () => {
+    const active = inst("a", "ACTIVE")
+    for (const status of ["STOPPED", "STARTING", "FAILED", "DEGRADED"] as const) {
+      expect(quickstartDone(inst("a", status), provider, undefined, ready).channel).toBe(false)
+    }
+    expect(quickstartDone({ ...active, trialEndsAt: "2000-01-01T00:00:00Z" }, provider, undefined, ready).channel).toBe(false)
+    expect(quickstartDone(active, { ...provider, kind: "byok", status: "error" }, undefined, ready).channel).toBe(false)
+    expect(quickstartDone(active, { ...provider, restartRequired: true }, undefined, ready).channel).toBe(false)
+    expect(quickstartDone(active, provider, undefined, { ...ready, instanceRunning: false }).channel).toBe(false)
+    expect(quickstartDone(active, { ...provider, kind: "byok", status: "connected" }, undefined, ready).channel).toBe(true)
+  })
 
   it("marks nothing done without an instance", () => {
     expect(quickstartDone(null, provider, tg(true, true), ready)).toEqual({

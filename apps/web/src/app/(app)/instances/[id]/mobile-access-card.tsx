@@ -8,11 +8,11 @@ import { Input } from "@/components/ui/input"
 import { getApi, type MobileAction } from "@/lib/api"
 import { copyWithToast } from "@/lib/copy"
 
-export function MobileAccessCard({ id }: { id: string }) {
+export function MobileAccessCard({ id, running }: { id: string; running: boolean }) {
   const mobile = getApi().mobileAccess
   const cache = useQueryClient()
   const key = ["mobile-access", id]
-  const { data } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: key,
     enabled: !!mobile && process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED === "true",
     queryFn: () => mobile!(id, "GET"),
@@ -36,14 +36,15 @@ export function MobileAccessCard({ id }: { id: string }) {
     mutationFn: () => getApi().mobileAccessConfirm!(id),
     onSuccess: (result) => cache.setQueryData(key, result),
   })
+  if (isError) return <p role="alert">Status akses belum diketahui. <Button variant="outline" onClick={() => void refetch()}>Periksa lagi</Button></p>
   if (!data || !mobile || process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED !== "true") return null
   const busy = action.isPending || verify.isPending || confirm.isPending
   const disabled = data.status === "DISABLED"
-  const blocked = data.unavailableReason || !data.instanceRunning
+  const blocked = !running || data.unavailableReason || !data.instanceRunning
   const baseUrl = data.callbackUrl ? data.callbackUrl.replace(/\/auth\/callback$/, "") : null
 
   return (
-    <Card className="min-w-0 lg:col-span-2">
+    <Card id="web-mobile" className="min-w-0 scroll-mt-24 lg:col-span-2">
       <CardHeader>
         <CardTitle>Web &amp; Mobile Access</CardTitle>
         <CardDescription>Buka agen yang sama di Hermes Webapp dan aplikasi resmi Hermes Mobile (iOS atau Android).</CardDescription>
@@ -58,7 +59,7 @@ export function MobileAccessCard({ id }: { id: string }) {
       </CardHeader>
       <CardContent className="grid min-w-0 gap-4" aria-live="polite">
         {blocked ? (
-          <p>{data.unavailableReason ? "Web & Mobile Access belum tersedia untuk server atau versi agen ini." : "Jalankan agen untuk melanjutkan."}</p>
+          <p>{data.unavailableReason ? "Web & Mobile Access belum tersedia untuk server atau versi agen ini." : "Tunggu hingga agen aktif. Jika berhenti, periksa status dan paket sebelum menjalankannya kembali."}</p>
         ) : disabled || data.status === "ERROR" ? (
           <>
             <p>{disabled ? "Aktifkan akses untuk mendapatkan alamat Webapp dan Mobile khusus agen ini." : "Webapp belum siap. Coba lagi setelah agen selesai dimulai ulang."}</p>
@@ -70,7 +71,7 @@ export function MobileAccessCard({ id }: { id: string }) {
           <p>Menunggu konfigurasi diterapkan dan memeriksa login Nous di Webapp…</p>
         ) : data.statusReason === "owner_unverified" && data.oauthClientId ? (
           <div className="grid min-w-0 gap-3">
-            <p>Webapp sudah siap. Verifikasi bahwa kamu memegang akun Nous yang terdaftar pada klien ini.</p>
+            <p>Menunggu verifikasi pemilik. Masuk dengan akun Nous yang mendaftarkan agen ini. Kembali ke browser ini dalam 5 menit, lalu konfirmasi.</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button className="justify-self-start" disabled={busy || !getApi().mobileAccessVerify} onClick={() => verify.mutate()}>
                 1. Verifikasi kepemilikan Nous
@@ -81,7 +82,7 @@ export function MobileAccessCard({ id }: { id: string }) {
             </div>
             <p className="text-sm text-muted-foreground">Setelah login Nous selesai dan kamu kembali ke halaman ini, klik <strong>Konfirmasi &amp; aktifkan</strong>.</p>
             {verify.isError && <p role="alert">Verifikasi belum bisa dimulai. Pastikan agen aktif dan coba lagi.</p>}
-            {confirm.isError && <p role="alert">Konfirmasi belum berhasil. Selesaikan login Nous terlebih dahulu, lalu coba lagi.</p>}
+            {confirm.isError && <p role="alert">Konfirmasi belum berhasil. Selesaikan login Nous. Jika lebih dari 5 menit, ulangi verifikasi dari langkah pertama.</p>}
           </div>
         ) : data.status === "AUTH_REQUIRED" && data.callbackUrl ? (
           <form className="grid min-w-0 gap-4" onSubmit={(event) => {
@@ -91,7 +92,7 @@ export function MobileAccessCard({ id }: { id: string }) {
           }}>
             <ol className="grid list-decimal gap-3 pl-5 text-sm text-muted-foreground">
               <li>
-                Buka <a className="text-foreground underline underline-offset-4" target="_blank" rel="noreferrer" href="https://portal.nousresearch.com/local-dashboards">Nous Portal Local Dashboards</a> dengan akun Nous pribadimu, pilih <strong className="text-foreground">Register Dashboard</strong>, isi nama, lalu pilih akses personal <strong className="text-foreground">Only you</strong>.
+                Buka <a className="text-foreground underline underline-offset-4" target="_blank" rel="noreferrer" href="https://portal.nousresearch.com/local-dashboards">Nous Portal Local Dashboards</a> dengan akun Nous pribadimu, pilih <strong className="text-foreground">Register Dashboard</strong>, isi nama, pilih Register, lalu buka Settings (ikon gerigi) pada baris baru. Pastikan akses personal <strong className="text-foreground">Only you</strong>.
               </li>
               <li>
                 Di Nous Portal, tempel <strong className="text-foreground">Base URL</strong> berikut ke kolom <strong className="text-foreground">Base URL</strong>. Nous Portal menambahkan <code className="type-mono">/auth/callback</code> sendiri; jangan menempel Callback URL.
@@ -102,9 +103,9 @@ export function MobileAccessCard({ id }: { id: string }) {
                     Salin Base URL
                   </Button>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
+                <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer py-2">Mengapa alamat di Portal berbeda?</summary>
                   Callback URL yang dibuat otomatis oleh Nous Portal: <code className="type-mono break-all">{data.callbackUrl}</code>. Jangan masukkan URL ini ke kolom Base URL.
-                </p>
+                </details>
               </li>
               <li>
                 Simpan di Nous Portal, buka kembali baris Dashboard tersebut, salin <strong className="text-foreground">Client ID</strong> yang berawalan <code className="type-mono">agent:</code>, lalu tempel di kolom di bawah dan klik <strong className="text-foreground">Simpan dan mulai ulang</strong>.
@@ -117,7 +118,7 @@ export function MobileAccessCard({ id }: { id: string }) {
           </form>
         ) : data.status === "READY" && data.url ? (
           <div className="grid min-w-0 gap-4">
-            <p>Akses siap. Verifikasi berhasil; Hermes Webapp dan aplikasi resmi Hermes Mobile siap dipakai.</p>
+            <p>Kepemilikan terverifikasi. Buka Hermes dan kirim “Halo” untuk mencoba balasan AI.</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild>
                 <a href={data.url} target="_blank" rel="noreferrer">Buka Hermes Webapp</a>

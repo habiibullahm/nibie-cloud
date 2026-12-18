@@ -3,19 +3,10 @@ title: Backup dan restore
 description: Bagaimana data instance-mu dicadangkan dan dipulihkan.
 ---
 
-<Callout type="warn" title="Draft">
-Frekuensi dan lama retensi backup belum ditetapkan. Keduanya akan dipublikasikan setelah ditetapkan.
-</Callout>
-
-## Prinsip
-
-- Data permanen instance dicadangkan sesuai jadwal.
-- Backup juga dibuat sebelum upgrade atau migrasi yang berisiko.
-- Backup dienkripsi saat transit dan saat disimpan, serta disimpan di luar server runtime.
-- Setiap backup dicatat statusnya: ukuran, checksum, waktu, dan kepemilikan tenant.
-- Retensi backup diatur terpisah dari retensi 30 hari untuk instance yang di-suspend.
+Buka **Agen saya**, pilih agen, lalu buka **Backup** untuk melihat catatan yang tersedia. Jika tidak ada catatan, jangan menganggap data sudah dicadangkan.
 
 ## Restore
 
-Restore dilakukan ke volume baru atau lingkungan pemulihan terisolasi. Integritasnya diverifikasi dulu,
-baru lalu lintas dialihkan. Dua container aktif tidak pernah menulis ke volume yang sama pada saat restore.
+Buka **Bantuan** dan buat tiket dengan nama agen dan tanggal yang diperlukan. Tim bantuan akan memeriksa apakah ada salinan yang dapat dipulihkan. Jangan sertakan kata sandi, token, atau API key.
+
+Masa simpan data setelah uji coba atau langganan berakhir tidak menjamin ketersediaan backup untuk tanggal tertentu.

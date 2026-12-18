@@ -28,8 +28,8 @@ const FEATURES: Feature[] = [
   {
     icon: Database,
     title: "Backup dan pemulihan",
-    body: "Rencananya salinan data instance disimpan terpisah dari server utama. Frekuensi dan lama penyimpanannya belum ditetapkan.",
-    planned: true,
+    body: "Periksa catatan backup di halaman agen. Untuk meminta pemulihan, hubungi tim bantuan dengan nama agen dan tanggal yang kamu perlukan.",
+    planned: false,
     span: "lg:col-span-2",
   },
   {

@@ -3,6 +3,14 @@ import { cn } from "@/lib/utils"
 import type { InstanceStatus } from "@/lib/api/types"
 import { PROVISION_STEPS, provisionStepIndex } from "@/lib/api/status"
 
+const labels: Record<string, string> = {
+  Queued: "Dalam antrean",
+  "Creating runtime and storage": "Menyiapkan penyimpanan",
+  "Applying configuration": "Menerapkan pengaturan",
+  "Starting Hermes": "Menjalankan Hermes",
+  "Health check passed": "Agen aktif",
+}
+
 /** Deployment progress (PRD §4.1 step 7). Each step carries a text state, not just an icon. */
 export function ProvisionProgress({ status }: { status: InstanceStatus }) {
   const current = provisionStepIndex(status)
@@ -24,7 +32,7 @@ export function ProvisionProgress({ status }: { status: InstanceStatus }) {
             >
               {state === "done" ? <Check className="size-3" /> : state === "current" ? <Loader2 className="size-3 animate-spin" /> : null}
             </span>
-            <span className={cn(state === "todo" ? "text-muted-foreground" : "text-foreground")}>{step.label}</span>
+            <span className={cn(state === "todo" ? "text-muted-foreground" : "text-foreground")}>{labels[step.label] ?? step.label}</span>
             <span className="sr-only">
               {state === "done" ? "(done)" : state === "current" ? "(in progress)" : "(not started)"}
             </span>

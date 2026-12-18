@@ -10,6 +10,7 @@ import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { ProvisionProgress } from "@/components/app/provision-progress"
 import { FreeUpsell } from "@/components/app/free-upsell"
+import { trialEnded } from "@/lib/trial"
 import { TrialBanner } from "@/components/app/trial-banner"
 import { useAiAccount, useApiMode, useEvents, useInstance, usePlans, useProvider, useSubscriptions, useTelegram, useWallet } from "@/hooks/use-hermes"
 import { isTransitional, presentStatus, provisionStepIndex } from "@/lib/api/status"
@@ -23,7 +24,7 @@ import { useInstanceId } from "./instance-frame"
 export default function OverviewPage() {
   const id = useInstanceId()
   const { data: instance } = useInstance(id)
-  const plans = usePlans()
+  const plans = usePlans(id)
   const credit = creditOffer(useWallet().data, useAiAccount().data)
   if (!instance) return <Skeleton className="h-64 bg-card" />
 
@@ -34,8 +35,8 @@ export default function OverviewPage() {
       {provisioning ? (
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Deploying</CardTitle>
-            <CardDescription>You can leave this page. Deployment continues in the background.</CardDescription>
+            <CardTitle>Menyiapkan agen</CardTitle>
+            <CardDescription>Kamu bisa menutup halaman ini. Proses tetap berjalan dan NibieRouter akan dipasang otomatis.</CardDescription>
           </CardHeader>
           <CardContent>
             <ProvisionProgress status={instance.status} />
@@ -43,8 +44,8 @@ export default function OverviewPage() {
         </Card>
       ) : null}
       <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
+      <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
       <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
-      <MobileAccessCard id={id} />
       <StatusCard instance={instance} />
       <HealthCard instance={instance} />
       <EventsCard instance={instance} />

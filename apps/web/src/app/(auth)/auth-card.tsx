@@ -1,5 +1,6 @@
 "use client"
 
+import { useLang } from "@/lib/prefs"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -33,7 +34,17 @@ type Step = { kind: "form" } | { kind: "code"; email: string }
  */
 export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter()
+  const english = useLang() === "en"
   const register = mode === "register"
+  const [choice, setChoice] = useState("")
+  useEffect(() => {
+    if (!register) return
+    const value = new URLSearchParams(location.search).get("package") ?? ""
+    if (["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"].includes(value)) {
+      queueMicrotask(() => setChoice(value))
+    }
+  }, [register])
+  const deploy = choice ? `/deploy?package=${encodeURIComponent(choice)}` : "/deploy"
   const live = authConfigured()
   const siteKey = live ? turnstileSiteKey() : null
   const [step, setStep] = useState<Step>({ kind: "form" })
@@ -75,7 +86,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const supabase = getSupabase()
-    if (!supabase) return router.push(register ? "/deploy" : "/instances")
+    if (!supabase) return router.push(register ? deploy : "/instances")
     const form = new FormData(e.currentTarget)
     const email = String(form.get("email") ?? "").trim()
     const password = String(form.get("password") ?? "")
@@ -108,7 +119,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     const { error: e2 } = await supabase.auth.verifyOtp({ email: step.email, token: code, type: "signup", options: takeCaptcha() })
     setBusy(false)
     if (e2) return setError(authErrorMessage(e2, "verify"))
-    router.push("/deploy")
+    router.push(deploy)
   }
 
   async function resend() {
@@ -128,6 +139,10 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     const supabase = getSupabase()
     if (!supabase) return
     setError(null)
+    try {
+      if (choice) sessionStorage.setItem("nibie.package", choice)
+      else sessionStorage.removeItem("nibie.package")
+    } catch { /* Storage is optional. Always allow sign-in. */ }
     const { error: e2 } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: oauthRedirectUrl(window.location.origin, process.env.NEXT_PUBLIC_BASE_PATH ?? "") },
@@ -227,20 +242,41 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">{register ? "Create account" : "Sign in"}</h1>
-        <CardDescription>{register ? "Your personal AI agent on Web, Mobile and Telegram." : "Welcome back."}</CardDescription>
+        <h1 className="type-h1">{english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}</h1>
+        <CardDescription>{register ? "Coba Starter Free 14 hari jika slot tersedia. Satu kali per akun, tanpa pembayaran." : "Selamat datang kembali."}</CardDescription>
+        {choice && <p>Pilihanmu · {choice}. Periksa harga dan ketersediaan setelah masuk.</p>}
       </CardHeader>
       <form onSubmit={submit}>
         <CardContent className="grid gap-4">
+          {register ? (
+            <div className="flex items-start gap-3">
+              <Checkbox id="terms" checked={terms} onCheckedChange={(v) => setTerms(v === true)} className="mt-1" />
+              <Label htmlFor="terms" className="block text-muted-foreground">
+                Saya menyetujui{" "}
+                <a href="https://cloud.nibie.app/syarat-layanan" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
+                  Terms of Service
+                </a>
+                ,{" "}
+                <a href="https://cloud.nibie.app/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
+                  Privacy Policy
+                </a>{" "}
+                dan{" "}
+                <a href="https://cloud.nibie.app/kebijakan-refund" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
+                  Refund Policy
+                </a>
+                .
+              </Label>
+            </div>
+          ) : null}
           {live ? (
             <>
               <GoogleButton onClick={google} disabled={busy || (register && !terms)} />
               {register && !terms ? (
-                <p className="text-[0.8125rem] text-muted-foreground">Tick the box below to continue with Google or email.</p>
+                <p className="text-[0.8125rem] text-muted-foreground">Centang persetujuan di atas untuk mendaftar.</p>
               ) : null}
               <div className="flex items-center gap-3 text-[0.8125rem] text-muted-foreground">
                 <Separator className="flex-1" />
-                or with email
+                atau dengan email
                 <Separator className="flex-1" />
               </div>
             </>
@@ -250,30 +286,9 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{english ? "Password" : "Kata sandi"}</Label>
             <Input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} />
           </div>
-          {register ? (
-            // Both Google and email need it; the hint under the Google button points down here.
-            <div className="flex items-start gap-3">
-              <Checkbox id="terms" checked={terms} onCheckedChange={(v) => setTerms(v === true)} className="mt-1" />
-              <Label htmlFor="terms" className="block text-muted-foreground">
-                I agree to the{" "}
-                <a href="https://cloud.nibie.app/syarat-layanan" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Terms of Service
-                </a>
-                ,{" "}
-                <a href="https://cloud.nibie.app/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Privacy Policy
-                </a>{" "}
-                and{" "}
-                <a href="https://cloud.nibie.app/kebijakan-refund" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Refund Policy
-                </a>
-                . They are written in Indonesian.
-              </Label>
-            </div>
-          ) : null}
           {captchaWidget}
           {!live ? (
             <Alert>
@@ -284,12 +299,12 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
         </CardContent>
         <CardFooter className="mt-4 flex-col items-stretch gap-3">
           <Button type="submit" disabled={busy || (register && !terms) || needsCaptcha}>
-            {register ? "Create account" : "Sign in"}
+            {english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}
           </Button>
           <p className="text-center text-muted-foreground">
-            {register ? "Already have an account? " : "New to Nibie Cloud? "}
+            {register ? "Sudah punya akun? " : "Baru di Nibie Cloud? "}
             <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground">
-              {register ? "Sign in" : "Create an account"}
+              {english ? (register ? "Sign in" : "Create an account") : (register ? "Masuk" : "Buat akun")}
             </Link>
           </p>
         </CardFooter>
