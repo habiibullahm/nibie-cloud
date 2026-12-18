@@ -17,6 +17,7 @@ export function SiteFooter() {
             { label: "Fitur", href: "/#fitur" },
             { label: "Harga", href: "/harga" },
             { label: "Dokumentasi", href: SITE.docsUrl },
+            { label: "Changelog", href: `${SITE.docsUrl}/changelog` },
             { label: "Masuk", href: SITE.signInUrl },
           ],
         },

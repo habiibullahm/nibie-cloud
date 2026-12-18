@@ -5,20 +5,21 @@ The repository holds five standalone packages (no pnpm workspace):
 
 - **Backend** (repo root): Fastify customer, admin and operator APIs, Docker runtime manager with the
   hardening baseline for the official Hermes image, reconciler, BullMQ jobs, encrypted secrets, billing
-  (SumoPod), NibieRouter provisioning and the free beta waiting list.
+  (SumoPod), NibieRouter provisioning, public signup and Starter Free capacity controls.
 - **Dashboard** ([apps/web](apps/web/README.md)): customer dashboard and admin panel (Next.js 16, shadcn/ui).
   Mock data by default; real data with `NEXT_PUBLIC_HERMES_API_MODE=customer`.
 - **Docs** ([apps/docs](apps/docs/README.md)): customer documentation site (Fumadocs, Indonesian).
 - **Landing** ([apps/landing](apps/landing/README.md)): public landing page for `cloud.nibie.app` (Indonesian).
 - **E2E** ([e2e](e2e/README.md)): Playwright browser tests (T0 mock, T1 full stack, T2 production smoke).
 
-> **Status: free beta, NOT production-ready.** The backend runs on one VPS (gVisor runtime, XFS quota and
-> egress rules verified there); the free beta is open and paid checkout is closed until a real-money
-> payment has worked. Open security and verification gaps:
+> **Status: officially launched (18 December 2026).** Public registration and paid checkout are open, with
+> Starter Free still available on limited slots. The backend runs on the production VPS (gVisor runtime, XFS
+> quota and egress rules verified there). Remaining known gaps and deferred work:
 > [Known gaps](docs/architecture.md#known-gaps-and-deferred-security-work). Integration tests run against
 > a stand-in stub image.
 
 - Current status and open decisions: [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)
+- Customer-facing changelog: [cloud.nibie.app/docs/changelog](https://cloud.nibie.app/docs/changelog) ([source](apps/docs/content/docs/changelog.mdx))
 - Handoff for a new person or session: [docs/HANDOFF.md](docs/HANDOFF.md)
 - All documentation: [docs/README.md](docs/README.md)
 - Source of truth for scope: [docs/prd.md](docs/prd.md)

@@ -1,0 +1,33 @@
+---
+title: Changelog
+description: Perubahan produk Nibie Cloud yang dirilis ke pelanggan, mulai peluncuran resmi 18 Desember 2026.
+---
+
+Catatan rilis untuk pelanggan Nibie Cloud. Tanggal menunjukkan kapan perubahan dirilis ke produksi.
+
+## 18 Desember 2026: Peluncuran resmi
+
+Nibie Cloud keluar dari masa beta dan tersedia untuk umum.
+
+### Web & Mobile Access
+
+Agen Hermes bisa dipakai lewat **Hermes Webapp** dan **Hermes Mobile** (iOS/Android) sebagai cara utama. Telegram tetap tersedia sebagai integrasi opsional. Kartu **Web & Mobile Access** di dashboard memandu verifikasi akun Nous pribadi dan menyediakan tautan **Panduan Setup**. Panduan lengkap ada di [Web & Mobile](/web-mobile).
+
+Sesi Web/Mobile diikat ke akun Nous yang terverifikasi. Token akses diverifikasi terhadap Nous Portal, cookie dan token native hanya dikeluarkan untuk pemilik yang sama, dan permintaan yang tidak cocok ditolak. Alur verifikasi memakai transaksi sekali pakai berbatas waktu, redirect yang dibatasi, dan pengecekan asal permintaan.
+
+### Onboarding self-service dan pendaftaran publik
+
+Pendaftaran akun terbuka untuk umum lewat dashboard. Pengguna baru tidak perlu undangan beta atau formulir daftar tunggu, dan instance bisa dibuat serta dikelola sendiri dari dashboard tanpa campur tangan operator.
+
+### Starter Free
+
+**Starter Free** tetap tersedia: 1 CPU, 1 GB RAM, 3 GB penyimpanan, gratis selama 14 hari dengan slot terbatas. Setelah 14 hari instance dihentikan, lalu datanya disimpan 14 hari sebelum dihapus. Paket berbayar tidak berubah: **Hosting Rp25.000/bulan** (harga bulan pertama Rp10.000 bila berlaku), **Hosting + Kredit AI**, **Pro**, dan **Pro + Kredit AI**. Rincian harga ada di [halaman harga](https://cloud.nibie.app/harga).
+
+### Keandalan dan keamanan
+
+- Peningkatan keandalan runtime: alokasi subnet eksplisit untuk jaringan tenant dan canary agar pembuatan instance tidak gagal ketika kumpulan alamat Docker default habis.
+- Batas penerimaan penyimpanan kini mengikuti kapasitas volume tenant yang tersedia, dengan cadangan untuk kebutuhan sistem, agar komitmen baru tidak melebihi ruang yang ada.
+- Pemeriksaan kepemilikan sesi Web/Mobile diperketat. Identitas yang tidak cocok ditolak, dan permintaan ditolak bila verifikasi tidak tersedia.
+- Dokumentasi dan panduan operasional diperbarui untuk alur peluncuran dan verifikasi Web/Mobile.
+
+Arsitektur produksi, harga, integrasi Telegram, dan perilaku **BYOK** (membawa kunci API sendiri) tetap seperti sebelumnya.
