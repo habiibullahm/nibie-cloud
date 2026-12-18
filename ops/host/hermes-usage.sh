@@ -38,11 +38,15 @@ load=$(cut -d' ' -f1 /proc/loadavg)
 echo "$ts,host,host,$load,$used,$total" >> "$OUT"
 
 read -r disk_total disk_used <<<"$(df -Pm / | awk 'NR==2 {print $2, $3}')"
-read -r vol_total vol_used <<<"$(df -Pm /var/lib/docker/volumes 2>/dev/null | awk 'NR==2 {print $2, $3}')"
+volume_dir=/var/lib/docker/volumes
+# An unmounted image would report the root filesystem and inflate admission capacity.
+if [[ $(findmnt -rn -M "$volume_dir" -o FSTYPE) == xfs ]]; then
+  read -r vol_total vol_used <<<"$(df -Pm "$volume_dir" | awk 'NR==2 {print $2, $3}')"
+fi
 mkdir -p "$(dirname "$SNAP")"
-vol_total=${vol_total:-0}; vol_used=${vol_used:-0}
+vol_total=${vol_total:-0}; vol_used=${vol_used:-}
 case "$vol_total" in ''|*[!0-9]*) vol_total=0 ;; esac
-case "$vol_used" in ''|*[!0-9]*) vol_used=0 ;; esac
+case "$vol_used" in ''|*[!0-9]*) vol_total=0; vol_used=0 ;; esac
 peak_file="$(dirname "$SNAP")/volumes-peak"
 prev_peak=$(cat "$peak_file" 2>/dev/null || echo 0)
 case "$prev_peak" in ''|*[!0-9]*) prev_peak=0 ;; esac

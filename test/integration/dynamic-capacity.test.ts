@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { NodeScheduler } from '../../src/modules/instances/node-scheduler.js';
-import type { PlacementNode } from '../../src/modules/runtime/fleet.js';
+import { RuntimeFleet, type PlacementNode } from '../../src/modules/runtime/fleet.js';
+import { totalLoad } from '../../src/modules/instances/capacity.js';
+import { FakeRuntime } from '../helpers/fake-runtime.js';
 import { CapacityFullError } from '../../src/shared/errors.js';
 import { resetDb } from '../helpers/db.js';
 
@@ -38,8 +43,65 @@ describe('dynamic capacity with real PostgreSQL locks', () => {
 
   const addInstance = (tenantId: string, planId: string, nodeId: string, status: 'ACTIVE' | 'STOPPED', trialEndsAt: Date | null) =>
     prisma.instance.create({
-      data: { tenantId, planId, nodeId, name: 'agent', idempotencyKey: randomUUID(), image: 'x', status, trialEndsAt },
+      data: { tenantId, planId, nodeId, name: 'agent', idempotencyKey: randomUUID(), image: 'x', status, trialEndsAt, updatedAt: NOW },
     });
+
+  it('excludes a node with missing, invalid, stale or future measurements without blocking its runtime', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fleet-admission-'));
+    const file = join(dir, 'fleet.json');
+    const usage = join(dir, 'node.json');
+    const local = new FakeRuntime();
+    const snap = {
+      ts: new Date().toISOString(), cpus: 4, load1: 0, memTotalMb: 16000, memUsedMb: 3000,
+      memAvailableMb: 13000, diskTotalMb: 200000, diskUsedMb: 20000, volumesTotalMb: 102336,
+      volumesUsedMb: 3363, volumesPeakMb: 3500, tenants: 16, tenantMemMb: 2000,
+    };
+    vi.stubEnv('HERMES_HOST_USAGE_FILE', usage);
+    try {
+      await writeFile(file, JSON.stringify({
+        local: { name: 'local', region: 'local', cpuMillis: 29000, memoryMb: 29696, storageMb: 98304 }, remote: [],
+      }));
+      const read = async () => {
+        const fleet = await RuntimeFleet.open({ prisma, file, local, ping: async () => undefined });
+        try {
+          expect(fleet.runtimeForNode(fleet.localNodeId())).toBe(local);
+          return fleet.placementNodes();
+        } finally { fleet.close(); }
+      };
+      expect(await read()).toEqual([]);
+      for (const invalid of [
+        { volumesTotalMb: 0 }, { volumesPeakMb: 102337 }, { volumesPeakMb: 3362 },
+        { ts: new Date(Date.now() - 901000).toISOString() }, { ts: new Date(Date.now() + 55000).toISOString() },
+      ]) {
+        await writeFile(usage, JSON.stringify({ ...snap, ...invalid }));
+        expect(await read()).toEqual([]);
+      }
+      await writeFile(usage, JSON.stringify(snap));
+      expect(await read()).toMatchObject([{ storageMb: 92102, volumesPeakMb: 3500 }]);
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('waits for a post-stop disk sample and releases the final disk reservation only after deletion', async () => {
+    const { node: host, plan, tenant } = await seed(NOW, null, 3072);
+    const trial = await addInstance(tenant.id, plan.id, host.id, 'ACTIVE', new Date(NOW.getTime() - 1000));
+    const sample = node(host.id, 6144, 100);
+    const scheduler = new NodeScheduler(() => [sample]);
+    expect(await totalLoad(prisma, NOW)).toBe(1);
+    await prisma.instance.update({ where: { id: trial.id }, data: { status: 'STOPPED', updatedAt: NOW } });
+    expect(await totalLoad(prisma, NOW)).toBe(0);
+    sample.hostUsageAt = new Date(NOW.getTime() - 1000).toISOString();
+    sample.storageMb = 3328;
+    expect(await scheduler.freeHeadroom(prisma, NOW)).toBe(0);
+    sample.hostUsageAt = NOW.toISOString();
+    expect(await scheduler.freeHeadroom(prisma, NOW)).toBe(1);
+    sample.storageMb = 6144;
+    expect(await scheduler.freeHeadroom(prisma, NOW)).toBe(1);
+    await prisma.instance.update({ where: { id: trial.id }, data: { status: 'DELETED', deletedAt: NOW } });
+    expect(await scheduler.freeHeadroom(prisma, NOW)).toBe(2);
+  });
 
   it('serializes concurrent provisioning under the advisory lock and never exceeds two free slots', async () => {
     const { node: runtimeNode, plan, tenant } = await seed(NOW, null, 3072);

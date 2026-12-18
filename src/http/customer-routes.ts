@@ -38,7 +38,7 @@ export interface CustomerDeps extends CustomerAuthDeps {
   prisma: PrismaClient;
   /** Defaults to the host metadata mount. Tests can supply a temporary directory. */
   backupMetadataDir?: string;
-  fleet?: RuntimeFleet;
+  fleet?: Pick<RuntimeFleet, 'placementNodes' | 'backup'>;
 }
 
 /**

@@ -120,7 +120,13 @@ export class NodeScheduler {
       tx.instance.findMany({
         where: { OR: [{ nodeId: { in: ids } }, { recoveryNodeId: { in: ids } }], status: { not: 'DELETED' } },
         select: {
-          id: true, status: true, nodeId: true, recoveryNodeId: true, trialEndsAt: true,
+          id: true, status: true, nodeId: true, recoveryNodeId: true, trialEndsAt: true, updatedAt: true,
+          subscription: {
+            select: {
+              status: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true } },
+              payments: { where: { status: 'PENDING', expiresAt: { gt: now } }, take: 1, select: { id: true } },
+            },
+          },
           plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } },
         },
       }),
@@ -159,6 +165,9 @@ export class NodeScheduler {
     const retentionNodeById = new Map<string, string>();
     for (const row of instances) {
       if (!used.has(row.nodeId) || row.plan.monthlyPriceIdr !== null || !isEndedTrial(row, now) || row.status !== 'STOPPED') continue;
+      // The last sample may predate writes made before stop or recovery. Keep full disk until a new sample.
+      const observedAt = live.find((node) => node.id === row.nodeId)?.hostUsageAt;
+      if (row.recoveryNodeId || (observedAt && row.updatedAt > new Date(observedAt))) continue;
       const list = retentionByNode.get(row.nodeId) ?? [];
       list.push(row);
       retentionByNode.set(row.nodeId, list);
@@ -202,7 +211,13 @@ export class NodeScheduler {
       if (row.id && !upgrading) heldById.set(row.id, held);
       if (source && !upgrading) add(source, held);
       // A staged recovery copy can become the live volume, so reserve its full quota until it is retired or promoted.
-      if (recovery) add(recovery, heldCapacity(row.plan, row, now));
+      if (recovery) {
+        add(recovery, row.plan);
+        // prepare() checks the larger plan. Preserve that guarantee until finish() moves the reservation.
+        const sub = row.subscription;
+        if (sub && (['ACTIVE', 'GRACE', 'SUSPENDED'].includes(sub.status)
+          || (sub.status === 'PENDING_PAYMENT' && sub.payments.length > 0))) add(recovery, sub.plan, row.plan);
+      }
     }
     for (const copy of retired) used.get(copy.nodeId)!.storageMb += copy.storageMb;
     for (const row of purchases) {
