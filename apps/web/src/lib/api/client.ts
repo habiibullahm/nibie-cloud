@@ -100,7 +100,7 @@ export interface BillingApi {
 /** PRD §15 endpoints with no backend yet. Always served by the mock. */
 export interface PreviewApi {
   me(): Promise<Account>
-  plans(): Promise<Plan[]>
+  plans(instanceId?: string): Promise<Plan[]>
   regions(): Promise<Region[]>
   meta(instanceId: string): Promise<InstanceMeta | null>
   access(instanceId: string): Promise<AccessInfo>

@@ -41,7 +41,7 @@ export function InstanceActions({
   const [deleting, setDeleting] = useState(false)
   const busy = action.isPending
   const ended = trialEnded(instance)
-  const offer = cheapestPlan(usePlans().data)
+  const offer = cheapestPlan(usePlans(instance.id).data)
   // The console has no backend yet: in customer mode it would open sample data, so the button is not shown.
   const consoleAvailable = useApiMode() !== "customer"
 

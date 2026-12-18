@@ -159,7 +159,7 @@ export function InstancesView() {
               )}
               action={
                 <Button asChild variant="outline">
-                  <Link href="/deploy">{t("Deploy your first instance")}</Link>
+                  <Link href="/quickstart">{t("Quickstart")}</Link>
                 </Button>
               }
             />

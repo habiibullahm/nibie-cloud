@@ -34,7 +34,14 @@ export function CallbackView() {
     started.current = true
     supabase.auth.exchangeCodeForSession(code).then(({ data, error: e }) => {
       if (e) return setExchangeError(authErrorMessage(e, "google"))
-      router.replace(isFreshUser(data.user?.created_at) ? "/deploy" : "/instances")
+      let choice = ""
+      try {
+        choice = sessionStorage.getItem("nibie.package") ?? ""
+        sessionStorage.removeItem("nibie.package")
+      } catch { /* Use the normal destination. */ }
+      if (["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"].includes(choice)) {
+        router.replace(`/deploy?package=${encodeURIComponent(choice)}`)
+      } else router.replace(isFreshUser(data.user?.created_at) ? "/deploy" : "/instances")
     })
   }, [router, supabase, code, returnedError])
 

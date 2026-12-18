@@ -158,8 +158,8 @@ export function useInstanceMeta(id: string) {
   return useQuery({ queryKey: keys.meta(id), queryFn: () => getApi().preview.meta(id) })
 }
 
-export function usePlans() {
-  return useQuery({ queryKey: keys.plans, queryFn: () => getApi().preview.plans(), staleTime: Infinity })
+export function usePlans(instanceId?: string) {
+  return useQuery({ queryKey: instanceId ? [...keys.plans, instanceId] : keys.plans, queryFn: () => getApi().preview.plans(instanceId), staleTime: 15_000 })
 }
 
 export function useRegions() {

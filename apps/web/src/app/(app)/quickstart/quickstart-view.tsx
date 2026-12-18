@@ -12,7 +12,8 @@ import { useApiMode, useDisplayName, useInstances, useMobileAccess, useProvider,
 import type { MobileAccess } from "@/lib/api"
 import type { Instance, ProviderConfig, TelegramConfig } from "@/lib/api/types"
 import { useT } from "@/lib/i18n"
-import { quickstartDone, quickstartInstance } from "@/lib/quickstart"
+import { trialEnded } from "@/lib/trial"
+import { quickstartInstance } from "@/lib/quickstart"
 
 export function QuickstartView() {
   const t = useT()
@@ -40,9 +41,9 @@ function WithIntegrations({ instance }: { instance: Instance }) {
   const provider = useProvider(instance.id)
   const telegram = useTelegram(instance.id)
   const mobile = useMobileAccess(instance.id)
-  const telegramRequired = process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED !== "true"
+  const mobileEnabled = process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED === "true"
   // Unknown is not "not done": wait (or offer a retry) rather than ask for a setup that may already be finished.
-  if (!provider.data || !telegram.data || (telegramRequired && !mobile.data)) {
+  if (!provider.data || !telegram.data || (mobileEnabled && !mobile.data)) {
     return <QueryFallback what="setup status" queries={[provider, telegram, mobile]} className="h-64" />
   }
   return <Checklist instance={instance} provider={provider.data} telegram={telegram.data} mobile={mobile.data} />
@@ -62,45 +63,44 @@ function Checklist({
   const t = useT()
   // Provider, Telegram and Mobile Access are real in customer mode; mock/dev serve sample status.
   const sample = useApiMode() !== "customer"
-  const done = quickstartDone(instance, provider, telegram, mobile)
-  const config = instance ? `/instances/${instance.id}/configuration` : null
   const overview = instance ? `/instances/${instance.id}` : null
-  // The one primary (terracotta) button belongs to the first step still open.
-  const next = (["deploy", "provider", "channel"] as const).find((k) => !done[k])
-
+  const config = overview ? `${overview}/configuration` : null
+  const ended = instance && trialEnded(instance)
+  const running = instance?.status === "ACTIVE" && !ended
+  const ai = running && provider?.configured && !provider.restartRequired && provider.status !== "error"
+  const connected = ai && mobile?.status === "READY" && mobile.instanceRunning && !mobile.unavailableReason && !!mobile.url
+  const pending = mobile?.statusReason === "owner_unverified"
   const steps = [
     {
-      id: "deploy",
-      done: done.deploy,
-      title: t("Deploy your first instance"),
-      body: instance
-        ? t("{name} is deployed. It runs in its own container with its own storage.", { name: instance.name })
-        : t("Pick a plan and a name. Hermes is ready a few minutes after you pay."),
-      action: instance ? { href: `/instances/${instance.id}`, label: t("Open instance") } : { href: "/deploy", label: t("Deploy") },
+      id: "deploy", done: running, title: "Agen aktif",
+      body: !instance ? "Coba Starter Free selama 14 hari jika tersedia. Hanya paket berbayar yang memerlukan pembayaran."
+        : ended ? "Uji coba berakhir. Pilih paket sebelum data dihapus."
+        : running ? instance.name : instance.status === "STOPPED" ? "Agen berhenti. Periksa paket dan jalankan kembali."
+        : ["FAILED", "DEGRADED"].includes(instance.status) ? "Periksa status agen dan langkah pemulihan." : "Agen sedang disiapkan. Kamu bisa kembali nanti.",
+      action: !instance ? { href: "/deploy", label: "Buat agen" } : { href: ended ? `${overview}/billing` : overview!, label: ended ? "Lihat paket" : "Periksa agen" },
     },
     {
-      id: "provider",
-      done: done.provider,
-      title: t("Connect an AI provider"),
-      body: done.provider
-        ? provider?.kind === "nibierouter"
-          ? t("NibieRouter is connected. Paid plans include credit.")
-          : t("Your own API key is connected.")
-        : t("Hermes needs a model to answer. Paid plans connect NibieRouter for you; you can also use your own API key."),
-      action: config ? { href: `${config}?tab=provider`, label: t("AI provider settings") } : null,
+      id: "provider", done: ai, title: "AI terpasang",
+      body: provider?.status === "error" ? "Koneksi AI gagal. Periksa model, saldo atau kunci penyedia."
+        : provider?.restartRequired ? "Mulai ulang agen untuk menerapkan perubahan."
+        : ai ? (provider?.kind === "nibierouter" ? "NibieRouter terpasang. Biaya model berbayar terpisah dari hosting." : "Agen menggunakan kunci penyedia milikmu.")
+        : "NibieRouter dipasang otomatis setelah agen aktif. Jika belum terpasang, periksa konfigurasi AI.",
+      action: config ? { href: provider?.restartRequired ? overview! : `${config}?tab=provider`, label: provider?.restartRequired ? "Kelola agen" : "Periksa AI" } : null,
     },
     {
-      id: "channel",
-      done: done.channel,
-      title: t("Open Hermes on Web & Mobile"),
-      body: done.channel
-        ? mobile?.status === "READY" && mobile.url
-          ? t("Web & Mobile Access is ready. Open the Webapp or connect the official Hermes Mobile app.")
-          : t("@{bot} is connected. Send it a message to talk to your agent.", { bot: telegram?.botUsername ?? "" })
-        : t("Activate Web & Mobile Access on your instance, verify your Nous account, and open Hermes from your browser or phone."),
-      action: overview ? { href: overview, label: t("Open Web & Mobile Access") } : null,
+      id: "channel", done: connected, title: "Hubungkan akun Nous",
+      body: connected ? "Akses Web & Mobile terverifikasi." : mobile?.unavailableReason || !mobile && instance
+        ? "Akses web belum tersedia. Periksa bantuan atau gunakan Telegram."
+        : "Gunakan akun Nous pribadi yang sama untuk pendaftaran dan verifikasi.",
+      action: overview ? { href: mobile && !mobile.unavailableReason ? `${overview}#web-mobile` : "/support", label: pending ? "Verifikasi Nous" : "Lanjutkan setup" } : null,
+    },
+    {
+      id: "chat", done: false, title: "Coba percakapan pertama",
+      body: "Buka Hermes dan kirim “Halo”. Pastikan kamu menerima balasan dari model.",
+      action: connected && mobile?.url ? { href: mobile.url, label: "Buka Hermes Webapp" } : null,
     },
   ]
+  const next = steps.find(step => !step.done)?.id
   const count = steps.filter((s) => s.done).length
 
   return (
@@ -109,11 +109,11 @@ function Checklist({
         <CardContent className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium">
-              {count === steps.length ? t("You're all set") : t("{done} of {total} steps done", { done: count, total: steps.length })}
+              {connected ? "Akses siap · coba kirim pesan" : t("{done} of {total} steps done", { done: count, total: 3 })}
             </p>
             {sample && instance ? <PreviewNote what="Provider, Web & Mobile and Telegram status" /> : null}
           </div>
-          <Progress value={(count / steps.length) * 100} aria-label={t("Setup progress")} />
+          <Progress value={(count / 3) * 100} aria-label={t("Setup progress")} />
         </CardContent>
       </Card>
 
@@ -131,7 +131,7 @@ function Checklist({
                 </h2>
                 <p className="text-muted-foreground">{s.body}</p>
               </div>
-              {s.action ? (
+              {s.action && s.id === next ? (
                 <Button asChild size="sm" variant={next === s.id ? "default" : "outline"} className="shrink-0 self-start">
                   <Link href={s.action.href}>{s.action.label}</Link>
                 </Button>
@@ -141,11 +141,11 @@ function Checklist({
         ))}
       </ol>
 
-      {!done.telegram && config ? (
+      {config ? (
         <p className="text-sm text-muted-foreground">
-          {t("Prefer Telegram?")}{" "}
+          {telegram?.verified ? "Telegram terhubung." : t("Prefer Telegram?")}{" "}
           <Link className="underline underline-offset-4" href={`${config}?tab=telegram`}>
-            {t("Connect Telegram (optional)")}
+            {telegram?.verified ? "Kelola Telegram" : t("Connect Telegram (optional)")}
           </Link>
         </p>
       ) : null}

@@ -3,12 +3,13 @@
  * landing page: informal "kamu". Placeholders like {name} must stay as they are.
  */
 export const ID: Record<string, string> = {
+  Developer: "Pengembang",
   "Hermes uses this model through NibieRouter. You can change it later in Configuration.": "Hermes menggunakan model ini melalui NibieRouter. Kamu dapat mengubahnya nanti di Konfigurasi.",
   "Default model": "Model bawaan",
   "AI model": "Model AI",
   // Navigation and shell
-  Instances: "Instance",
-  Deploy: "Deploy",
+  Instances: "Agen saya",
+  Deploy: "Buat agen",
   Account: "Akun",
   Support: "Bantuan",
   "Skip to content": "Lompat ke konten",
@@ -21,7 +22,7 @@ export const ID: Record<string, string> = {
   "Switch to light theme": "Ganti ke tema terang",
   "Switch to dark theme": "Ganti ke tema gelap",
   Overview: "Ringkasan",
-  Quickstart: "Mulai cepat",
+  Quickstart: "Beranda",
   Main: "Utama",
   Breadcrumb: "Lokasi halaman",
   "Account menu": "Menu akun",
@@ -143,7 +144,7 @@ export const ID: Record<string, string> = {
   "Not available": "Tidak tersedia",
   Unknown: "Tidak diketahui",
   Email: "Email",
-  Billing: "Tagihan",
+  Billing: "Tagihan dan saldo",
   orders: "pesanan",
   name: "nama",
   plans: "plan",
@@ -191,15 +192,15 @@ export const ID: Record<string, string> = {
     "Panduan langkah demi langkah dari deploy instance sampai Hermes membalas di bot Telegram-mu.",
   "Read the setup guide": "Baca panduan setup",
   "Each instance is a dedicated Hermes runtime with its own persistent storage.":
-    "Setiap instance adalah runtime Hermes khusus dengan penyimpanan permanennya sendiri.",
-  "Deploy instance": "Deploy instance",
+    "Buka Hermes, lanjutkan setup, atau kelola paket agenmu.",
+  "Deploy instance": "Buat agen",
   "Your instances": "Instance kamu",
   "Could not load instances": "Gagal memuat instance",
   "Loading instances": "Memuat instance",
-  "No instances yet": "Belum ada instance",
+  "No instances yet": "Belum ada agen",
   "Pick a plan and a name. Nibie Cloud runs the container, keeps its storage and restarts it if it crashes.":
-    "Pilih plan dan nama. Nibie Cloud menjalankan container-nya, menjaga penyimpanannya, dan menyalakannya lagi kalau crash.",
-  "Deploy your first instance": "Deploy instance pertamamu",
+    "Mulai dengan Starter Free jika tersedia. AI dipasang otomatis. Siapkan akun Nous pribadi untuk membuka Hermes.",
+  "Deploy your first instance": "Buat agen pertama",
   "No instances match this filter.": "Tidak ada instance yang cocok dengan filter ini.",
   "Show all": "Tampilkan semua",
   "Filter by status": "Filter berdasarkan status",
@@ -241,11 +242,11 @@ export const ID: Record<string, string> = {
     "Pesanan ini tidak dibayar tepat waktu, jadi tidak ada biaya yang ditarik dan tidak ada instance yang dibuat. Masing-masing hilang 7 hari setelah dibuat.",
 
   // Deploy page
-  "Deploy a Hermes instance": "Deploy instance Hermes",
+  "Deploy a Hermes instance": "Buat agen Hermes",
   "Your instance runs in its own container with dedicated persistent storage.":
     "Instance kamu berjalan di container sendiri dengan penyimpanan permanen khusus.",
   Name: "Nama",
-  "Instance name": "Nama instance",
+  "Instance name": "Nama agen",
   "e.g. my-assistant": "contoh: asisten-saya",
   "Up to 63 characters. Lowercase letters, numbers and dashes read best in URLs.":
     "Maksimal 63 karakter. Huruf kecil, angka, dan tanda hubung paling enak dibaca di URL.",
@@ -255,7 +256,7 @@ export const ID: Record<string, string> = {
   Region: "Region",
   "No capacity right now": "Kapasitas sedang penuh",
   "All regions are full right now. Try again later.": "Semua region sedang penuh. Coba lagi nanti.",
-  Plan: "Plan",
+  Plan: "Paket",
   "No plan is open for your account": "Belum ada plan yang terbuka untuk akunmu",
   "Every plan is out of stock for your account right now. Try again later or contact support.":
     "Semua plan sedang habis untuk akunmu saat ini. Coba lagi nanti atau hubungi bantuan.",

@@ -1,18 +1,9 @@
 import { Section } from "./section"
 
 const STEPS = [
-  {
-    title: "Pilih paket dan buat instance",
-    body: "Beri nama instance, pilih paket, lalu lihat batas CPU, RAM, dan penyimpanan sebelum membayar.",
-  },
-  {
-    title: "Bayar dengan metode Indonesia",
-    body: "Pembayaran lewat payment gateway, termasuk QRIS. Instance baru diaktifkan setelah server memverifikasi pembayaranmu, bukan hanya karena kamu kembali dari halaman bayar.",
-  },
-  {
-    title: "Buka di Web atau Mobile",
-    body: "Isi provider AI, aktifkan Web & Mobile Access, verifikasi akun Nous, lalu buka Hermes dari browser atau HP. Telegram bisa ditambahkan belakangan jika kamu mau.",
-  },
+  { title: "Buat agen", body: "Beri nama dan pilih Starter Free jika tersedia. Hanya paket berbayar yang memerlukan pembayaran lewat saldo atau QRIS." },
+  { title: "Tunggu AI terpasang", body: "NibieRouter disiapkan otomatis. Kamu juga bisa memakai API key sendiri. Biaya AI terpisah dari hosting." },
+  { title: "Buka Hermes", body: "Hubungkan akun Nous pribadi lewat Web & Mobile Access. Kirim pesan pertama di Webapp, lalu sambungkan ponsel jika perlu. Telegram opsional." },
 ]
 
 export function HowItWorks() {

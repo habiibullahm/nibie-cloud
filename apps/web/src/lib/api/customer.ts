@@ -23,6 +23,7 @@ interface PlanBody {
   monthlyPriceIdr: number | null
   firstMonthPriceIdr?: number | null
   includedCreditUsd?: number | null
+  availability?: Plan["availability"]
   available?: boolean
 }
 
@@ -43,6 +44,7 @@ export function toPlan(p: PlanBody): Plan {
     firstMonthPriceIdr: p.firstMonthPriceIdr ?? null,
     includedCreditUsd: p.includedCreditUsd ?? null,
     // An older backend lists only the plans the account may take and sends no flag.
+    ...(p.availability ? { availability: p.availability } : {}),
     available: p.available ?? true,
   }
 }
@@ -63,7 +65,7 @@ export function createCustomerApi(opts: { baseUrl: string; getToken: () => Promi
     if (!token) throw new ApiError(401, "unauthorized", "Sign in to continue.")
     return { authorization: `Bearer ${token}` }
   })
-  const realPlans = async () => (await call<{ plans: PlanBody[] }>("/plans")).plans.map(toPlan)
+  const realPlans = async (instanceId?: string) => (await call<{ plans: PlanBody[] }>(instanceId ? `/plans?instanceId=${encodeURIComponent(instanceId)}` : "/plans")).plans.map(toPlan)
   const notAvailable = () => Promise.reject(new ApiError(501, "not_available", "This feature is not available yet."))
 
   return {

@@ -1,5 +1,4 @@
 "use client"
-
 import { useRouter, useSearchParams } from "next/navigation"
 import { useMemo, useRef, useState } from "react"
 import { Info, Rocket, TriangleAlert } from "lucide-react"
@@ -11,26 +10,20 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
-import { ModelUpsell } from "@/components/app/model-upsell"
-import { CreditValueLine, RecommendedBadge } from "@/components/app/plan-offer"
 import { RouterModelList } from "@/components/app/router-model-list"
-import { KeyValue } from "@/components/app/key-value"
 import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
-import { errorMessage, useAiAccount, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions, useWallet } from "@/hooks/use-hermes"
+import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
-import { creditValueIdr } from "@/lib/credit-value"
 import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
-import { upsellPlan } from "@/lib/upsell-plan"
 import { keyForBody, type KeySlot } from "./idempotency-key"
 import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
-
 export function DeployForm() {
   const t = useT()
   const lang = useLang()
@@ -41,7 +34,6 @@ export function DeployForm() {
   const checkout = useCheckout()
   // One key per request body: a double submit or retry cannot provision twice (PRD §15.8), but a changed name, plan or model starts a new order.
   const keySlot = useRef<KeySlot | null>(null)
-
   // "Deploy again" on an expired order links here with its name and plan (lib/billing deployAgainHref).
   const search = useSearchParams()
   const [name, setName] = useState(() => search.get("name") ?? "")
@@ -52,23 +44,29 @@ export function DeployForm() {
   const subs = useSubscriptions()
   const openOrder = subs.data?.find((s) => isPendingPurchase(s) && payableUrl(s.latestPayment) !== null)
   const openOrderUrl = openOrder ? payableUrl(openOrder.latestPayment) : null
-
   // Regions are sample data and the create call never sends one, so customers do not see the choice.
-  const showRegion = useApiMode() !== "customer"
+  const showRegion = useApiMode() === "live"
   // PRD §4.2: only advertise regions the scheduler can place an instance in.
   const placeable = useMemo(() => regions.data?.filter((r) => r.hasCapacity) ?? [], [regions.data])
   const region = placeable.find((r) => r.id === (regionId || placeable[0]?.id))
   const regionReady = !showRegion || region !== undefined
-  const step = (n: number) => (showRegion || n < 2 ? n : n - 1)
   // Every plan is listed; the ones this account cannot take now are shown out of stock and cannot be chosen.
   const openPlans = plans.data?.filter((p) => p.available) ?? []
-  // Default to the smallest open plan: no tier is promoted.
-  const plan = openPlans.find((p) => p.id === (planId || openPlans[0]?.id))
+  const [expanded, setExpanded] = useState(false)
+  const preferred = search.get("package")
+  const initial = plans.data?.find(p => p.name === preferred) ?? plans.data?.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
+  const selected = plans.data?.find(p => p.id === (planId || initial?.id))
+  const plan = selected?.available && !plans.isError ? selected : undefined
+  const visible = expanded || !plan ? plans.data : [plan]
+  const reasons = {
+    trial_used: "Uji coba sudah digunakan",
+    slots_full: "Slot gratis penuh",
+    infrastructure_full: "Kapasitas penuh",
+    sold_out: "Paket belum tersedia",
+    unknown: "Belum dapat diperiksa",
+    available: "Tersedia",
+  }
   const aiModels = useAiModels(plan?.id)
-  const wallet = useWallet()
-  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
-  const recommendedPlan = upsellPlan(plans.data)
-  const locked = aiModels.data?.locked ?? []
   const [model, setModel] = useState("")
   const chosenModel = keepModel(model, aiModels.isError ? undefined : aiModels.data?.models)
   const chosen = aiModels.data?.models.find((m) => m.id === chosenModel)
@@ -82,11 +80,10 @@ export function DeployForm() {
   const fromBalance = priced && covers(plan ? firstChargeIdr(plan) : null)
   const busy = create.isPending || checkout.isPending || paying
   const failure = create.error ?? checkout.error
-
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     setTouched(true)
-    if (busy || nameError || !plan || !regionReady) return
+    if (busy || plans.isFetching || nameError || !plan || !regionReady) return
     keySlot.current = keyForBody(keySlot.current, { name: name.trim(), planId: plan.id, model: chosenModel })
     const idempotencyKey = keySlot.current.key
     if (priced) {
@@ -111,25 +108,18 @@ export function DeployForm() {
       ),
     })
   }
-
   return (
-    <form onSubmit={submit} noValidate className="grid gap-8">
+    <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
       <PageHeader
         actions={showRegion ? <PreviewNote what="Plans, regions and pricing" /> : null}
         title={t("Deploy a Hermes instance")}
-        description={t("Your instance runs in its own container with dedicated persistent storage.")}
+        className="pb-3"
       />
-
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid gap-8">
-          <section className="grid gap-3" aria-labelledby="sec-name">
-            <SectionTitle>
-              <span id="sec-name">
-                {step(1)} · {t("Name")}
-              </span>
-            </SectionTitle>
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-4">
+          <section className="grid gap-2" aria-labelledby="sec-name">
             <div className="grid max-w-md gap-2">
-              <Label htmlFor="instance-name">{t("Instance name")}</Label>
+              <Label id="sec-name" htmlFor="instance-name">{t("Instance name")}</Label>
               <Input
                 id="instance-name"
                 value={name}
@@ -143,16 +133,15 @@ export function DeployForm() {
                 onBlur={() => setTouched(true)}
               />
               <p id="instance-name-hint" className={cn("text-muted-foreground", touched && nameError && "text-foreground")}>
-                {touched && nameError ? t(nameError) : t("Up to 63 characters. Lowercase letters, numbers and dashes read best in URLs.")}
+                {touched && nameError ? t(nameError) : "Maksimal 63 karakter."}
               </p>
             </div>
           </section>
-
           {showRegion ? (
           <section className="grid gap-3" aria-labelledby="sec-region">
             <SectionTitle>
               <span id="sec-region">
-                {step(2)} · {t("Region")}
+                {t("Region")}
               </span>
             </SectionTitle>
             {!regions.data ? (
@@ -180,11 +169,10 @@ export function DeployForm() {
             )}
           </section>
           ) : null}
-
           <section className="grid gap-3" aria-labelledby="sec-plan">
             <SectionTitle>
               <span id="sec-plan">
-                {step(3)} · {t("Plan")}
+                {t("Plan")}
               </span>
             </SectionTitle>
             {!plans.data ? (
@@ -200,13 +188,12 @@ export function DeployForm() {
                   </AlertDescription>
                 </Alert>
               ) : null}
-              <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3 md:grid-cols-3">
-                {plans.data.map((p) => (
+              <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
+                {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex items-start justify-between gap-2">
                       <span className="type-label text-foreground">{p.name}</span>
-                      {p.available ? null : <Badge variant="outline">{t("Out of stock")}</Badge>}
-                      {p.available && p.id === recommendedPlan?.id ? <RecommendedBadge /> : null}
+                      {p.available ? null : <Badge variant="outline">{reasons[p.availability ?? "unknown"]}</Badge>}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">
@@ -222,104 +209,43 @@ export function DeployForm() {
                         {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
                       </span>
                     ) : null}
-                    <CreditValueLine plan={p} creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)} />
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-2">
-                      <dt className="text-muted-foreground">CPU</dt>
-                      <dd className="type-mono">{formatCpu(p.cpuMillis)}</dd>
-                      <dt className="text-muted-foreground">{t("Memory")}</dt>
-                      <dd className="type-mono">{formatMb(p.memoryMb)}</dd>
-                      <dt className="text-muted-foreground">{t("Storage")}</dt>
-                      <dd className="type-mono">{formatMb(p.storageMb)}</dd>
-                      <dt className="text-muted-foreground">{t("Processes")}</dt>
-                      <dd className="type-mono">{p.pids}</dd>
-                      {/* Unset plan fields (null) are left out rather than shown as "not set yet". */}
-                      {p.backupRetentionDays !== null ? (
-                        <>
-                          <dt className="text-muted-foreground">{t("Backups")}</dt>
-                          <dd className="type-mono">{t("{days} days", { days: p.backupRetentionDays })}</dd>
-                        </>
-                      ) : null}
-                    </dl>
-                    {p.customDomain === true ? <span className="text-muted-foreground">{t("Custom domain included")}</span> : null}
                   </OptionCard>
                 ))}
               </RadioGroup>
+              <div className="flex flex-wrap gap-2">
+                {plan && <Button type="button" variant="outline" size="sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? "Tutup pilihan" : "Ganti paket"}</Button>}
+                <Button type="button" variant="ghost" size="sm" disabled={plans.isFetching} onClick={() => void plans.refetch()}>{plans.isFetching ? "Memeriksa…" : "Cek ketersediaan"}</Button>
+              </div>
+              {plans.isError && <p role="alert">Ketersediaan belum diketahui. Periksa lagi sebelum melanjutkan.</p>}
               </>
             )}
           </section>
-
-          {/* Monthly is the only cycle, so it is stated rather than offered as a choice. A free plan has no cycle. */}
-          {priced ? (
-            <section className="grid gap-3" aria-labelledby="sec-billing">
-              <SectionTitle>
-                <span id="sec-billing">
-                  {step(4)} · {t("Billing cycle")}
-                </span>
-              </SectionTitle>
-              <div className="grid max-w-md gap-1">
-                <p className="text-foreground">{t("Monthly")}</p>
-                <p className="text-muted-foreground">
-                  {t("Hosting is billed monthly. AI usage is billed separately by NibieRouter or by your own provider.")}
-                </p>
-              </div>
-            </section>
-          ) : null}
-          {aiModels.data && !aiModels.isError ? (
-            <section className="grid gap-3" aria-labelledby="sec-model">
-              <SectionTitle><span id="sec-model">{step(priced ? 5 : 4)} · {t("AI model")}</span></SectionTitle>
-              <p className="text-muted-foreground">{t("Hermes uses this model through NibieRouter. You can change it later in Configuration.")}</p>
-              {aiModels.data.freeOnly && locked.length === 0 ? <p className="text-muted-foreground">{t("Your plan includes the free models. Paid models unlock with a paid plan or AI balance.")}</p> : null}
-              <RouterModelList models={aiModels.data.models} locked={locked} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
-              <ModelUpsell
-                lockedCount={locked.length}
-                plans={plans.data}
-                walletOn={!!wallet.data}
-                planAction={{ onChoose: (pid) => { setPlanId(pid); setModel("") } }}
-              />
-            </section>
-          ) : null}
+          <div className="grid min-w-0 gap-2">
+            <h2 className="type-label">AI · NibieRouter</h2>
+            <p className="text-sm">Model {chosen?.name ?? "bawaan"} dipasang otomatis. Model gratis tanpa biaya AI. Pemakaian berbayar terpisah dari hosting.</p>
+            <details className="min-w-0 text-sm">
+              <summary className="cursor-pointer py-2 font-medium underline underline-offset-4">Model, API key sendiri &amp; spesifikasi</summary>
+              {plan && <p>{formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · Penyimpanan {formatMb(plan.storageMb)}</p>}
+              <p className="my-3 text-muted-foreground">Setelah agen aktif, buka Konfigurasi → AI provider untuk memakai kunci sendiri (BYOK). Biaya mengikuti penyedia pilihanmu.</p>
+              {aiModels.data && !aiModels.isError ? <>
+                <p>Harga dalam US$ per satu juta token masukan dan keluaran.</p>
+                <RouterModelList models={aiModels.data.models} locked={[]} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+              </> : <p>{aiModels.isLoading ? "Memuat model…" : "Pilihan model belum tersedia. Gunakan model bawaan atau coba lagi nanti."}</p>}
+            </details>
+          </div>
         </div>
-
-        <aside className="grid gap-4 rounded-md border bg-card p-4 lg:sticky lg:top-10" aria-labelledby="sum-title">
-          <h2 id="sum-title" className="type-label">
+        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-3 lg:sticky lg:top-10" aria-labelledby="sum-title">
+          <h2 id="sum-title" className="sr-only">
             {t("Summary")}
           </h2>
-          <KeyValue
-            className="sm:grid-cols-[max-content_1fr]"
-            items={[
-              {
-                k: t("Name"),
-                v: name.trim() ? <span className="type-mono">{name.trim()}</span> : <span className="text-muted-foreground">{t("Not set")}</span>,
-              },
-              ...(showRegion ? [{ k: t("Region"), v: region ? region.name : <Unset loading={regions.isLoading} /> }] : []),
-              { k: t("Plan"), v: plan ? plan.name : <Unset loading={plans.isLoading} /> },
-              ...(plan
-                ? [
-                    {
-                      k: t("Resources"),
-                      v: (
-                        <span className="type-mono">
-                          {formatCpu(plan.cpuMillis)} · {formatMb(plan.memoryMb)} · {formatMb(plan.storageMb)}
-                        </span>
-                      ),
-                    },
-                  ]
-                : []),
-              ...(priced ? [{ k: t("Billing"), v: t("Monthly") }] : []),
-              ...(aiModels.data && !aiModels.isError ? [{ k: t("AI model"), v: chosen?.name ?? t("Default model") }] : []),
-              ...(plan ? [{ k: t("Price"), v: firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang) }] : []),
-              ...(plan && plan.includedCreditUsd !== null
-                ? [{ k: t("AI credit"), v: t("US${amount} with every paid period", { amount: formatUsdAmount(plan.includedCreditUsd, lang) }) }]
-                : []),
-            ]}
-          />
+          {plan && <p className="font-medium">{plan.name} · {firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang)}{priced && !firstMonthText(plan, t, lang) ? " / bulan" : ""}</p>}
           {plan ? (
             <Alert>
               <Info aria-hidden="true" />
               <AlertTitle>{!priced ? t("Free plan") : fromBalance ? t("Pay from your balance") : t("Pay with QRIS")}</AlertTitle>
               <AlertDescription>
                 {!priced
-                  ? t("There is nothing to pay. Deploying starts provisioning right away.")
+                  ? "Gratis 14 hari, satu kali per akun. Setelah itu agen berhenti. Upgrade dalam 14 hari berikutnya untuk mempertahankan data sebelum dihapus permanen."
                   : fromBalance
                     ? t("The price is taken from your Nibie Cloud balance and your instance is created right away.")
                     : t("You pay by QRIS on the SumoPod payment page. Your instance is created after the payment is confirmed, usually within a minute.")}
@@ -350,7 +276,7 @@ export function DeployForm() {
               <AlertDescription>{errorMessage(failure)}</AlertDescription>
             </Alert>
           ) : null}
-          <Button type="submit" disabled={busy || !plan || !regionReady} className="w-full">
+          <Button type="submit" disabled={busy || plans.isFetching || !plan || !regionReady} className="w-full">
             <Rocket aria-hidden="true" />
             {busy
               ? priced
@@ -368,12 +294,6 @@ export function DeployForm() {
     </form>
   )
 }
-
-function Unset({ loading }: { loading: boolean }) {
-  const t = useT()
-  return <span className="text-muted-foreground">{loading ? t("Loading") : t("Not available")}</span>
-}
-
 function OptionCard({
   id,
   value,
