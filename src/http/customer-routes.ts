@@ -7,7 +7,9 @@ import type { InstanceCommands } from '../modules/instances/instance-commands.js
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
 import { BetaFullError, CapacityFullError, ForbiddenError, FreeTrialEndedError, ValidationError } from '../shared/errors.js';
-import { isEndedTrial } from '../modules/instances/free-trial.js';
+import { NodeScheduler } from '../modules/instances/node-scheduler.js';
+import { availability } from '../modules/instances/availability.js';
+import { heldCapacity, isEndedTrial } from '../modules/instances/free-trial.js';
 import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
@@ -84,19 +86,56 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         orderBy: [{ cpuMillis: 'asc' }, { slug: 'asc' }],
       });
       const now = new Date();
+      const { tenantId } = principalOf(req);
+      const { instanceId } = z.object({ instanceId: z.string().uuid().optional() }).parse(req.query);
+      const current = instanceId ? await prisma.instance.findFirst({
+        where: { id: instanceId, tenantId, status: { notIn: ['DELETED', 'DELETING'] } },
+        select: { nodeId: true, plan: true, trialEndsAt: true },
+      }) : null;
+      const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { freeTrialUsedAt: true } });
+      const fleet = deps.customer.fleet;
+      const scheduler = fleet && new NodeScheduler(() => fleet.placementNodes());
+      const atLimit = !current && (
+        (config.maxTotalInstances !== null && await totalLoad(prisma, now) >= config.maxTotalInstances) ||
+        await prisma.instance.count({ where: { tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant
+      );
+      const reservation = current ? await prisma.subscription.findUnique({ where: { instanceId }, select: { id: true } }) : null;
+      const preview = async (paid: boolean) => {
+        if (instanceId && !current) return () => null;
+        if (atLimit) return () => false;
+        if (!scheduler) return () => true;
+        try {
+          const fits = await scheduler.preview(prisma, now, {
+            ...(paid ? { regions: config.paidNodeRegions } : {}),
+            ...(current ? { fixedNodeId: current.nodeId, currentPlan: heldCapacity(current.plan, current, now),
+              subscriptionId: reservation?.id } : {}),
+          });
+          return (plan: typeof rows[number]) => Boolean(fits(plan));
+        } catch {
+          req.log.warn('Placement preview unavailable');
+          return () => null;
+        }
+      };
+      const freeFits = await preview(false);
+      const paidFits = config.paidNodeRegions?.length ? await preview(true) : freeFits;
       const left = await Promise.all(rows.map((p) => stockLeft(prisma, p, now)));
       // The first month price is shown only to a tenant it still applies to; checkout decides the amount again on its own.
       const promoOpen = rows.some((p) => p.firstMonthPriceIdr !== null) && (await firstMonthEligible(prisma, principalOf(req).tenantId, now));
       return {
-        plans: rows.map((p, i) => ({
-          id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
-          storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
-          firstMonthPriceIdr: p.monthlyPriceIdr !== null && priceFor({ monthlyPriceIdr: p.monthlyPriceIdr, firstMonthPriceIdr: p.firstMonthPriceIdr }, promoOpen).firstMonth
-            ? p.firstMonthPriceIdr : null,
-          // One-time AI credit that comes with the first payment, in US$ (null: none).
-          includedCreditUsd: p.includedCreditNano ? Number(p.includedCreditNano) / 1e9 : null,
-          available: p.monthlyPriceIdr === null ? freeOpen : paidOpen && left[i] !== 0,
-        })),
+        plans: rows.map((p, i) => {
+          const free = p.monthlyPriceIdr === null;
+          const state = availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
+            slots: freeOpen, stock: paidOpen && left[i] !== 0, fits: (free ? freeFits : paidFits)(p) });
+          return {
+            id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
+            storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
+            firstMonthPriceIdr: p.monthlyPriceIdr !== null && priceFor({ monthlyPriceIdr: p.monthlyPriceIdr, firstMonthPriceIdr: p.firstMonthPriceIdr }, promoOpen).firstMonth
+              ? p.firstMonthPriceIdr : null,
+            // AI credit per paid period in US$ (null: none).
+            includedCreditUsd: p.includedCreditNano ? Number(p.includedCreditNano) / 1e9 : null,
+            available: state === 'available', availability: state,
+          };
+        }),
       };
     });
 
@@ -135,6 +174,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const { instance, jobId } = await commands.provision({
         tenantId: p.tenantId, name: body.name, planId: body.planId, idempotencyKey: key,
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
+        ...(plan?.monthlyPriceIdr === null ? { freeSlots: config.freeBetaSlots } : {}),
         ...(model ? { model } : {}),
         ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),

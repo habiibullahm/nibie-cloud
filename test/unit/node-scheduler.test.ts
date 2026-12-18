@@ -97,3 +97,31 @@ describe('NodeScheduler region filtering', () => {
     await expect(scheduler.select(tx, demand, now, { regions: ['id-jakarta'] })).resolves.toBe('n-jkt');
   });
 });
+
+describe('customer placement preview', () => {
+  const now = new Date('2026-12-18T00:00:00Z');
+  const node = { id: 'node', name: 'node', region: 'id-jakarta', schedulable: true };
+  const plan = { cpuMillis: 1000, memoryMb: 1024, storageMb: 3072, monthlyPriceIdr: null };
+  const retained = { nodeId: node.id, recoveryNodeId: null, plan, trialEndsAt: new Date(now.getTime() - 1) };
+  const scheduler = new NodeScheduler(() => [{ id: node.id, cpuMillis: 1000, memoryMb: 1024, storageMb: 4096 }]);
+
+  it('keeps retained disk and compares all plans against the same immutable snapshot', async () => {
+    const tx = makeFakeTx([node], [retained]);
+    const fits = await scheduler.preview(tx, now);
+    expect(fits(plan)).toBeUndefined();
+    const small = { ...plan, storageMb: 1024 };
+    expect(fits(small)).toBe(node.id);
+    expect(fits(small)).toBe(node.id);
+    await expect(scheduler.select(tx, plan, now)).rejects.toBeInstanceOf(CapacityFullError);
+  });
+
+  it('reclaims only the retained disk when quoting an expired trial upgrade', async () => {
+    const claim = { fixedNodeId: node.id, currentPlan: { cpuMillis: 0, memoryMb: 0, storageMb: 3072 } };
+    const tx = makeFakeTx([node], [retained]);
+    const fits = await scheduler.preview(tx, now, claim);
+    expect(fits({ ...plan, storageMb: 4096 })).toBe(node.id);
+    expect(fits({ ...plan, cpuMillis: 1001 })).toBeUndefined();
+    expect(fits({ ...plan, storageMb: 4097 })).toBeUndefined();
+    expect((await new NodeScheduler(() => []).preview(tx, now, claim))(plan)).toBeUndefined();
+  });
+});
