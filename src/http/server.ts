@@ -109,7 +109,7 @@ export function buildServer(deps: {
 
   registerOperatorRoutes(app, { service, commands, queue: deps.queue ?? null, config, integrations, nodes: deps.nodes });
   const billing = deps.billing ?? null;
-  if (customer) registerPublicRoutes(app, { prisma: customer.prisma, config, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null });
+  if (customer) registerPublicRoutes(app, { prisma: customer.prisma, config, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ...(customer.fleet ? { fleet: customer.fleet } : {}) });
   if (customer) registerCustomerRoutes(app, { customer, service, commands, config, integrations, logs: deps.logs ?? null, billing, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ai: deps.ai ?? null, router: deps.router ?? null, mobileAccess: deps.mobileAccess ?? null });
   if (deps.admin) registerAdminRoutes(app, { admin: deps.admin, config, mailer: deps.mailer ?? null, ai: deps.ai ?? null });
   if (billing) registerSumoPodWebhook(app, { billing, logger });
