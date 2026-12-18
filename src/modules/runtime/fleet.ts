@@ -35,8 +35,15 @@ type Entry = {
   lastSeenAt: number;
   host: HostUsage | null;
 };
+const HOST_USAGE_STALE_MS = 15 * 60_000;
 export type NodeCapacity = Pick<ResourceLimits, 'cpuMillis' | 'memoryMb' | 'storageMb'>;
-export type PlacementNode = NodeCapacity & { id: string };
+export type PlacementNode = NodeCapacity & {
+  id: string;
+  /** Measured tenant XFS usage from the node's latest host snapshot; absent when unavailable. */
+  volumesUsedMb?: number;
+  /** Highest measured tenant XFS usage observed by the host timer; falls back to volumesUsedMb. */
+  volumesPeakMb?: number;
+};
 
 export async function loadAgentTls(dir: string) {
   const [ca, cert, key] = await Promise.all(['ca.crt', 'tls.crt', 'tls.key'].map((file) => readFile(join(dir, file))));
@@ -113,9 +120,16 @@ export class RuntimeFleet implements RuntimeManager {
   private online(entry: Entry) { return Date.now() - entry.lastSeenAt < 30_000; }
   placementNodes(): PlacementNode[] {
     return [...this.entries.values()].filter((entry) => this.online(entry))
-      .map(({ id, config: { cpuMillis, memoryMb, storageMb }, host }) => ({
-        id, cpuMillis, memoryMb, storageMb: storageAdmissionBudget(storageMb, host?.volumesTotalMb),
-      }));
+      .map(({ id, config: { cpuMillis, memoryMb, storageMb }, host }) => {
+        const freshHost = host && Date.now() - Date.parse(host.ts) <= HOST_USAGE_STALE_MS ? host : null;
+        return {
+          id, cpuMillis, memoryMb, storageMb: storageAdmissionBudget(storageMb, host?.volumesTotalMb),
+          ...(freshHost ? {
+            volumesUsedMb: freshHost.volumesUsedMb,
+            ...(freshHost.volumesPeakMb !== undefined ? { volumesPeakMb: freshHost.volumesPeakMb } : {}),
+          } : {}),
+        };
+      });
   }
   nodeStatus(id: string) {
     const entry = this.entries.get(id);

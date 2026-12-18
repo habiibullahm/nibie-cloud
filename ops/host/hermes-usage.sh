@@ -40,6 +40,14 @@ echo "$ts,host,host,$load,$used,$total" >> "$OUT"
 read -r disk_total disk_used <<<"$(df -Pm / | awk 'NR==2 {print $2, $3}')"
 read -r vol_total vol_used <<<"$(df -Pm /var/lib/docker/volumes 2>/dev/null | awk 'NR==2 {print $2, $3}')"
 mkdir -p "$(dirname "$SNAP")"
-printf '{"ts":"%s","cpus":%d,"load1":%s,"memTotalMb":%d,"memUsedMb":%d,"memAvailableMb":%d,"diskTotalMb":%d,"diskUsedMb":%d,"volumesTotalMb":%d,"volumesUsedMb":%d,"tenants":%d,"tenantMemMb":%d}\n' \
-  "$ts" "$(nproc)" "$load" "$total" "$used" "$avail" "$disk_total" "$disk_used" "${vol_total:-0}" "${vol_used:-0}" "$tenants" "$tenant_mem" \
+vol_total=${vol_total:-0}; vol_used=${vol_used:-0}
+case "$vol_total" in ''|*[!0-9]*) vol_total=0 ;; esac
+case "$vol_used" in ''|*[!0-9]*) vol_used=0 ;; esac
+peak_file="$(dirname "$SNAP")/volumes-peak"
+prev_peak=$(cat "$peak_file" 2>/dev/null || echo 0)
+case "$prev_peak" in ''|*[!0-9]*) prev_peak=0 ;; esac
+vol_peak=$(( vol_used > prev_peak ? vol_used : prev_peak ))
+printf '%s\n' "$vol_peak" > "$peak_file.tmp" && mv -f "$peak_file.tmp" "$peak_file"
+printf '{"ts":"%s","cpus":%d,"load1":%s,"memTotalMb":%d,"memUsedMb":%d,"memAvailableMb":%d,"diskTotalMb":%d,"diskUsedMb":%d,"volumesTotalMb":%d,"volumesUsedMb":%d,"volumesPeakMb":%d,"tenants":%d,"tenantMemMb":%d}\n' \
+  "$ts" "$(nproc)" "$load" "$total" "$used" "$avail" "$disk_total" "$disk_used" "$vol_total" "$vol_used" "$vol_peak" "$tenants" "$tenant_mem" \
   > "$SNAP.tmp" && mv -f "$SNAP.tmp" "$SNAP"

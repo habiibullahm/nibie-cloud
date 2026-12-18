@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { CapacityFullError } from '../../shared/errors.js';
 import type { NodeCapacity, PlacementNode } from '../runtime/fleet.js';
-import { heldCapacity } from './free-trial.js';
+import { retentionStorageReserves } from './capacity.js';
+import { heldCapacity, isEndedTrial } from './free-trial.js';
 
 const dimensions = ['cpuMillis', 'memoryMb', 'storageMb'] as const;
 const zero = (): NodeCapacity => ({ cpuMillis: 0, memoryMb: 0, storageMb: 0 });
@@ -11,6 +12,8 @@ type Reservation = {
   fixedNodeId?: string;
   preferredNodeId?: string | null;
   currentPlan?: NodeCapacity;
+  /** The instance being upgraded/rechecked; its scheduler-held capacity is used as the previous amount. */
+  currentInstanceId?: string;
   regions?: readonly string[];
 };
 
@@ -18,6 +21,7 @@ type Snapshot = {
   live: PlacementNode[];
   ordered: string[];
   used: Map<string, NodeCapacity>;
+  heldById: Map<string, NodeCapacity>;
   freePlan: NodeCapacity | null;
 };
 
@@ -55,7 +59,8 @@ export class NodeScheduler {
     return (demand: NodeCapacity) => snapshot.ordered.find((id) => {
       const remaining = snapshot.live.find((node) => node.id === id)!;
       const allocation = { ...snapshot.used.get(id)! };
-      add(allocation, demand, claim.currentPlan);
+      const previous = (claim.currentInstanceId && snapshot.heldById.get(claim.currentInstanceId)) || claim.currentPlan;
+      add(allocation, demand, previous);
       return dimensions.every((key) => allocation[key] <= remaining[key]);
     });
   }
@@ -89,11 +94,14 @@ export class NodeScheduler {
       select: { id: true }, orderBy: { name: 'asc' },
     });
     const ids = candidates.map(({ id }) => id);
-    if (!ids.length) return { live, ordered: [], used: new Map(), freePlan: null };
+    if (!ids.length) return { live, ordered: [], used: new Map(), heldById: new Map(), freePlan: null };
     const [instances, retired, purchases, invitations, freePlan] = await Promise.all([
       tx.instance.findMany({
         where: { OR: [{ nodeId: { in: ids } }, { recoveryNodeId: { in: ids } }], status: { not: 'DELETED' } },
-        select: { nodeId: true, recoveryNodeId: true, trialEndsAt: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } } },
+        select: {
+          id: true, status: true, nodeId: true, recoveryNodeId: true, trialEndsAt: true,
+          plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } },
+        },
       }),
       tx.retiredRuntime.findMany({ where: { nodeId: { in: ids } }, select: { nodeId: true, storageMb: true } }),
       tx.subscription.findMany({
@@ -106,7 +114,12 @@ export class NodeScheduler {
         },
         select: {
           reservedNodeId: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true } },
-          instance: { select: { status: true, trialEndsAt: true, plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } } } },
+          instance: {
+            select: {
+              id: true, status: true, trialEndsAt: true,
+              plan: { select: { cpuMillis: true, memoryMb: true, storageMb: true, monthlyPriceIdr: true } },
+            },
+          },
         },
       }),
       tx.waitlistEntry.findMany({
@@ -119,17 +132,38 @@ export class NodeScheduler {
       this.freeDemand(tx),
     ]);
     const used = new Map(ids.map((id) => [id, zero()]));
+    const heldById = new Map<string, NodeCapacity>();
+    // Stopped expired trials cannot grow until a paid upgrade rechecks capacity; reserve a measured/peak-bound share.
+    const retentionByNode = new Map<string, typeof instances>();
+    for (const row of instances) {
+      if (!used.has(row.nodeId) || row.plan.monthlyPriceIdr !== null || !isEndedTrial(row, now) || row.status !== 'STOPPED') continue;
+      const list = retentionByNode.get(row.nodeId) ?? [];
+      list.push(row);
+      retentionByNode.set(row.nodeId, list);
+    }
+    const retentionHeld = new Map<string, NodeCapacity>();
+    for (const [nodeId, rows] of retentionByNode) {
+      const node = live.find((candidate) => candidate.id === nodeId)!;
+      const reserves = retentionStorageReserves(rows.map((row) => row.plan.storageMb), {
+        usedMb: node.volumesUsedMb,
+        peakMb: node.volumesPeakMb,
+      });
+      rows.forEach((row, index) => retentionHeld.set(row.id, { cpuMillis: 0, memoryMb: 0, storageMb: reserves[index]! }));
+    }
     for (const row of instances) {
       const source = used.get(row.nodeId);
       const recovery = row.recoveryNodeId && used.get(row.recoveryNodeId);
-      const held = heldCapacity(row.plan, row, now);
+      const held = retentionHeld.get(row.id) ?? heldCapacity(row.plan, row, now);
+      if (row.id) heldById.set(row.id, held);
       if (source) add(source, held);
-      if (recovery) add(recovery, held);
+      // A staged recovery copy can become the live volume, so reserve its full quota until it is retired or promoted.
+      if (recovery) add(recovery, heldCapacity(row.plan, row, now));
     }
     for (const copy of retired) used.get(copy.nodeId)!.storageMb += copy.storageMb;
     for (const row of purchases) {
       if (row.reservedNodeId && row.instance?.status !== 'DELETED') {
-        add(used.get(row.reservedNodeId)!, row.plan, row.instance ? heldCapacity(row.instance.plan, row.instance, now) : undefined);
+        const previous = row.instance ? (heldById.get(row.instance.id) ?? heldCapacity(row.instance.plan, row.instance, now)) : undefined;
+        add(used.get(row.reservedNodeId)!, row.plan, previous);
       }
     }
     if (freePlan) for (const row of invitations) {
@@ -137,6 +171,6 @@ export class NodeScheduler {
     }
     const ordered = claim.preferredNodeId && ids.includes(claim.preferredNodeId)
       ? [claim.preferredNodeId, ...ids.filter((id) => id !== claim.preferredNodeId)] : ids;
-    return { live, ordered, used, freePlan };
+    return { live, ordered, used, heldById, freePlan };
   }
 }
