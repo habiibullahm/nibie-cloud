@@ -5,6 +5,8 @@ import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import type { Config } from '../config/env.js';
 import { freeBetaRemaining } from '../modules/instances/free-beta.js';
+import { NodeScheduler } from '../modules/instances/node-scheduler.js';
+import type { RuntimeFleet } from '../modules/runtime/fleet.js';
 import { renderWaitlistConfirm } from '../modules/billing/email-templates.js';
 import type { Mailer } from '../modules/billing/mailer.js';
 import { CONFIRM_TOKEN_PATTERN, confirmWaitlist, forgetConfirmSend, joinWaitlist } from '../modules/waitlist/waitlist.js';
@@ -80,22 +82,33 @@ class ConfirmLinkInvalidError extends AppError {
  * `POST /api/v1/public/waitlist` takes a name, email and use case once the free slots are used and emails a confirmation
  * link; `POST /api/v1/public/waitlist/confirm` turns the entry into a place in line (double opt-in).
  */
-export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: PrismaClient; config: Config; mailer: Mailer | null; captcha?: CaptchaVerifier | null }): void {
+export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: PrismaClient; config: Config; mailer: Mailer | null; captcha?: CaptchaVerifier | null; fleet?: Pick<RuntimeFleet, 'placementNodes'> }): void {
   const { prisma, config } = deps;
   const captcha = deps.captcha ?? null;
   const mailer = deps.mailer?.enabled ? deps.mailer : null;
+  const fleet = deps.fleet;
+  const scheduler = fleet ? new NodeScheduler(() => fleet.placementNodes()) : null;
   const confirmPage = `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/daftar-tunggu/konfirmasi`;
   app.register(async (pub) => {
     await pub.register(rateLimit, {
       global: true, max: 60, timeWindow: '1 minute', keyGenerator: rateLimitKey,
       onExceeded: (req) => req.log.warn({ route: req.routeOptions.url }, 'public rate limit hit'),
     });
-    pub.get('/api/v1/public/beta-slots', async (_req, reply) => {
+    pub.get('/api/v1/public/beta-slots', async (req, reply) => {
       reply.header('cache-control', 'public, max-age=15');
-      return {
-        total: config.freeBetaSlots,
-        remaining: await freeBetaRemaining(prisma, config.freeBetaSlots, { queueFirst: config.mail !== null }),
-      };
+      const now = new Date();
+      const slots = await freeBetaRemaining(prisma, config.freeBetaSlots, { queueFirst: config.mail !== null, now });
+      let remaining = slots;
+      if (scheduler && slots > 0) {
+        try {
+          remaining = await scheduler.freeHeadroom(prisma, now, slots);
+        } catch (e) {
+          // Never advertise free capacity when the scheduler cannot confirm it.
+          req.log.warn({ errName: (e as Error).name }, 'public slot capacity unavailable');
+          remaining = 0;
+        }
+      }
+      return { total: config.freeBetaSlots, remaining };
     });
 
     /** Support contacts set on the admin Pengaturan page, for the dashboard's Support page and footer (signed in or not). */

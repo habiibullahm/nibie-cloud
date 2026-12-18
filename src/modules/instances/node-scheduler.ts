@@ -14,6 +14,13 @@ type Reservation = {
   regions?: readonly string[];
 };
 
+type Snapshot = {
+  live: PlacementNode[];
+  ordered: string[];
+  used: Map<string, NodeCapacity>;
+  freePlan: NodeCapacity | null;
+};
+
 function add(used: NodeCapacity, requested: NodeCapacity, previous?: NodeCapacity) {
   for (const key of dimensions) used[key] += Math.max(0, requested[key] - (previous?.[key] ?? 0));
 }
@@ -44,6 +51,36 @@ export class NodeScheduler {
 
   /** Read-only snapshot. Never reserves space. select rechecks under the transaction lock. */
   async preview(tx: Prisma.TransactionClient, now: Date, claim: Reservation = {}) {
+    const snapshot = await this.snapshot(tx, now, claim);
+    return (demand: NodeCapacity) => snapshot.ordered.find((id) => {
+      const remaining = snapshot.live.find((node) => node.id === id)!;
+      const allocation = { ...snapshot.used.get(id)! };
+      add(allocation, demand, claim.currentPlan);
+      return dimensions.every((key) => allocation[key] <= remaining[key]);
+    });
+  }
+
+  /** How many more active free-plan instances fit on currently schedulable nodes, without reserving any. */
+  async freeHeadroom(tx: Prisma.TransactionClient, now: Date, limit = Number.MAX_SAFE_INTEGER): Promise<number> {
+    if (limit <= 0) return 0;
+    const snapshot = await this.snapshot(tx, now);
+    if (!snapshot.freePlan) return 0;
+    const demand = snapshot.freePlan;
+    let total = 0;
+    for (const id of snapshot.ordered) {
+      const node = snapshot.live.find((candidate) => candidate.id === id)!;
+      const used = snapshot.used.get(id)!;
+      let fits = Number.POSITIVE_INFINITY;
+      for (const key of dimensions) {
+        if (demand[key] > 0) fits = Math.min(fits, Math.floor((node[key] - used[key]) / demand[key]));
+      }
+      if (Number.isFinite(fits) && fits > 0) total += fits;
+      if (total >= limit) return limit;
+    }
+    return Math.min(total, limit);
+  }
+
+  private async snapshot(tx: Prisma.TransactionClient, now: Date, claim: Reservation = {}): Promise<Snapshot> {
     const live = this.reachable().filter(({ id }) => !claim.fixedNodeId || id === claim.fixedNodeId);
     const needsCordonCheck = claim.fixedNodeId === undefined;
     const regionFilter = claim.regions?.length ? { region: { in: [...claim.regions] } } : {};
@@ -52,7 +89,7 @@ export class NodeScheduler {
       select: { id: true }, orderBy: { name: 'asc' },
     });
     const ids = candidates.map(({ id }) => id);
-    if (!ids.length) return (_demand: NodeCapacity) => undefined;
+    if (!ids.length) return { live, ordered: [], used: new Map(), freePlan: null };
     const [instances, retired, purchases, invitations, freePlan] = await Promise.all([
       tx.instance.findMany({
         where: { OR: [{ nodeId: { in: ids } }, { recoveryNodeId: { in: ids } }], status: { not: 'DELETED' } },
@@ -100,11 +137,6 @@ export class NodeScheduler {
     }
     const ordered = claim.preferredNodeId && ids.includes(claim.preferredNodeId)
       ? [claim.preferredNodeId, ...ids.filter((id) => id !== claim.preferredNodeId)] : ids;
-    return (demand: NodeCapacity) => ordered.find((id) => {
-      const remaining = live.find((node) => node.id === id)!;
-      const allocation = { ...used.get(id)! };
-      add(allocation, demand, claim.currentPlan);
-      return dimensions.every((key) => allocation[key] <= remaining[key]);
-    });
+    return { live, ordered, used, freePlan };
   }
 }
