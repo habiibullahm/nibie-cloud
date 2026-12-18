@@ -81,7 +81,9 @@ export class Reconciler {
       maxRecoveryAttempts: 3,
       unhealthyThreshold: 3,
       pollIntervalMs: 500,
-      healthTimeoutMs: 15_000,
+      // The official Hermes image needs 45-77s to become ready after a (re)start (canary 2026-12-17);
+      // 15s fired before the gateway answered and exhausted recovery attempts on healthy containers.
+      healthTimeoutMs: 120_000,
       stabilityWindowMs: 5 * 60_000,
       staleTransitionMs: 5 * 60_000,
       leaseTtlMs: 60_000,
