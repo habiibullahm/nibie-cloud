@@ -1,7 +1,7 @@
 import type { TrialNoticeKind } from '../instances/free-trial.js';
 import type { NoticeKind } from './lifecycle.js';
 
-export type EmailKind = NoticeKind | TrialNoticeKind | 'payment_received' | 'topup_received' | 'ai_low_balance';
+export type EmailKind = NoticeKind | TrialNoticeKind | 'payment_received' | 'topup_received' | 'ai_low_balance' | 'instance_ready' | 'upgrade_completed';
 
 /** The cheapest way to continue after the trial, from the plan table: the first-month price when a promo is live, else the monthly price. */
 export interface TrialOffer { planName: string; firstIdr: number; monthlyIdr: number }
@@ -15,6 +15,8 @@ export interface EmailContext {
   offer?: TrialOffer | null;
   /** End of the paid period (for `payment_received`, the new end). */
   periodEnd: Date | null;
+  /** Plan the instance is on after a payment or upgrade; shown in payment/upgrade mail when known. */
+  planName?: string | null;
   graceEndsAt?: Date | null;
   retentionEndsAt?: Date | null;
   amountIdr?: number;
@@ -58,10 +60,37 @@ function copyFor(kind: EmailKind, c: EmailContext): Copy {
         subject: 'Pembayaran diterima - Nibie Cloud', heading: 'Pembayaran diterima', tag: 'TAGIHAN',
         paragraphs: [
           `Terima kasih. Pembayaran${c.amountIdr ? ` sebesar ${fmtIdr(c.amountIdr)}` : ''} untuk instance "${name}" sudah kami terima.`,
-          `Instance Anda aktif sampai ${end}.`,
+          `Instance Anda${c.planName ? ` dengan paket ${c.planName}` : ''} aktif sampai ${end}.`,
         ],
         button: 'Buka dashboard',
       };
+    case 'upgrade_completed':
+      return {
+        subject: 'Upgrade paket berhasil - Nibie Cloud', heading: 'Upgrade paket berhasil', tag: 'TAGIHAN',
+        paragraphs: [
+          `Terima kasih. Pembayaran${c.amountIdr ? ` sebesar ${fmtIdr(c.amountIdr)}` : ''} untuk upgrade instance "${name}" ke paket ${c.planName ?? 'berbayar'} sudah kami terima.`,
+          `Instance Anda sekarang memakai paket ${c.planName ?? 'berbayar'} sampai ${end}. Perubahan sumber daya diterapkan otomatis.`,
+          'Jika instance sedang berhenti, jalankan kembali dari dashboard. Data dan pengaturan Anda tetap sama.',
+        ],
+        button: 'Buka di dashboard',
+      };
+    case 'instance_ready': {
+      const trial = c.trialEndsAt && c.dataUntil
+        ? [
+            `Uji coba gratis instance "${name}" berjalan sampai ${fmtDate(c.trialEndsAt)}. Setelah itu instance dihentikan.`,
+            `Data Anda tetap kami simpan sampai ${fmtDate(c.dataUntil)}, lalu dihapus permanen.`,
+            ...offerLines(c.offer),
+          ]
+        : [
+            `Instance "${name}" sudah aktif dan siap dipakai.`,
+            'Buka dashboard untuk melihat detail dan menghubungkan Telegram atau provider AI.',
+          ];
+      return {
+        subject: 'Instance Hermes Anda sudah aktif - Nibie Cloud', heading: 'Instance Hermes Anda sudah aktif', tag: 'INSTANCE',
+        paragraphs: trial,
+        button: 'Buka instance di dashboard',
+      };
+    }
     case 'topup_received':
       return {
         subject: 'Top-up saldo diterima - Nibie Cloud', heading: 'Top-up saldo diterima', tag: 'TAGIHAN',

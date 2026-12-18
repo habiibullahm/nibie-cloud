@@ -45,6 +45,7 @@ model Tenant {
   /// Set when the account first created a free instance under the free trial. One trial per account: it is never cleared,
   /// also not when the instance is deleted.
   freeTrialUsedAt   DateTime?       @db.Timestamptz(3)
+  customerNotifications CustomerNotification[]
 }
 
 /// Customer identity. `id` is the Supabase Auth user id (the token's `sub`); it is not generated here.
@@ -156,6 +157,7 @@ model Instance {
   subscription Subscription?
   tickets      SupportTicket[]
   trialNotices TrialNotice[]
+  customerNotifications CustomerNotification[]
   mobileAccess MobileAccess?
 
   @@unique([tenantId, idempotencyKey])
@@ -305,6 +307,7 @@ model Subscription {
   reservedNode RuntimeNode? @relation(fields: [reservedNodeId], references: [id], onDelete: Restrict)
   payments Payment[]
   notices  BillingNotice[]
+  customerNotifications CustomerNotification[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId])
@@ -398,6 +401,37 @@ model TrialNotice {
   instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
 
   @@unique([instanceId, kind])
+}
+
+/// Durable outbox and delivery history for transactional customer email that is not tied to a single trial/period
+/// reminder: instance activation, payment/upgrade receipts and top-up receipts. `dedupeKey` is the idempotency key
+/// (e.g. `payment:<id>`); rows move PENDING -> SENDING -> SENT, or back to PENDING on a failed attempt until the
+/// attempts cap, then FAILED. The context holds only non-secret values needed to render the mail (dates/amounts).
+model CustomerNotification {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @db.Uuid
+  instanceId     String?   @db.Uuid
+  subscriptionId String?   @db.Uuid
+  kind           String
+  dedupeKey      String    @unique
+  recipient      String
+  context        Json?
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  lastAttemptAt  DateTime? @db.Timestamptz(3)
+  sentAt         DateTime? @db.Timestamptz(3)
+  messageId      String?
+  lastError      String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  instance     Instance?     @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt])
+  @@index([instanceId, createdAt])
+  @@index([status, lastAttemptAt])
 }
 
 enum MobileAccessStatus {

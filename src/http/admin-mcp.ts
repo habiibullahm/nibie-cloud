@@ -54,7 +54,7 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
     inputSchema: { ...page, q: z.string().max(254).optional() },
     annotations: ro,
   }, (a) => call('GET', `/customers${query(a, ['limit', 'cursor', 'q'])}`));
-  server.registerTool('get_customer', { description: 'One customer with members, instances, subscriptions, payments and wallet (saldo, IDR) with its latest entries.', inputSchema: { tenantId: z.string().uuid() }, annotations: ro },
+  server.registerTool('get_customer', { description: 'One customer with members, instances, subscriptions, payments, wallet (saldo, IDR) with its latest entries, and recent notification history.', inputSchema: { tenantId: z.string().uuid() }, annotations: ro },
     (a) => call('GET', `/customers/${encodeURIComponent(a.tenantId)}`));
   server.registerTool('adjust_wallet', {
     description: 'Add to (positive) or take from (negative) a customer\'s wallet balance, in whole IDR, at most 2,000,000 either way. A debit cannot go below zero; a credit cannot exceed the wallet cap. Only when WALLET_ENABLED is on. Not reversible except by another adjustment. Changes data: confirm with the human first.',
@@ -71,7 +71,7 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
     inputSchema: { ...page, status: z.enum(['PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'ACTIVE', 'DEGRADED', 'STOPPING', 'STOPPED', 'FAILED', 'DELETING', 'DELETED']).optional() },
     annotations: ro,
   }, (a) => call('GET', `/instances${query(a, ['limit', 'cursor', 'status'])}`));
-  server.registerTool('get_instance', { description: 'One instance with its trial expiry (trialEndsAt, trialDataUntil, trialNotices) and recent events.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
+  server.registerTool('get_instance', { description: 'One instance with its trial expiry (trialEndsAt, trialDataUntil, trialNotices), recent events and notification history.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
     (a) => call('GET', `/instances/${encodeURIComponent(a.instanceId)}`));
   server.registerTool('list_subscriptions', { description: 'Subscriptions, newest first, including autoRenew and currentPeriodEnd.', inputSchema: page, annotations: ro },
     (a) => call('GET', `/subscriptions${query(a, ['limit', 'cursor'])}`));

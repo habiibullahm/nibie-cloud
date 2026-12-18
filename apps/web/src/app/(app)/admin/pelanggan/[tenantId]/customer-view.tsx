@@ -11,6 +11,7 @@ import {
   formatDateTimeId,
   formatIdr,
   instanceStatusId,
+  notificationStatusId,
   paymentPurposeId,
   paymentStatusId,
   subscriptionStatusId,
@@ -23,7 +24,8 @@ export function AdminCustomerView({ tenantId }: { tenantId: string }) {
 
   if (q.isPending || q.error) return <QueryFallback what="pelanggan" queries={[q]} />
 
-  const { customer, instances, subscriptions, payments, wallet } = q.data!
+  const { customer, instances, subscriptions, payments, wallet, notifications } = q.data!
+  const history = notifications ?? []
 
   return (
     <div className="grid gap-8">
@@ -89,6 +91,32 @@ export function AdminCustomerView({ tenantId }: { tenantId: string }) {
                 </span>
                 <span className="type-mono text-muted-foreground">
                   {s.currentPeriodEnd ? `sampai ${formatDateTimeId(s.currentPeriodEnd)}` : "belum aktif"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="grid gap-3">
+        <h2 className="type-label text-foreground">Notifikasi ({history.length})</h2>
+        {history.length === 0 ? (
+          <p className="text-muted-foreground">Belum ada notifikasi.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {history.map((n) => (
+              <li key={`${n.source}-${n.id}`} className="flex flex-wrap items-baseline justify-between gap-3 rounded-sm border px-4 py-3">
+                <span className="flex flex-wrap items-baseline gap-3">
+                  <span className="type-mono text-muted-foreground">{formatDateTimeId(n.sentAt ?? n.createdAt)}</span>
+                  <span className="type-label">{n.kind}</span>
+                  <span className="text-muted-foreground">
+                    {notificationStatusId(n.status)}
+                    {n.attempts ? ` - ${n.attempts} percobaan` : ""}
+                    {n.lastError ? ` - ${n.lastError}` : ""}
+                  </span>
+                </span>
+                <span className="type-mono text-muted-foreground">
+                  {n.instanceName ?? n.recipient ?? "Tanpa instance"}
                 </span>
               </li>
             ))}

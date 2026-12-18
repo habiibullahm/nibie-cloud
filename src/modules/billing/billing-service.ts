@@ -7,7 +7,8 @@ import { isUuid } from '../../shared/uuid.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
 import { heldCapacity, isEndedTrial } from '../instances/free-trial.js';
 import { validateName } from '../instances/instance-service.js';
-import { renderEmail, type EmailKind, type TrialOffer } from './email-templates.js';
+import { renderEmail, type EmailKind, type EmailContext, type TrialOffer } from './email-templates.js';
+import { cheapestOffer } from '../instances/trial-tick.js';
 import { periodAfterPayment } from './lifecycle.js';
 import type { Mailer } from './mailer.js';
 import { canChangePlan, quotePlanChange, type PlanTerms } from './plan-change.js';
@@ -117,6 +118,8 @@ const none = async (): Promise<void> => undefined;
 
 /** Auto-renew charges the wallet at most this long before the paid period ends. */
 const AUTO_RENEW_WINDOW_MS = 86_400_000;
+/** Failed outbox attempts stop after this many tries (the row stays visible as FAILED for an operator). */
+const MAX_NOTIFICATION_ATTEMPTS = 12;
 
 const newOrderId = (): string => `nc-${randomUUID().replaceAll('-', '')}`;
 
@@ -587,7 +590,21 @@ export class BillingService {
       if (marked.count === 0) return finish('already_paid');
       const { balanceIdr } = await moveWallet(tx, { tenantId: topup.tenantId, amountIdr: topup.amountIdr, kind: 'TOPUP', refId: topup.id, note: 'Top-up QRIS' });
       await issueInvoice(tx, { tenantId: topup.tenantId, kind: 'TOPUP', amountIdr: topup.amountIdr, paidAt, walletTopupId: topup.id });
-      return { ...(await finish('topped_up')), topup: { tenantId: topup.tenantId, amountIdr: topup.amountIdr, balanceIdr } };
+      const recipient = await this.ownerEmailIn(tx, topup.tenantId);
+      if (recipient) {
+        await tx.customerNotification.upsert({
+          where: { dedupeKey: `topup:${topup.id}` },
+          create: {
+            tenantId: topup.tenantId,
+            kind: 'topup_received',
+            dedupeKey: `topup:${topup.id}`,
+            recipient,
+            context: { periodEnd: null, amountIdr: topup.amountIdr, balanceIdr, dashboardPath: '/dashboard/billing' },
+          },
+          update: {},
+        });
+      }
+      return { ...(await finish('topped_up')), topup: { topupId: topup.id, tenantId: topup.tenantId, amountIdr: topup.amountIdr, balanceIdr } };
     }
     if (c.amountIdr !== payment.amountIdr) return finish('amount_mismatch');
 
@@ -688,9 +705,31 @@ export class BillingService {
           update: {},
         });
       }
+      const recipient = await this.ownerEmailIn(tx, sub.tenantId);
+      if (recipient) {
+        await tx.customerNotification.upsert({
+          where: { dedupeKey: `payment:${payment.id}` },
+          create: {
+            tenantId: sub.tenantId,
+            instanceId: sub.instanceId,
+            subscriptionId: sub.id,
+            kind: 'upgrade_completed',
+            dedupeKey: `payment:${payment.id}`,
+            recipient,
+            context: {
+              instanceName: sub.intendedName,
+              planName: targetPlan?.name ?? sub.plan.name,
+              periodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+              amountIdr: payment.amountIdr,
+            },
+          },
+          update: {},
+        });
+      }
       return {
         outcome: 'activated',
         activation: {
+          paymentId: payment.id,
           subscriptionId: sub.id, tenantId: sub.tenantId, wasSuspended: false, instanceId: sub.instanceId,
           periodEnd: sub.currentPeriodEnd, amountIdr: payment.amountIdr,
         },
@@ -718,9 +757,34 @@ export class BillingService {
         ...(sub.status === 'SUSPENDED' ? { restartPending: true } : {}),
       },
     });
+    // A subscription created by `upgrade()` already points at the free instance; a new purchase gets its instance after
+    // this transaction, so the receipt is `payment_received` there and the delivery resolves the instance link later.
+    const isUpgrade = payment.purpose === 'NEW' && sub.instanceId !== null;
+    const recipient = await this.ownerEmailIn(tx, sub.tenantId);
+    if (recipient) {
+      await tx.customerNotification.upsert({
+        where: { dedupeKey: `payment:${payment.id}` },
+        create: {
+          tenantId: sub.tenantId,
+          instanceId: sub.instanceId,
+          subscriptionId: sub.id,
+          kind: isUpgrade ? 'upgrade_completed' : 'payment_received',
+          dedupeKey: `payment:${payment.id}`,
+          recipient,
+          context: {
+            instanceName: sub.intendedName,
+            planName: sub.plan.name,
+            periodEnd: end.toISOString(),
+            amountIdr: payment.amountIdr,
+          },
+        },
+        update: {},
+      });
+    }
     return {
       outcome: 'activated',
       activation: {
+        paymentId: payment.id,
         subscriptionId: sub.id, tenantId: sub.tenantId, wasSuspended: sub.status === 'SUSPENDED', instanceId: sub.instanceId,
         periodEnd: end, amountIdr: payment.amountIdr,
       },
@@ -837,11 +901,11 @@ export class BillingService {
       // Nothing is lost: the subscription is paid and the billing tick repairs a missing or stopped instance.
       this.d.logger.error({ subscriptionId: a.subscriptionId, errName: (e as Error).name }, 'post-payment instance action failed; the billing tick will retry');
     }
-    await this.sendEmail(a.tenantId, 'payment_received', { subscriptionId: a.subscriptionId, periodEnd: a.periodEnd, amountIdr: a.amountIdr });
+    await this.deliverNotificationByKey(`payment:${a.paymentId}`);
   }
 
   private async afterTopup(t: TopupCredit): Promise<void> {
-    await this.sendEmail(t.tenantId, 'topup_received', { periodEnd: null, amountIdr: t.amountIdr, balanceIdr: t.balanceIdr, dashboardPath: '/dashboard/billing' });
+    await this.deliverNotificationByKey(`topup:${t.topupId}`);
   }
 
   /** Starts the kept instance of a subscription that was reinstated after suspension, then clears the flag. */
@@ -936,8 +1000,160 @@ export class BillingService {
 
   /** Owner's address for a tenant, or null. Only used to address billing mail. */
   async ownerEmail(tenantId: string): Promise<string | null> {
-    const m = await this.d.prisma.tenantMember.findFirst({ where: { tenantId, role: 'OWNER' }, include: { user: true } });
+    return this.ownerEmailIn(this.d.prisma, tenantId);
+  }
+
+  private async ownerEmailIn(db: PrismaClient | Prisma.TransactionClient, tenantId: string): Promise<string | null> {
+    const m = await db.tenantMember.findFirst({ where: { tenantId, role: 'OWNER' }, include: { user: true } });
     return m?.user.email ?? null;
+  }
+
+  /**
+   * Queues the welcome/activation mail for a newly provisioned free instance inside the same transaction that
+   * activates it. Paid purchases are covered by the payment/upgrade receipt instead. Idempotent per instance.
+   */
+  async enqueueInstanceReady(
+    tx: Prisma.TransactionClient,
+    info: { id: string; tenantId: string; name: string; trialEndsAt: Date | null; trialDataUntil: Date | null; plan: Pick<Plan, 'monthlyPriceIdr'> },
+  ): Promise<string | null> {
+    if (info.plan.monthlyPriceIdr !== null) return null;
+    const recipient = await this.ownerEmailIn(tx, info.tenantId);
+    if (!recipient) {
+      this.d.logger.warn({ instanceId: info.id }, 'instance activation email skipped: tenant has no owner email');
+      return null;
+    }
+    let offer: TrialOffer | null = null;
+    if (info.trialEndsAt) {
+      try {
+        offer = await cheapestOffer(tx, this.now());
+      } catch (e) {
+        this.d.logger.warn({ errName: (e as Error).name }, 'trial offer could not be read for activation email; the mail names no price');
+      }
+    }
+    const row = await tx.customerNotification.upsert({
+      where: { dedupeKey: `instance_ready:${info.id}` },
+      create: {
+        tenantId: info.tenantId,
+        instanceId: info.id,
+        kind: 'instance_ready',
+        dedupeKey: `instance_ready:${info.id}`,
+        recipient,
+        context: {
+          instanceName: info.name,
+          trialEndsAt: info.trialEndsAt?.toISOString() ?? null,
+          dataUntil: info.trialDataUntil?.toISOString() ?? null,
+          offer: offer ? { planName: offer.planName, firstIdr: offer.firstIdr, monthlyIdr: offer.monthlyIdr } : null,
+          dashboardPath: `/dashboard/instances/${info.id}`,
+        },
+      },
+      update: {},
+      select: { id: true },
+    });
+    return row.id;
+  }
+
+  /** Attempts to deliver one queued notification by its unique dedupe key (e.g. `payment:<id>`). */
+  async deliverNotificationByKey(dedupeKey: string): Promise<boolean> {
+    const row = await this.d.prisma.customerNotification.findUnique({ where: { dedupeKey }, select: { id: true } });
+    return row ? this.deliverNotificationById(row.id) : false;
+  }
+
+  /**
+   * Delivers one queued notification if it is PENDING. SMTP acceptance moves it to SENT with sentAt/messageId; a
+   * failure keeps it PENDING for the billing tick with a safe error class only, until the attempts cap marks it FAILED.
+   */
+  async deliverNotificationById(id: string): Promise<boolean> {
+    const row = await this.d.prisma.customerNotification.findUnique({ where: { id } });
+    if (!row) return false;
+    if (row.status === 'SENT') return true;
+    if (row.status !== 'PENDING') return false;
+    if (!this.d.mailer.enabled) {
+      this.d.logger.warn({ kind: row.kind, notificationId: row.id }, 'mail is not configured; customer notification deferred');
+      return false;
+    }
+    const now = new Date(this.now());
+    const claimed = await this.d.prisma.customerNotification.updateMany({
+      where: { id: row.id, status: 'PENDING' },
+      data: { status: 'SENDING', attempts: { increment: 1 }, lastAttemptAt: now },
+    });
+    if (claimed.count === 0) return false;
+    try {
+      const msg = await this.renderNotification(row);
+      let messageId: string | null = null;
+      await this.d.mailer.send({ to: row.recipient, ...msg, onAccepted: (info) => { messageId = info.messageId; } });
+      await this.d.prisma.customerNotification.update({
+        where: { id: row.id },
+        data: { status: 'SENT', sentAt: new Date(this.now()), messageId, lastError: null },
+      });
+      return true;
+    } catch (e) {
+      const attempts = row.attempts + 1;
+      const failed = attempts >= MAX_NOTIFICATION_ATTEMPTS;
+      await this.d.prisma.customerNotification.updateMany({
+        where: { id: row.id, status: 'SENDING' },
+        data: { status: failed ? 'FAILED' : 'PENDING', lastError: this.notificationError(e) },
+      }).catch(() => undefined);
+      this.d.logger.warn(
+        { kind: row.kind, notificationId: row.id, attempt: attempts, failed, errName: (e as Error).name },
+        'customer notification not sent',
+      );
+      return false;
+    }
+  }
+
+  private notificationError(e: unknown): string {
+    const name = e instanceof Error ? e.name : 'Error';
+    return name.slice(0, 60);
+  }
+
+  private async renderNotification(row: {
+    kind: string;
+    tenantId: string;
+    instanceId: string | null;
+    subscriptionId: string | null;
+    recipient: string;
+    context: Prisma.JsonValue | null;
+  }) {
+    const stored = (row.context && typeof row.context === 'object' ? row.context : {}) as Record<string, unknown>;
+    const date = (key: string): Date | null => {
+      const raw = stored[key];
+      if (typeof raw !== 'string') return null;
+      const d = new Date(raw);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const sub = row.subscriptionId
+      ? await this.d.prisma.subscription.findUnique({ where: { id: row.subscriptionId }, select: { intendedName: true, instanceId: true } })
+      : null;
+    const inst = row.instanceId
+      ? await this.d.prisma.instance.findUnique({ where: { id: row.instanceId }, select: { name: true } })
+      : null;
+    const instanceName = typeof stored.instanceName === 'string' ? stored.instanceName : sub?.intendedName ?? inst?.name ?? '';
+    const dashboardPath = typeof stored.dashboardPath === 'string'
+      ? stored.dashboardPath
+      : sub?.instanceId
+        ? `/dashboard/instances/${sub.instanceId}/billing`
+        : row.instanceId
+          ? `/dashboard/instances/${row.instanceId}/billing`
+          : '/dashboard/instances';
+    const rawOffer = stored.offer && typeof stored.offer === 'object' ? stored.offer as Record<string, unknown> : null;
+    const offer: TrialOffer | null = rawOffer
+      && typeof rawOffer.planName === 'string'
+      && typeof rawOffer.firstIdr === 'number'
+      && typeof rawOffer.monthlyIdr === 'number'
+      ? { planName: rawOffer.planName, firstIdr: rawOffer.firstIdr, monthlyIdr: rawOffer.monthlyIdr }
+      : null;
+    const ctx: EmailContext = {
+      instanceName,
+      planName: typeof stored.planName === 'string' ? stored.planName : undefined,
+      periodEnd: date('periodEnd'),
+      ...(date('trialEndsAt') ? { trialEndsAt: date('trialEndsAt') } : {}),
+      ...(date('dataUntil') ? { dataUntil: date('dataUntil') } : {}),
+      offer,
+      ...(typeof stored.amountIdr === 'number' ? { amountIdr: stored.amountIdr } : {}),
+      ...(typeof stored.balanceIdr === 'number' ? { balanceIdr: stored.balanceIdr } : {}),
+      dashboardUrl: `${this.d.dashboardOrigin}${dashboardPath}`,
+    };
+    return renderEmail(row.kind as EmailKind, ctx);
   }
 
   /** Sends one email; failure is logged and returned as false, never thrown into a payment path. */
@@ -951,7 +1167,8 @@ export class BillingService {
       instanceId?: string;
       periodEnd: Date | null; graceEndsAt?: Date | null; retentionEndsAt?: Date | null; amountIdr?: number; balanceIdr?: number;
       trialEndsAt?: Date | null; dataUntil?: Date | null; offer?: TrialOffer | null;
-      /** Dashboard page the button opens. Default: the instance list. */
+      planName?: string | null;
+      /** Dashboard page the button opens. Default: the instance's billing page (or the instance list without one). */
       dashboardPath?: string;
     },
   ): Promise<boolean> {
@@ -963,19 +1180,21 @@ export class BillingService {
       const to = await this.ownerEmail(tenantId);
       if (!to) return false;
       const sub = ctx.subscriptionId
-        ? await this.d.prisma.subscription.findUnique({ where: { id: ctx.subscriptionId }, select: { intendedName: true } })
+        ? await this.d.prisma.subscription.findUnique({ where: { id: ctx.subscriptionId }, select: { intendedName: true, instanceId: true } })
         : null;
       const inst = !sub && ctx.instanceId
         ? await this.d.prisma.instance.findFirst({ where: { id: ctx.instanceId, tenantId }, select: { name: true } })
         : null;
+      const defaultPath = sub?.instanceId ? `/dashboard/instances/${sub.instanceId}/billing` : '/dashboard/instances';
       const msg = renderEmail(kind, {
         instanceName: sub?.intendedName ?? inst?.name ?? '', periodEnd: ctx.periodEnd, graceEndsAt: ctx.graceEndsAt, retentionEndsAt: ctx.retentionEndsAt,
+        ...(ctx.planName !== undefined ? { planName: ctx.planName } : {}),
         ...(ctx.trialEndsAt !== undefined ? { trialEndsAt: ctx.trialEndsAt } : {}),
         ...(ctx.dataUntil !== undefined ? { dataUntil: ctx.dataUntil } : {}),
         ...(ctx.offer !== undefined ? { offer: ctx.offer } : {}),
         ...(ctx.amountIdr !== undefined ? { amountIdr: ctx.amountIdr } : {}),
         ...(ctx.balanceIdr !== undefined ? { balanceIdr: ctx.balanceIdr } : {}),
-        dashboardUrl: `${this.d.dashboardOrigin}${ctx.dashboardPath ?? '/dashboard/instances'}`,
+        dashboardUrl: `${this.d.dashboardOrigin}${ctx.dashboardPath ?? defaultPath}`,
       });
       await this.d.mailer.send({ to, ...msg });
       return true;
@@ -1078,12 +1297,14 @@ export class BillingService {
 
 /** A top-up the webhook just credited, for its receipt email. */
 interface TopupCredit {
+  topupId: string;
   tenantId: string;
   amountIdr: number;
   balanceIdr: number;
 }
 
 interface Activation {
+  paymentId: string;
   subscriptionId: string;
   tenantId: string;
   wasSuspended: boolean;

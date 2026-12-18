@@ -97,9 +97,17 @@ const PROVIDER_KIND: Record<string, string> = {
   BYOK: "Kunci sendiri",
 }
 
+const NOTIFICATION_STATUS: Record<string, string> = {
+  SENT: "Terkirim",
+  PENDING: "Menunggu",
+  SENDING: "Sedang dikirim",
+  FAILED: "Gagal",
+}
+
 export const instanceStatusId = (s: string): string => INSTANCE_STATUS[s] ?? s
 export const subscriptionStatusId = (s: string): string => SUBSCRIPTION_STATUS[s] ?? s
 export const paymentStatusId = (s: string): string => PAYMENT_STATUS[s] ?? s
 export const paymentPurposeId = (s: string): string => PAYMENT_PURPOSE[s] ?? s
 export const integrationStatusId = (s: string): string => INTEGRATION_STATUS[s] ?? s
 export const providerKindId = (s: string): string => PROVIDER_KIND[s] ?? s
+export const notificationStatusId = (s: string): string => NOTIFICATION_STATUS[s] ?? s

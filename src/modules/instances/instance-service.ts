@@ -84,6 +84,16 @@ export interface InstanceServiceDeps {
   paidNodeRegions?: readonly string[];
   /** `FREE_RETENTION_DAYS`: shown to the customer as the date a stopped trial's data is deleted. Default 14. */
   freeRetentionDays?: number;
+  /**
+   * Outbox enqueue for the first successful provisioning (inside the ACTIVE transaction). Returns the queued
+   * notification id, or null when none was queued (e.g. a paid instance covered by its payment receipt).
+   */
+  onInstanceActive?: (
+    tx: Prisma.TransactionClient,
+    info: { id: string; tenantId: string; name: string; trialEndsAt: Date | null; trialDataUntil: Date | null; plan: Plan },
+  ) => Promise<string | null>;
+  /** Best-effort immediate delivery after the ACTIVE transaction commits; pending rows are retried by the billing tick. */
+  deliverInstanceNotification?: (notificationId: string) => Promise<unknown>;
 }
 
 class HealthTimeout extends Error {}
@@ -166,6 +176,8 @@ export class InstanceService {
   private readonly localNodeId?: string;
   private readonly paidNodeRegions?: readonly string[];
   private readonly freeRetentionDays: number;
+  private readonly onInstanceActive?: InstanceServiceDeps['onInstanceActive'];
+  private readonly deliverInstanceNotification?: InstanceServiceDeps['deliverInstanceNotification'];
 
   constructor(deps: InstanceServiceDeps) {
     assertPinnedImage(deps.image, { production: deps.production });
@@ -193,6 +205,8 @@ export class InstanceService {
     this.localNodeId = deps.localNodeId;
     this.paidNodeRegions = deps.paidNodeRegions;
     this.freeRetentionDays = deps.freeRetentionDays ?? DEFAULT_FREE_RETENTION_DAYS;
+    this.onInstanceActive = deps.onInstanceActive;
+    this.deliverInstanceNotification = deps.deliverInstanceNotification;
   }
 
   /** The customer-facing shape of an instance, with the trial dates this deployment's retention gives. */
@@ -487,10 +501,24 @@ export class InstanceService {
       await this.runtime.start(inst.id);
       await this.waitHealthy(inst.id);
       const port = (await this.runtime.inspect(inst.id)).hostPort;
+      const activationNotification: { id: string | null } = { id: null };
       await transition(this.prisma, {
         id: inst.id, from: 'STARTING', to: 'ACTIVE', owner, eventType: 'instance.active', message: 'Instance is active',
         data: { hostPort: port, lastHealthAt: new Date(), ...RESET_RECOVERY },
+        ...(this.onInstanceActive ? {
+          after: async (tx) => {
+            activationNotification.id = await this.onInstanceActive!(tx, {
+              id: inst.id, tenantId: inst.tenantId, name: inst.name, trialEndsAt: inst.trialEndsAt,
+              trialDataUntil: inst.trialEndsAt ? trialDataUntil(inst.trialEndsAt, this.freeRetentionDays) : null, plan,
+            });
+          },
+        } : {}),
       });
+      if (activationNotification.id && this.deliverInstanceNotification) {
+        await this.deliverInstanceNotification(activationNotification.id).catch((e) => {
+          this.logger.warn({ instanceId: inst.id, errName: (e as Error).name }, 'activation notification delivery failed; retried by the tick');
+        });
+      }
     } catch (e) {
       const reason =
         e instanceof RuntimeUnavailableError ? 'runtime_unavailable'

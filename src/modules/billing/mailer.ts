@@ -10,6 +10,11 @@ export interface MailMessage {
   html?: string;
   /** Where a reply goes. A monitored address shows Gmail a person stands behind the mail; `noreply@` alone looks like bulk. */
   replyTo?: string;
+  /**
+   * Optional delivery hook carrying SMTP acceptance info (the provider message id when present). Not sent to the
+   * transport; callers use it to record delivery evidence without changing the Mailer's success contract.
+   */
+  onAccepted?: (info: { messageId: string | null }) => void;
 }
 
 export interface Mailer {
@@ -41,11 +46,23 @@ export function createMailer(mail: Config['mail'], logger: Logger, transportFact
   return {
     enabled: true,
     async send(m) {
+      const { onAccepted, ...content } = m;
+      let info: unknown;
       try {
-        await transport.sendMail({ from: { name: MAIL_FROM_NAME, address: mail.from }, to: m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}) });
+        info = await transport.sendMail({ from: { name: MAIL_FROM_NAME, address: mail.from }, to: content.to, subject: content.subject, text: content.text, ...(content.html ? { html: content.html } : {}), ...(content.replyTo ? { replyTo: content.replyTo } : {}) });
       } catch (e) {
         logger.warn({ errName: (e as Error).name }, 'email send failed');
         throw new MailSendError();
+      }
+      const result = (info ?? {}) as { accepted?: unknown[]; rejected?: unknown[]; messageId?: unknown };
+      if ((Array.isArray(result.accepted) && result.accepted.length === 0) || (Array.isArray(result.rejected) && result.rejected.length > 0)) {
+        logger.warn({ rejected: Array.isArray(result.rejected) ? result.rejected.length : 0 }, 'email rejected by SMTP');
+        throw new MailSendError();
+      }
+      try {
+        onAccepted?.({ messageId: typeof result.messageId === 'string' ? result.messageId : null });
+      } catch {
+        // A caller's bookkeeping hook must never turn an accepted SMTP send into a failed delivery/retry.
       }
     },
   };

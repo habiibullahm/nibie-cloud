@@ -14,6 +14,7 @@ import {
   formatDateTimeId,
   instanceStatusId,
   integrationStatusId,
+  notificationStatusId,
   providerKindId,
 } from "@/lib/admin-format"
 import { formatCpu, formatMb } from "@/lib/format"
@@ -24,8 +25,9 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
 
   if (q.isPending || q.error) return <QueryFallback what="instance" queries={[q]} />
 
-  const { instance, events } = q.data!
+  const { instance, events, notifications } = q.data!
   const i = instance
+  const history = notifications ?? []
 
   return (
     <div className="grid gap-8">
@@ -132,6 +134,30 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
           </Card>
         </div>
       </div>
+
+      <section className="grid gap-3">
+        <h2 className="type-label text-foreground">Notifikasi ({history.length})</h2>
+        {history.length === 0 ? (
+          <p className="text-muted-foreground">Belum ada notifikasi.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {history.map((n) => (
+              <li key={`${n.source}-${n.id}`} className="flex flex-wrap items-baseline justify-between gap-3 rounded-sm border px-4 py-3">
+                <span className="flex flex-wrap items-baseline gap-3">
+                  <span className="type-mono text-muted-foreground">{formatDateTimeId(n.sentAt ?? n.createdAt)}</span>
+                  <span className="type-label">{n.kind}</span>
+                  <span className="text-muted-foreground">
+                    {notificationStatusId(n.status)}
+                    {n.attempts ? ` - ${n.attempts} percobaan` : ""}
+                    {n.lastError ? ` - ${n.lastError}` : ""}
+                  </span>
+                </span>
+                {n.recipient ? <span className="type-mono text-muted-foreground">{n.recipient}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="grid gap-3">
         <h2 className="type-label text-foreground">Riwayat kejadian ({events.length})</h2>

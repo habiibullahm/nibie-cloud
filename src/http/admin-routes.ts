@@ -20,6 +20,7 @@ import { notifyCustomer } from './support-routes.js';
 import { maskIp } from '../shared/ip.js';
 import { AppError, AuthUnavailableError, ForbiddenError, NotFoundError, QueueUnavailableError, UnauthorizedError } from '../shared/errors.js';
 import { registerAdminMcp } from './admin-mcp.js';
+import { listNotificationHistory } from '../modules/admin/notification-history.js';
 import { ADJUST_MAX_IDR, assertUnderCap, lockWallet, moveWallet, readWallet } from '../modules/billing/wallet.js';
 import { rateBody, type AiAccountService } from '../modules/nibierouter/ai-account.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
@@ -374,7 +375,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       if (!tenant) throw new NotFoundError('Customer not found');
-      const [instances, subscriptions, payments, wallet] = await Promise.all([
+      const [instances, subscriptions, payments, wallet, notifications] = await Promise.all([
         prisma.instance.findMany({
           where: { tenantId, deletedAt: null },
           orderBy: { createdAt: 'desc' },
@@ -403,6 +404,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           },
         }),
         readWallet(prisma, tenantId),
+        listNotificationHistory(prisma, { tenantId }, 100),
       ]);
       return {
         customer: {
@@ -417,6 +419,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         subscriptions,
         payments,
         wallet,
+        notifications,
       };
     });
 
@@ -498,12 +501,15 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       if (!instance) throw new NotFoundError('Instance not found');
-      const events = await prisma.instanceEvent.findMany({
-        where: { instanceId: id },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        select: { id: true, type: true, message: true, createdAt: true },
-      });
+      const [events, notifications] = await Promise.all([
+        prisma.instanceEvent.findMany({
+          where: { instanceId: id },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+          select: { id: true, type: true, message: true, createdAt: true },
+        }),
+        listNotificationHistory(prisma, { instanceId: id }, 100),
+      ]);
       return {
         instance: {
           ...instance,
@@ -513,6 +519,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           tenant: undefined,
         },
         events,
+        notifications,
       };
     });
 

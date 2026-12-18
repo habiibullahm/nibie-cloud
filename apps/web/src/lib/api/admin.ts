@@ -13,6 +13,7 @@ import type {
   AdminInstanceDetail,
   AdminMe,
   AdminNode,
+  AdminNotification,
   AdminOverview,
   AdminPage,
   AdminPayment,
@@ -46,11 +47,18 @@ export interface AdminApi {
     payments: AdminPayment[]
     /** Absent on an older backend. */
     wallet?: AdminWallet
+    /** Recent customer notification history; absent on an older backend. */
+    notifications?: AdminNotification[]
   }>
   /** Changes data: adds (positive) or takes (negative) whole rupiah from a customer's wallet. 409 `insufficient_balance` / `wallet_limit`. */
   adjustWallet(tenantId: string, amountIdr: number, reason: string): Promise<{ balanceIdr: number }>
   instances(status: string | undefined, cursor?: string): Promise<AdminPage<AdminInstance>>
-  instance(id: string): Promise<{ instance: AdminInstanceDetail; events: { id: string; type: string; message: string; createdAt: string }[] }>
+  instance(id: string): Promise<{
+    instance: AdminInstanceDetail
+    events: { id: string; type: string; message: string; createdAt: string }[]
+    /** Recent notification history; absent on an older backend. */
+    notifications?: AdminNotification[]
+  }>
   plans(): Promise<AdminPlan[]>
   /** Changes data: sets a priced plan's stock (null: no limit). Answers 409 `free_plan_stock` for the free plan. */
   setPlanStock(id: string, stockLimit: number | null, reason: string): Promise<Pick<AdminPlan, "id" | "slug" | "stockLimit">>

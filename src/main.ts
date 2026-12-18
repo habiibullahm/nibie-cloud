@@ -89,9 +89,12 @@ logger.info({ secretStore: secretStore !== null }, 'secret storage');
 const purge = secretStore ? (tenantId: string, instanceId: string) => purgeIntegrations({ prisma, secrets: secretStore }, tenantId, instanceId) : undefined;
 const retireCopies = fleet ? (instanceId: string) => retireDeletedCopies({ prisma, fleet, logger }, instanceId) : undefined;
 const logService = new LogService({ prisma, runtime, loader: runtimeConfig, masterKey: config.masterKey });
+let billingService: BillingService | null = null;
 const service = new InstanceService({
   prisma, runtime, image: config.hermesImage, production: config.nodeEnv === 'production', logger,
   masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig, placement, localNodeId: fleet?.localNodeId(), paidNodeRegions: config.paidNodeRegions, freeRetentionDays: config.freeRetentionDays, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}),
+  onInstanceActive: async (tx, info) => (billingService ? billingService.enqueueInstanceReady(tx, info) : null),
+  deliverInstanceNotification: async (notificationId) => { await billingService?.deliverNotificationById(notificationId); },
 });
 // With a job queue the sweeper owns PENDING rows; the reaper must not fail them first.
 const reconciler = new Reconciler({ prisma, runtime, logger, masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, reapPending: config.redisUrl === null, runtimeConfig, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}) });
@@ -137,6 +140,7 @@ const billing = config.billing && config.dashboardOrigin
       invoiceExpiryMinutes: config.invoiceExpiryMinutes,
     })
   : null;
+billingService = billing;
 // Free trial enforcement (reminders, stop, deletion) rides on the billing tick. FREE_TRIAL_DAYS 0 leaves it off.
 if (config.freeTrialDays > 0 && !billing) logger.warn('FREE_TRIAL_DAYS is set but billing is not configured: trials are never stopped');
 const trialTick = billing && config.freeTrialDays > 0

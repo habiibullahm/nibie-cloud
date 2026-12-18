@@ -107,6 +107,24 @@ export interface AdminTrialNotice {
   sentAt: string
 }
 
+/** One row of the admin notification history (new outbox rows plus legacy trial/billing notice claims). */
+export interface AdminNotification {
+  id: string
+  source: "email" | "trial" | "billing"
+  kind: string
+  status: string
+  recipient: string | null
+  instanceId: string | null
+  instanceName: string | null
+  subscriptionId: string | null
+  sentAt: string | null
+  createdAt: string
+  attempts?: number
+  lastAttemptAt?: string | null
+  lastError?: string | null
+  messageId?: string | null
+}
+
 /** The detail route adds the account row and whether a router user exists — never the router key. */
 export interface AdminCustomerDetail {
   tenantId: string
@@ -179,6 +197,7 @@ export interface AdminInstanceDetail {
   trialEndsAt?: string | null
   trialDataUntil?: string | null
   trialNotices?: AdminTrialNotice[]
+  notifications?: AdminNotification[]
   tenantId: string
   email: string | null
   plan: { slug: string; name: string; cpuMillis: number; memoryMb: number; storageMb: number; pids: number }
