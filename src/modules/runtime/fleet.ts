@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { RuntimeUnavailableError } from '../../shared/errors.js';
 import { readHostUsage, type HostUsage } from '../admin/host-usage.js';
 import { readBackupMetadata } from '../instances/backup-metadata.js';
-import { storageAdmissionBudget } from '../instances/capacity.js';
+import { HOST_USAGE_FUTURE_SKEW_MS, HOST_USAGE_STALE_MS, storageAdmissionBudget } from '../instances/capacity.js';
 import { RuntimeAgentClient } from './agent-client.js';
 import { nodeName } from './agent-protocol.js';
 import type { ResourceLimits, RuntimeManager, RuntimeSpec } from './types.js';
@@ -35,14 +35,17 @@ type Entry = {
   lastSeenAt: number;
   host: HostUsage | null;
 };
-const HOST_USAGE_STALE_MS = 15 * 60_000;
 export type NodeCapacity = Pick<ResourceLimits, 'cpuMillis' | 'memoryMb' | 'storageMb'>;
 export type PlacementNode = NodeCapacity & {
   id: string;
-  /** Measured tenant XFS usage from the node's latest host snapshot; absent when unavailable. */
+  /** Measured tenant XFS usage from the node's latest fresh host snapshot; absent when unavailable/stale/invalid. */
   volumesUsedMb?: number;
   /** Highest measured tenant XFS usage observed by the host timer; falls back to volumesUsedMb. */
   volumesPeakMb?: number;
+  /** Total tenant XFS size paired with the host snapshot. */
+  volumesTotalMb?: number;
+  /** Host snapshot timestamp used to validate freshness and reject future-dated telemetry. */
+  hostUsageAt?: string;
 };
 
 export async function loadAgentTls(dir: string) {
@@ -119,14 +122,27 @@ export class RuntimeFleet implements RuntimeManager {
   }
   private online(entry: Entry) { return Date.now() - entry.lastSeenAt < 30_000; }
   placementNodes(): PlacementNode[] {
+    const now = Date.now();
     return [...this.entries.values()].filter((entry) => this.online(entry))
       .map(({ id, config: { cpuMillis, memoryMb, storageMb }, host }) => {
-        const freshHost = host && Date.now() - Date.parse(host.ts) <= HOST_USAGE_STALE_MS ? host : null;
+        const observed = host ? Date.parse(host.ts) : Number.NaN;
+        const valid = host !== null
+          && Number.isFinite(observed)
+          && observed <= now + HOST_USAGE_FUTURE_SKEW_MS
+          && now - observed <= HOST_USAGE_STALE_MS
+          && host.volumesTotalMb > 0
+          && host.volumesUsedMb <= host.volumesTotalMb;
+        const freshHost = valid ? host : null;
+        const peak = freshHost?.volumesPeakMb !== undefined && freshHost.volumesPeakMb <= freshHost.volumesTotalMb
+          ? freshHost.volumesPeakMb
+          : undefined;
         return {
           id, cpuMillis, memoryMb, storageMb: storageAdmissionBudget(storageMb, host?.volumesTotalMb),
           ...(freshHost ? {
             volumesUsedMb: freshHost.volumesUsedMb,
-            ...(freshHost.volumesPeakMb !== undefined ? { volumesPeakMb: freshHost.volumesPeakMb } : {}),
+            ...(peak !== undefined ? { volumesPeakMb: peak } : {}),
+            volumesTotalMb: freshHost.volumesTotalMb,
+            hostUsageAt: freshHost.ts,
           } : {}),
         };
       });

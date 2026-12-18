@@ -43,6 +43,10 @@ export const STORAGE_ADMISSION_RATIO = 0.9;
 export const RETENTION_PEAK_FACTOR = 2;
 /** Smallest reserve per stopped retention row, even when measured usage is tiny. */
 export const RETENTION_MIN_STORAGE_MB = 256;
+/** Older host snapshots are ignored for measured storage reservations. */
+export const HOST_USAGE_STALE_MS = 15 * 60_000;
+/** Small clock skew tolerated for host snapshots; anything further in the future is invalid. */
+export const HOST_USAGE_FUTURE_SKEW_MS = 60_000;
 
 /**
  * The storage budget placement may use. A configured budget can never exceed the safe share of the
@@ -61,19 +65,38 @@ export function storageAdmissionBudget(configuredMb: number, volumesTotalMb: num
  * Reserve a measured/peak-derived pool (with a safety factor and per-row floor), capped by each
  * row's plan quota. Without a host usage measurement, keep the full quota reservation (fail safe).
  */
-export function retentionStorageReserves(capsMb: readonly number[], measured: { usedMb?: number | null; peakMb?: number | null } = {}): number[] {
+export interface RetentionMeasurement {
+  usedMb?: number | null;
+  peakMb?: number | null;
+  totalMb?: number | null;
+  observedAt?: string | number | Date | null;
+  now?: number | Date;
+}
+
+const nonNegative = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+export function retentionStorageReserves(capsMb: readonly number[], measured: RetentionMeasurement = {}): number[] {
+  const full = capsMb.map((cap) => Math.max(0, cap));
   if (capsMb.length === 0) return [];
-  const used = typeof measured.usedMb === 'number' && Number.isFinite(measured.usedMb) && measured.usedMb >= 0 ? measured.usedMb : null;
-  if (used === null) return capsMb.map((cap) => Math.max(0, cap));
-  const peak = typeof measured.peakMb === 'number' && Number.isFinite(measured.peakMb) && measured.peakMb > used ? measured.peakMb : used;
-  const totalCap = capsMb.reduce((sum, cap) => sum + Math.max(0, cap), 0);
+  const total = typeof measured.totalMb === 'number' && Number.isFinite(measured.totalMb) && measured.totalMb > 0 ? measured.totalMb : null;
+  if (!nonNegative(measured.usedMb) || total === null || measured.usedMb > total) return full;
+  const observed = measured.observedAt instanceof Date
+    ? measured.observedAt.getTime()
+    : typeof measured.observedAt === 'number'
+      ? measured.observedAt
+      : typeof measured.observedAt === 'string' ? Date.parse(measured.observedAt) : Number.NaN;
+  const now = measured.now instanceof Date ? measured.now.getTime() : typeof measured.now === 'number' ? measured.now : Date.now();
+  if (!Number.isFinite(observed) || !Number.isFinite(now)) return full;
+  if (observed > now + HOST_USAGE_FUTURE_SKEW_MS || now - observed > HOST_USAGE_STALE_MS) return full;
+  const peak = nonNegative(measured.peakMb) && measured.peakMb > measured.usedMb ? measured.peakMb : measured.usedMb;
+  const totalCap = full.reduce((sum, cap) => sum + cap, 0);
   const measuredPool = Math.ceil(peak * RETENTION_PEAK_FACTOR);
   const floorPool = capsMb.length * RETENTION_MIN_STORAGE_MB;
   let left = Math.min(totalCap, Math.max(floorPool, measuredPool));
   const reserves = capsMb.map(() => 0);
   // Water-fill equally up to each row's quota so the pool is neither exceeded nor under-reserved.
   while (left > 0) {
-    const open = capsMb.map((_, i) => i).filter((i) => reserves[i]! < Math.max(0, capsMb[i]!));
+    const open = capsMb.map((_, i) => i).filter((i) => reserves[i]! < full[i]!);
     if (open.length === 0) break;
     const share = Math.floor(left / open.length);
     if (share === 0) {
@@ -82,7 +105,7 @@ export function retentionStorageReserves(capsMb: readonly number[], measured: { 
     }
     let usedShare = 0;
     for (const i of open) {
-      const take = Math.min(share, Math.max(0, capsMb[i]!) - reserves[i]!);
+      const take = Math.min(share, full[i]! - reserves[i]!);
       reserves[i]! += take;
       usedShare += take;
     }
