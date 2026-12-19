@@ -4,7 +4,7 @@ export interface AdminNotification {
   id: string;
   source: 'email' | 'trial' | 'billing';
   kind: string;
-  /** SENT, PENDING, SENDING or FAILED (the two legacy notice tables only keep successful claims). */
+  /** For legacy sources SENT is a historical claim, not SMTP confirmation. */
   status: string;
   recipient: string | null;
   instanceId: string | null;
@@ -18,11 +18,11 @@ export interface AdminNotification {
   messageId?: string | null;
 }
 
-type Filter = { tenantId?: string; instanceId?: string };
+type Filter = { tenantId: string; instanceId?: string } | { instanceId: string; tenantId?: string };
 
 /**
  * Unified read-only notification history for the admin panel: the new durable outbox rows plus the existing trial
- * and billing notice claims. Legacy claims exist only after a successful send, so they read as SENT. Deleted
+ * and billing notice claims. Legacy rows are claimed before send and do not prove SMTP acceptance. Deleted
  * instances are included (their retention/deletion notices are exactly what an operator needs to inspect).
  */
 export async function listNotificationHistory(prisma: PrismaClient, filter: Filter, limit = 100): Promise<AdminNotification[]> {
@@ -30,12 +30,12 @@ export async function listNotificationHistory(prisma: PrismaClient, filter: Filt
     ...(filter.tenantId ? { tenantId: filter.tenantId } : {}),
     ...(filter.instanceId ? { instanceId: filter.instanceId } : {}),
   };
-  const trialWhere: Prisma.TrialNoticeWhereInput = filter.instanceId
-    ? { instanceId: filter.instanceId }
-    : filter.tenantId ? { instance: { tenantId: filter.tenantId } } : {};
-  const billingWhere: Prisma.BillingNoticeWhereInput = filter.instanceId
-    ? { subscription: { instanceId: filter.instanceId } }
-    : filter.tenantId ? { subscription: { tenantId: filter.tenantId } } : {};
+  const trialWhere: Prisma.TrialNoticeWhereInput = {
+    instanceId: filter.instanceId, instance: { tenantId: filter.tenantId },
+  };
+  const billingWhere: Prisma.BillingNoticeWhereInput = {
+    subscription: { instanceId: filter.instanceId, tenantId: filter.tenantId },
+  };
 
   const [emails, trials, billings] = await Promise.all([
     prisma.customerNotification.findMany({

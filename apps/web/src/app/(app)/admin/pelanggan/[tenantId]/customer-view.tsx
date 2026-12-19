@@ -110,9 +110,9 @@ export function AdminCustomerView({ tenantId }: { tenantId: string }) {
                   <span className="type-mono text-muted-foreground">{formatDateTimeId(n.sentAt ?? n.createdAt)}</span>
                   <span className="type-label">{n.kind}</span>
                   <span className="text-muted-foreground">
-                    {notificationStatusId(n.status)}
+                    {notificationStatusId(n.status, n.source, n.lastError)}
                     {n.attempts ? ` - ${n.attempts} percobaan` : ""}
-                    {n.lastError ? ` - ${n.lastError}` : ""}
+                    {n.lastError && n.lastError !== "accepted_unconfirmed" ? ` - ${n.lastError}` : ""}
                   </span>
                 </span>
                 <span className="type-mono text-muted-foreground">

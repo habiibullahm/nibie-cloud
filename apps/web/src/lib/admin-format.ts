@@ -101,6 +101,8 @@ const NOTIFICATION_STATUS: Record<string, string> = {
   SENT: "Terkirim",
   PENDING: "Menunggu",
   SENDING: "Sedang dikirim",
+  CAMPAIGN_CLAIMED: "Pengiriman kampanye sudah ditugaskan",
+  CAMPAIGN_UNKNOWN: "Hasil pengiriman kampanye belum diketahui",
   FAILED: "Gagal",
 }
 
@@ -110,4 +112,11 @@ export const paymentStatusId = (s: string): string => PAYMENT_STATUS[s] ?? s
 export const paymentPurposeId = (s: string): string => PAYMENT_PURPOSE[s] ?? s
 export const integrationStatusId = (s: string): string => INTEGRATION_STATUS[s] ?? s
 export const providerKindId = (s: string): string => PROVIDER_KIND[s] ?? s
-export const notificationStatusId = (s: string): string => NOTIFICATION_STATUS[s] ?? s
+export const notificationStatusId = (s: string, source?: string, lastError?: string | null): string => {
+  if (lastError === "accepted_unconfirmed") return "Diterima SMTP, pencatatan status gagal"
+  if (s === "SENT" && source === "email") return "Diterima SMTP"
+  if (s === "SENT" && (source === "trial" || source === "billing")) {
+    return "Tercatat (riwayat lama, penerimaan email tidak diketahui)"
+  }
+  return NOTIFICATION_STATUS[s] ?? s
+}

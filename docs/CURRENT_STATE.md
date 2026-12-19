@@ -1,5 +1,26 @@
 # Current State — Hermes Cloud
 
+## 2026-12-19 · Combined release candidate, production blocked
+
+- PR #166 integrates the capacity candidate `644f6ba` in `3253cca`. The main branch was still
+  `0d0bf16` at integration. Neither release had been deployed. Review the live manifest, current
+  and previous images, automatic rollback, host telemetry and operator access before rollout.
+- At 00:33 UTC, the production API returned 200 for health and 401 for unauthenticated plans.
+  Dashboard and registration returned 200. The public counter reported zero available.
+  The 19 full reservations held 65,536 MiB. Nine stopped expired trials would hold a 6,732 MiB
+  pool under the new policy if all qualified. Six slots remain an estimate conditional on the
+  scheduler budgets and peak measurements. No retention deadline had passed.
+- Local PostgreSQL applied 40 migrations with RLS enabled on both new tables. Admin sessions
+  with MFA can edit 18 lifecycle templates with audited changes, synthetic previews, a protected
+  content slot and version checks. Supabase authentication emails remain managed separately.
+- Backend type checking and the three focused PostgreSQL suites passed (28 tests covering
+  template permissions, concurrent send claims, stale recovery, suppression and capacity).
+  Dashboard type checking, lint and 316 tests passed. SMTP was simulated. Browser interaction
+  and production delivery have not been verified.
+- [Notification runbook](runbook-payments.md#customer-email-release-and-reconciliation).
+  No live SMTP or inbox acceptance, customer campaign, cleanup or host changes were performed.
+  The previous campaign recorded ten offers. Resolve ambiguous sends before any retry.
+
 ## 2026-12-19 · Customer notification reliability audit and outbox
 
 - **Production audit (read-only, 2026-12-18T21:50Z).** Live Admin MCP data: 28 live instances (16 ACTIVE, 12 STOPPED), 27 Starter Free trials and 1 paid Hosting subscription; SMTP configured (`noreply@nibie.app`). All currently-due trial reminders and retention warnings are recorded: the 9 expired-trial rows in retention have `trial_ended`, and the one within 7 days of deletion (`78f2f426`) also has `trial_deletion_warning`. Historical gap: `78f2f426` lacks `trial_7d`/`trial_1d` from the trial backfill; no bulk mail was sent. Active paid renewal reminders are not due yet (period ends 2027-01-05). No production emails were sent by this work.

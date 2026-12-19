@@ -12,6 +12,32 @@ charged and got nothing until an operator acts. Facts in this file were read fro
 
 ## Where to look
 
+### Customer email release and reconciliation
+
+1. Verify the previous backend image and database dump before rollout. Apply additive migrations
+   with the normal deploy pipeline. Check RLS on `CustomerNotification` and `EmailTemplate`.
+   A rollback restores the previous image and leaves the tables, claims and audit trail intact.
+2. In **Pengaturan → Email**, use an admin MFA session. The HTML must contain exactly one
+   `{{ .Content }}` for protected deadlines and action links. Preview uses synthetic data.
+   Review the subject, Indonesian copy and destination before saving with a reason.
+3. Use the approved founder mailbox alone for SMTP acceptance. On the authorized host, run
+   `pnpm tsx scripts/notify-availability.ts --founder-test` with the approved address injected
+   as `FOUNDER_EMAIL`. Confirm the message in that inbox separately. Stop if either check fails.
+4. Verify the live build, scheduler headroom, checkout availability and pending reservations.
+   Run `pnpm tsx scripts/notify-availability.ts --dry-run` with the existing production environment
+   and exclusions in `AVAILABILITY_SUPPRESS_EMAILS`. Check prior offers and trial reminders.
+   Only use `--send` for the authorized cohort after acceptance. Never bypass capacity or reset
+   campaign claims to increase the mailing count.
+5. Check the billing maintenance job. PENDING is queued, SENDING is claimed, SENT records SMTP
+   acceptance for the new outbox, and FAILED needs review. Legacy trial and billing records only
+   prove a claim. Reconcile `accepted_unconfirmed`, `CAMPAIGN_CLAIMED` and `CAMPAIGN_UNKNOWN`
+   with provider records before any manual action. Campaign claims are outside automatic retries.
+   Ordinary stale SENDING claims recover after ten minutes, up to twelve attempts. A crash between
+   acceptance and recording the result can still cause repeat delivery. Never infer inbox delivery
+   from an SMTP message ID. On an incident, halt the campaign and preserve all claims.
+
+### Payment sources
+
 - **SumoPod dashboard** (`sumopod.com/dashboard/managed-payment`): sign in with the **Nibie Cloud** SumoPod account and
   pick **Live**. NibieRouter takes its payments through a separate SumoPod account (orders `SR-...`); its tabs look
   the same, so check the order prefixes before acting.
