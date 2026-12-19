@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, WaitlistEntry, WaitlistStatus } from '@prisma/client';
 import type { Logger } from '../../shared/logger.js';
 import { renderWaitlistInvite } from '../billing/email-templates.js';
 import type { Mailer } from '../billing/mailer.js';
@@ -30,6 +30,8 @@ export interface WaitlistInviterDeps {
   logger: Logger;
   /** `FREE_BETA_SLOTS`. 0 or less: nobody is ever invited. */
   slots: number;
+  /** Legacy automatic mode: claim and invite the oldest waiting entries. Default false; manual approval is the production flow. */
+  automatic?: boolean;
   /** Where the invitation sends the person, e.g. `https://cloud.nibie.app/dashboard/register`. */
   registerUrl: string;
   /** `FREE_TRIAL_DAYS` and `FREE_RETENTION_DAYS`, so the invitation says how long the free instance runs. */
@@ -42,11 +44,12 @@ export interface WaitlistInviterDeps {
 }
 
 /**
- * The automatic part of the waiting list. Each run (1) deletes unconfirmed entries whose link expired, (2) marks entries
- * REGISTERED once the person holds a free instance and (3) invites the oldest WAITING entries, never more than the free slots that are neither used nor held by an open
- * invitation. There is no approval step. The slot arithmetic runs under one database advisory lock, so two replicas or two
- * overlapping runs cannot invite the same slot twice; the entry is claimed (INVITED) before the email is sent and goes
- * back to WAITING when sending fails, the same pattern as the billing notices.
+ * Maintenance sweep for the waiting list. Each run (1) deletes unconfirmed entries whose link expired and (2) marks
+ * entries REGISTERED once the person holds a free instance. Automatic invitation is opt-in (`automatic: true`) for
+ * isolated/legacy callers; the production path uses `inviteWaitlistEntry` after manual admin approval. When automatic
+ * mode is enabled, the slot arithmetic runs under one database advisory lock, so two replicas or overlapping runs
+ * cannot invite the same slot twice; the entry is claimed (INVITED) before the email is sent and goes back to WAITING
+ * when sending fails, the same pattern as the billing notices.
  */
 export class WaitlistInviter {
   private lastRun = 0;
@@ -95,6 +98,7 @@ export class WaitlistInviter {
     }
 
     if (this.d.slots <= 0) return sum;
+    if (this.d.automatic !== true) return sum;
     if (!mailer.enabled) {
       logger.debug('mail is not configured; the waiting list cannot invite anyone');
       return sum;
@@ -148,4 +152,75 @@ export class WaitlistInviter {
     if (sum.invited > 0) logger.info({ invited: sum.invited }, 'waiting list invitations sent');
     return sum;
   }
+}
+
+export type ManualInviteOutcome =
+  | { kind: 'invited'; entry: WaitlistEntry; expiresAt: Date; emailSent: boolean }
+  | { kind: 'not_found' }
+  | { kind: 'not_invitable'; status: WaitlistStatus }
+  | { kind: 'capacity_full' }
+  | { kind: 'capacity_unavailable' };
+
+export interface ManualInviteDeps {
+  prisma: PrismaClient;
+  placement?: NodeScheduler;
+  mailer: Mailer | null;
+  logger: Pick<Logger, 'warn'>;
+  registerUrl: string;
+  trialDays?: number;
+  retentionDays?: number;
+  now?: () => Date;
+}
+
+/**
+ * Manual admin approval for one confirmed waiting entry. Reserves one free-plan slot on a node under the
+ * runtime-capacity lock (so paid reservations and concurrent invites/provisioning stay safe), marks the entry
+ * INVITED for 48 hours, and sends the invitation email. Never auto-invites or consumes capacity on its own.
+ */
+export async function inviteWaitlistEntry(deps: ManualInviteDeps, entryId: string): Promise<ManualInviteOutcome> {
+  const now = deps.now?.() ?? new Date();
+  if (!deps.placement) return { kind: 'capacity_unavailable' };
+  const claimed = await deps.prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('waitlist-invite'))`;
+    const entry = await tx.waitlistEntry.findUnique({ where: { id: entryId } });
+    if (!entry) return { kind: 'not_found' as const };
+    if (entry.status === 'UNCONFIRMED' || entry.status === 'REGISTERED'
+      || (entry.status === 'INVITED' && entry.inviteExpiresAt !== null && entry.inviteExpiresAt.getTime() > now.getTime())) {
+      return { kind: 'not_invitable' as const, status: entry.status };
+    }
+    const freePlan = await deps.placement!.freeDemand(tx);
+    if (!freePlan) return { kind: 'capacity_unavailable' as const };
+    let reservedNodeId: string;
+    try {
+      reservedNodeId = await deps.placement!.select(tx, freePlan, now);
+    } catch (error) {
+      if (error instanceof CapacityFullError) return { kind: 'capacity_full' as const };
+      throw error;
+    }
+    const expiresAt = new Date(now.getTime() + CLAIM_WINDOW_MS);
+    const updated = await tx.waitlistEntry.update({
+      where: { id: entry.id },
+      data: { status: 'INVITED', invitedAt: now, inviteExpiresAt: expiresAt, reservedNodeId, inviteFailures: 0 },
+    });
+    return { kind: 'invited' as const, entry: updated, expiresAt };
+  }, { timeout: 30_000 });
+
+  if (claimed.kind !== 'invited') return claimed;
+  let emailSent = false;
+  if (deps.mailer?.enabled) {
+    try {
+      await deps.mailer.send({
+        to: claimed.entry.email,
+        ...renderWaitlistInvite({
+          name: claimed.entry.name, claimUntil: claimed.expiresAt, registerUrl: deps.registerUrl,
+          ...(deps.trialDays ? { trialDays: deps.trialDays } : {}),
+          ...(deps.retentionDays !== undefined ? { retentionDays: deps.retentionDays } : {}),
+        }),
+      });
+      emailSent = true;
+    } catch (err) {
+      deps.logger.warn({ errName: (err as Error).name }, 'manual waiting list invitation not sent');
+    }
+  }
+  return { ...claimed, emailSent };
 }

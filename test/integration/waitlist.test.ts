@@ -39,13 +39,13 @@ function app(cfg: Partial<Config> = {}, captcha: CaptchaVerifier | null = null) 
     service, logger: silentLogger,
     config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 2, adminEmails: [BOSS], ...cfg }),
     customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma, fleet },
-    admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }) },
+    admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }), placement },
     mailer,
     captcha,
   });
 }
 const inviter = (slots = 2) => new WaitlistInviter({
-  prisma, mailer, logger: silentLogger, slots, registerUrl: 'https://cloud.example.test/dashboard/register', now: () => clock, minIntervalMs: 0,
+  prisma, mailer, logger: silentLogger, slots, registerUrl: 'https://cloud.example.test/dashboard/register', now: () => clock, minIntervalMs: 0, automatic: true,
 });
 const join = (a: ReturnType<typeof app>, body: unknown, ip = '203.0.113.7') =>
   a.inject({ method: 'POST', url: '/api/v1/public/waitlist', headers: { 'x-forwarded-for': ip }, payload: body as object });
@@ -350,7 +350,8 @@ describe('waiting list', () => {
       await join(a, person(1));
       await confirm(a, lastToken());
       expect(await status(1)).toBe('WAITING');
-      expect((await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 1, remaining: 1 });
+      // A confirmed waiting entry holds the public quote at zero until an admin invites manually.
+      expect((await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 0, remaining: 0 });
       clock = new Date();
       expect(await inviter(1).runOnce()).toMatchObject({ invited: 1 });
       expect(mailer.sent.at(-1)!.subject).toBe('Slot beta gratis Anda sudah siap - Nibie Cloud');
@@ -466,7 +467,7 @@ describe('waiting list', () => {
 
     it('run() is throttled and never throws', async () => {
       await queue(1);
-      const t = new WaitlistInviter({ prisma, mailer, logger: silentLogger, slots: 1, registerUrl: 'https://x.test/r', now: () => clock, minIntervalMs: 60_000 });
+      const t = new WaitlistInviter({ prisma, mailer, logger: silentLogger, slots: 1, registerUrl: 'https://x.test/r', now: () => clock, minIntervalMs: 60_000, automatic: true });
       expect(await t.run()).toMatchObject({ invited: 1 });
       expect(await t.run()).toBeNull();
       const broken = { $queryRaw: async () => { throw new Error('db down'); } } as unknown as typeof prisma;
@@ -480,7 +481,7 @@ describe('waiting list', () => {
       a.inject({ method: 'POST', url: '/api/v1/instances', headers: { ...headers, 'idempotency-key': randomUUID() }, payload: { name: 'agent', planId: s.plan.id } });
     const counter = async (a: ReturnType<typeof app>) => (await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json();
 
-    it('a legacy invitation cannot bypass placement and becomes REGISTERED after successful placement', async () => {
+    it('a manual admin invitation reserves the slot and the invitee can claim it, becoming REGISTERED', async () => {
       const a = app({ freeBetaSlots: 1, mail: MAIL });
       await queue(1);
       const used = await holdSlot('other@example.test');
@@ -488,29 +489,30 @@ describe('waiting list', () => {
       const stranger = await userHeaders('stranger@example.test');
       expect((await create(a, stranger)).json().error.code).toBe('capacity_full');
       await prisma.instance.update({ where: { id: used.id }, data: { status: 'DELETED' } });
-      expect(await counter(a)).toEqual({ total: 1, remaining: 1 });
 
-      await new WaitlistInviter({ prisma, mailer, logger: silentLogger, slots: 1, registerUrl: 'https://x.test/r' }).runOnce();
+      const admin = { authorization: `Bearer ${await auth.signToken({ email: BOSS, aal: 'aal2' })}` };
+      const entry = await prisma.waitlistEntry.findUniqueOrThrow({ where: { email: 'p1@example.test' } });
+      // While someone waits for manual approval the public quote stays zero; no automatic invitation is sent.
+      expect(await counter(a)).toEqual({ total: 0, remaining: 0 });
+      expect(mailer.sent).toHaveLength(0);
+      const invited = await a.inject({ method: 'POST', url: `/api/v1/admin/waitlist/${entry.id}/invite`, headers: admin, payload: { reason: 'slot free' } });
+      expect(invited.statusCode).toBe(200);
+      expect(invited.json().emailSent).toBe(true);
       expect(await status(1)).toBe('INVITED');
-      expect(await counter(a)).toEqual({ total: 1, remaining: 1 });
-      const first = await create(a, stranger);
-      expect(first.statusCode).toBe(202);
       expect(await counter(a)).toEqual({ total: 0, remaining: 0 });
 
+      expect((await create(a, stranger)).json().error.code).toBe('capacity_full');
       const invitee = await userHeaders('P1@Example.test');
-      expect((await create(a, invitee)).json().error.code).toBe('capacity_full');
-      expect(await status(1)).toBe('INVITED');
-      expect((await a.inject({ method: 'DELETE', url: `/api/v1/instances/${first.json().instance.id}`, headers: stranger })).statusCode).toBe(202);
       const plans = (await a.inject({ method: 'GET', url: '/api/v1/plans', headers: invitee })).json().plans as Array<{ slug: string; available: boolean }>;
       expect(plans.filter((p) => p.available).map((p) => p.slug)).toEqual(['test-small']);
       const made = await create(a, invitee);
       expect(made.statusCode).toBe(202);
       expect(await status(1)).toBe('REGISTERED');
-      // The slot is used by the instance now, counted once.
       expect(await counter(a)).toEqual({ total: 0, remaining: 0 });
     });
 
-    it('without mail the queue cannot invite, so a freed slot is not held back for the people waiting', async () => {
+    it('without mail the queue does not block public free capacity', async () => {
+      mailer.enabled = false;
       const a = app({ freeBetaSlots: 1, mail: null });
       await queue(2);
       expect(await counter(a)).toEqual({ total: 1, remaining: 1 });

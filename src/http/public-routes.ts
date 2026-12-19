@@ -5,6 +5,7 @@ import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import type { Config } from '../config/env.js';
 import { totalLoad } from '../modules/instances/capacity.js';
+import { waitingQueueCount } from '../modules/instances/free-beta.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
 import { renderWaitlistConfirm } from '../modules/billing/email-templates.js';
@@ -99,6 +100,9 @@ export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: Prism
       if (!scheduler) return { total: 0, remaining: 0 };
       try {
         const now = new Date();
+        // While confirmed people wait for manual approval, the public quote stays at zero so new
+        // visitors cannot take a freed slot ahead of the queue. Paid plans do not use this quote.
+        if (mailer && (await waitingQueueCount(prisma)) > 0) return { total: 0, remaining: 0 };
         const headroom = await scheduler.freeHeadroom(prisma, now);
         const wholeServer = config.maxTotalInstances === null
           ? headroom

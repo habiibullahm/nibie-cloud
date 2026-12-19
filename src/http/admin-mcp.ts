@@ -77,8 +77,13 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
     (a) => call('GET', `/subscriptions${query(a, ['limit', 'cursor'])}`));
   server.registerTool('list_payments', { description: 'Payments, newest first.', inputSchema: page, annotations: ro },
     (a) => call('GET', `/payments${query(a, ['limit', 'cursor'])}`));
-  server.registerTool('list_waitlist', { description: 'The legacy waiting list with counts per status. Read only.', annotations: ro },
+  server.registerTool('list_waitlist', { description: 'The Starter Free waiting list with queue counts, live free headroom, conversion timestamps and entries oldest first. Read only.', annotations: ro },
     () => call('GET', '/waitlist'));
+  server.registerTool('invite_waitlist_entry', {
+    description: 'Manually approve one confirmed waiting-list entry: reserves a free slot for 48 hours and emails the invitation. Fails when capacity is full or the entry is already invited/registered/unconfirmed. Changes data: confirm with the human first.',
+    inputSchema: { entryId: z.string().uuid(), reason },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, (a) => call('POST', `/waitlist/${encodeURIComponent(a.entryId)}/invite`, { reason: a.reason }));
   server.registerTool('list_beta_invites', { description: 'Special access invites in the database with per-row expiresAt and expired flag, summary counts (active, expired, revoked), and the count from the server environment.', annotations: ro },
     () => call('GET', '/beta-invites'));
   server.registerTool('add_beta_invite', {

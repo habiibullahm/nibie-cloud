@@ -13,7 +13,9 @@ import { renderBetaInvite } from '../modules/billing/email-templates.js';
 import { addInvite, INVITE_SELECT, inviteCounts, isInviteExpired, listInvites, maskEmail, maskInvite, normalizeEmail } from '../modules/beta/invites.js';
 import { createKey, findActiveKey, isAdminKey, KEY_EXPIRY_DAYS, listKeys, revokeKey } from '../modules/admin/api-keys.js';
 import { hasStock, totalLoad } from '../modules/instances/capacity.js';
+import type { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import { trialDataUntil } from '../modules/instances/free-trial.js';
+import { inviteWaitlistEntry } from '../modules/waitlist/waitlist-inviter.js';
 import { readHostUsage } from '../modules/admin/host-usage.js';
 import { readSupportContact, supportContactBody, writeSupportContact } from '../modules/support/contact.js';
 import { addTicketMessage, closeTicket, getTicket, listTickets, ticketMessageBody, ticketStatusQuery } from '../modules/support/tickets.js';
@@ -44,6 +46,8 @@ export interface AdminDeps {
   /** Host snapshot for the Node page. Absent: the production path `HOST_USAGE_FILE`. */
   hostUsageFile?: string;
   fleet?: RuntimeFleet;
+  /** Placement scheduler used to validate and reserve manual free-tier waitlist invitations. */
+  placement?: NodeScheduler;
 }
 
 const BEARER = /^Bearer ([^\s]+)$/;
@@ -665,12 +669,12 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
     });
 
     /**
-     * The beta waiting list, read only. The platform invites people by itself; nothing here changes data. Oldest first, so the
-     * position is the order in which free slots are offered. `lapsed` means the claim window passed without a registration.
+     * The free-trial waiting list, oldest first. `lapsed` means an INVITED claim window passed without registering.
+     * `freeHeadroom` is the scheduler's live free capacity before the public quote subtracts the waiting queue.
      */
     api.get('/waitlist', async () => {
       const now = new Date();
-      const [unconfirmed, waiting, invited, lapsed, registered, rows] = await Promise.all([
+      const [unconfirmed, waiting, invited, lapsed, registered, rows, freeHeadroom] = await Promise.all([
         prisma.waitlistEntry.count({ where: { status: 'UNCONFIRMED' } }),
         prisma.waitlistEntry.count({ where: { status: 'WAITING' } }),
         prisma.waitlistEntry.count({ where: { status: 'INVITED', inviteExpiresAt: { gt: now } } }),
@@ -681,13 +685,54 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           take: 500,
           select: { id: true, name: true, email: true, useCase: true, status: true, createdAt: true, confirmedAt: true, invitedAt: true, inviteExpiresAt: true, inviteFailures: true, registeredAt: true },
         }),
+        deps.admin.placement
+          ? deps.admin.placement.freeHeadroom(prisma, now).then((n) => Math.max(0, n), () => null)
+          : Promise.resolve(null),
       ]);
       const entries = rows.map((e) => ({ ...e, lapsed: e.status === 'INVITED' && e.inviteExpiresAt !== null && e.inviteExpiresAt <= now }));
       return {
         counts: { unconfirmed, waiting, invited, lapsed, registered },
         freeBetaSlots: config.freeBetaSlots,
+        freeHeadroom,
         entries,
       };
+    });
+
+    /** Manual approval for one confirmed waitlist entry. Reserves a free slot and emails the invitation. */
+    api.post<{ Params: { entryId: string } }>('/waitlist/:entryId/invite', async (req) => {
+      const admin = req.admin!;
+      const id = uuid.parse(req.params.entryId);
+      const body = revokeBody.parse(req.body);
+      const result = await inviteWaitlistEntry({
+        prisma,
+        placement: deps.admin.placement,
+        mailer,
+        logger: req.log,
+        registerUrl: `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/register`,
+        trialDays: config.freeTrialDays,
+        retentionDays: config.freeRetentionDays,
+      }, id);
+      if (result.kind === 'not_found') throw new NotFoundError('Waitlist entry not found');
+      if (result.kind === 'capacity_unavailable') {
+        throw new AppError('Free slot capacity is unavailable right now', 503, 'waitlist_unavailable');
+      }
+      if (result.kind === 'capacity_full') {
+        throw new AppError('No free slot is available right now', 409, 'capacity_full');
+      }
+      if (result.kind === 'not_invitable') {
+        const code = result.status === 'UNCONFIRMED' ? 'waitlist_not_confirmed'
+          : result.status === 'REGISTERED' ? 'waitlist_already_registered' : 'waitlist_already_invited';
+        throw new AppError('This waiting-list entry cannot be invited right now', 409, code);
+      }
+      await audit.record({
+        actorEmail: admin.email, action: 'POST /waitlist/:entryId/invite', targetType: 'waitlist_entry', targetId: id,
+        reason: body.reason,
+        detail: {
+          email: result.entry.email, inviteExpiresAt: result.expiresAt.toISOString(),
+          reservedNodeId: result.entry.reservedNodeId, emailSent: result.emailSent, ...via(req),
+        },
+      });
+      return { entry: result.entry, emailSent: result.emailSent };
     });
 
     /**

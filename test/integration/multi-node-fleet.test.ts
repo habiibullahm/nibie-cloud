@@ -238,7 +238,7 @@ describe('multi-node fleet placement, reservations, and recovery', () => {
 
     const inviteEmail = 'beta@example.test';
     await prisma.waitlistEntry.create({ data: { email: inviteEmail, name: 'Beta', useCase: 'test', status: 'WAITING' } });
-    const inviter = new WaitlistInviter({ prisma, placement, mailer, slots: 2, registerUrl: 'https://cloud.example.test', logger: silentLogger });
+    const inviter = new WaitlistInviter({ prisma, placement, mailer, slots: 2, registerUrl: 'https://cloud.example.test', logger: silentLogger, automatic: true });
     expect((await inviter.runOnce()).invited).toBe(1);
     expect((await prisma.waitlistEntry.findUniqueOrThrow({ where: { email: inviteEmail } })).reservedNodeId).toBe(remoteNode.id);
 

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import { Hero } from "@/components/site/hero"
 import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
-import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTrialDays, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
+import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTierBadgeText, freeTierCtaHref, freeTierCtaLabel, freeTierNote, freeTrialDays, isFreeTierFull, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
 
 describe("dashboardBase", () => {
   it("stays relative by default, as in production", () => {
@@ -121,6 +121,29 @@ describe("free beta mode", () => {
     for (const body of [null, 5, "x", {}, { total: 10 }, { total: "10", remaining: 3 }, { total: 10, remaining: 11 }, { total: 10, remaining: -1 }, { total: 1.5, remaining: 1 }]) {
       expect(parseBetaSlots(body)).toBeNull()
     }
+  })
+})
+
+describe("free tier capacity CTA", () => {
+  it("uses the normal register CTA while capacity is unknown or available", () => {
+    expect(isFreeTierFull(null)).toBe(false)
+    expect(isFreeTierFull({ total: 2, remaining: 2 })).toBe(false)
+    expect(freeTierCtaLabel(null, "Daftar sekarang")).toBe("Daftar sekarang")
+    expect(freeTierCtaLabel({ total: 2, remaining: 2 }, "Coba Starter Free")).toBe("Coba Starter Free")
+    expect(freeTierCtaHref(null, "/dashboard/register", "/#daftar-tunggu")).toBe("/dashboard/register")
+    expect(freeTierNote(null)).toBeNull()
+    expect(freeTierNote({ total: 2, remaining: 2 })).toBe("Sisa 2 slot Starter Free.")
+  })
+
+  it("points to the waitlist when the free quote is zero and says manual approval is used", () => {
+    const full = { total: 0, remaining: 0 }
+    expect(isFreeTierFull(full)).toBe(true)
+    expect(freeTierCtaLabel(full, "Daftar sekarang")).toBe("Masuk daftar tunggu")
+    expect(freeTierCtaHref(full, "/dashboard/register", "/#daftar-tunggu")).toBe("/#daftar-tunggu")
+    expect(freeTierNote(full)).toMatch(/admin akan mengirim undangan/i)
+    expect(freeTierNote(full)).toMatch(/paket berbayar tetap bisa dipilih/i)
+    expect(freeTierBadgeText("Coba gratis 14 hari", full)).toBe("Coba gratis 14 hari · Starter Free penuh")
+    expect(freeTierBadgeText("Coba gratis 14 hari", { total: 3, remaining: 3 })).toBe("Coba gratis 14 hari · sisa 3 slot")
   })
 })
 

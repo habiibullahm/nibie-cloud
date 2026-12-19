@@ -1,16 +1,22 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { FreeTierCta } from "@/components/site/free-tier-cta"
 import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PLAN_SPECS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd, type Plan } from "@/lib/plans"
-import { ctaHref } from "@/lib/site"
+import { ctaHref, signupOpen } from "@/lib/site"
 import { Section } from "./section"
 
 export function Pricing({ headingLevel = "section" }: { headingLevel?: "section" | "page" }) {
+  const open = signupOpen()
   const body = (
     <>
       <div className="mb-4 grid max-w-[840px] gap-3 rounded-md border bg-card p-4">
         <h3 className="font-medium">Starter Free · 14 hari gratis</h3>
-        <p>Tanpa pembayaran, satu kali per akun selama kapasitas tersedia. Setelah 14 hari agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.</p>
-        <Button asChild className="justify-self-start"><a href={ctaHref("Starter Free")}>Coba Starter Free</a></Button>
+        <p>Tanpa pembayaran, satu kali per akun selama kapasitas tersedia. Saat kapasitas penuh, masuk daftar tunggu dan admin akan mengirim undangan lewat email. Setelah 14 hari agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.</p>
+        {open ? (
+          <FreeTierCta availableLabel="Coba Starter Free" />
+        ) : (
+          <Button asChild className="justify-self-start"><a href={ctaHref("Starter Free")}>Coba Starter Free</a></Button>
+        )}
       </div>
       <div className="grid max-w-[840px] gap-4 md:grid-cols-2">
         {PLANS.map((p) => (

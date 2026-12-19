@@ -52,6 +52,9 @@ export function DeployForm() {
   const regionReady = !showRegion || region !== undefined
   // Every plan is listed; the ones this account cannot take now are shown out of stock and cannot be chosen.
   const openPlans = plans.data?.filter((p) => p.available) ?? []
+  const freePlan = plans.data?.find((p) => p.monthlyPriceIdr === null)
+  const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
+  const waitlistHref = `${process.env.NEXT_PUBLIC_LANDING_URL ?? ""}/#daftar-tunggu`
   const [expanded, setExpanded] = useState(false)
   const preferred = search.get("package")
   const initial = plans.data?.find(p => p.name === preferred) ?? plans.data?.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
@@ -188,12 +191,21 @@ export function DeployForm() {
                   </AlertDescription>
                 </Alert>
               ) : null}
+              {freeFull ? (
+                <Alert>
+                  <Info aria-hidden="true" />
+                  <AlertTitle>Starter Free sedang penuh</AlertTitle>
+                  <AlertDescription>
+                    Slot gratis belum tersedia. <a className="text-foreground underline underline-offset-4" href={waitlistHref}>Masuk daftar tunggu</a> untuk diundang saat kapasitas dibuka, atau pilih paket berbayar yang tersedia.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
               <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="type-label text-foreground">{p.name}</span>
-                      {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{reasons[p.availability ?? "unknown"]}</Badge>}
+                      {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{p.monthlyPriceIdr === null && p.availability === "infrastructure_full" ? "Starter Free penuh" : reasons[p.availability ?? "unknown"]}</Badge>}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">

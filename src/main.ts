@@ -177,7 +177,7 @@ logger.info({ billing: billing !== null, mail: mailer.enabled, walletAutoRenew: 
 // The admin API exists only when a Supabase project is configured: it authenticates the same tokens
 // the customer API does. An empty ADMIN_EMAILS opens it to nobody (fail closed).
 const admin = customer
-  ? { verify: customer.verify, prisma, audit: new AuditService({ prisma }), queue, fleet }
+  ? { verify: customer.verify, prisma, audit: new AuditService({ prisma }), queue, fleet, ...(placement ? { placement } : {}) }
   : undefined;
 logger.info({ adminApi: admin !== undefined, adminEmails: config.adminEmails.length }, 'admin API');
 // Operator alerts: derived from state the platform already records, delivered to the owner's Telegram.

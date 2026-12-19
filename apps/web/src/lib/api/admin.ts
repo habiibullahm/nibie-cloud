@@ -21,6 +21,7 @@ import type {
   AdminSubscription,
   AdminSystem,
   AdminWaitlist,
+  AdminWaitlistInvite,
   AdminWallet,
 } from "./admin-types"
 import type { TicketDetail, TicketStatus, TicketSummary } from "./tickets"
@@ -95,8 +96,10 @@ export interface AdminApi {
   subscriptions(cursor?: string): Promise<AdminPage<AdminSubscription>>
   payments(cursor?: string): Promise<AdminPage<AdminPayment>>
   audit(cursor?: string): Promise<AdminPage<AdminAuditEntry>>
-  /** Read only: the platform invites people by itself. */
+  /** Queue status and conversion timestamps. */
   waitlist(): Promise<AdminWaitlist>
+  /** Changes data: manually approves one entry, reserves a free slot and emails the invitation. */
+  inviteWaitlistEntry(id: string, reason: string): Promise<AdminWaitlistInvite>
   /** Answers 503 `queue_unavailable` when the backend runs without Redis. */
   jobsFailed(): Promise<{ jobs: AdminFailedJob[] }>
   betaInvites(): Promise<AdminBetaInvites>
@@ -178,6 +181,7 @@ export function createAdminApi(opts: {
     payments: async (cursor) => toPage(await call<Paged<"payments", AdminPayment>>(`/payments${qs({ cursor })}`), "payments"),
     audit: async (cursor) => toPage(await call<Paged<"entries", AdminAuditEntry>>(`/audit${qs({ cursor })}`), "entries"),
     waitlist: () => call<AdminWaitlist>("/waitlist"),
+    inviteWaitlistEntry: (id, reason) => call<AdminWaitlistInvite>(`/waitlist/${encodeURIComponent(id)}/invite`, { reason }),
     jobsFailed: () => call<{ jobs: AdminFailedJob[] }>("/jobs/failed"),
     betaInvites: () => call<AdminBetaInvites>("/beta-invites"),
     addBetaInvite: async (input) => {

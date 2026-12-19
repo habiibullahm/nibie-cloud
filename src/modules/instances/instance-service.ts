@@ -12,6 +12,7 @@ import { newLease, startHeartbeat, type Lease } from './lease.js';
 import { markApplied, runtimeSpec, startOrRecreate } from './runtime-apply.js';
 import type { NodeScheduler } from './node-scheduler.js';
 import { totalLoad } from './capacity.js';
+import { waitingQueueCount } from './free-beta.js';
 import { trialDataUntil } from './free-trial.js';
 
 export interface InstanceView {
@@ -39,6 +40,8 @@ export interface ProvisionInput {
   activePlanOnly?: boolean;
   billingSubscriptionId?: string;
   waitlistEmail?: string;
+  /** When true, a free-plan creation without an active invitation is refused while confirmed entries wait for manual review. */
+  waitlistQueueFirst?: boolean;
   maxTotalInstances?: number;
   /**
    * Free trial (customer API, `FREE_TRIAL_DAYS` > 0): a new instance on the unpriced plan ends this many days from now, and
@@ -299,6 +302,9 @@ export class InstanceService {
         // The reservation is only a preference: without this, a full Jakarta node would let a paid plan land elsewhere.
         ...(plan.monthlyPriceIdr !== null && this.paidNodeRegions?.length ? { regions: this.paidNodeRegions } : {}),
       });
+      if (plan.monthlyPriceIdr === null && !invite && input.waitlistQueueFirst && (await waitingQueueCount(tx)) > 0) {
+        throw new CapacityFullError();
+      }
       if (input.maxTotalInstances !== undefined && (await totalLoad(tx, now)) >= input.maxTotalInstances) {
         throw new CapacityFullError();
       }
@@ -306,7 +312,7 @@ export class InstanceService {
         data: { tenantId: input.tenantId, planId: plan.id, nodeId, name: input.name, idempotencyKey: input.idempotencyKey, image: this.image, requestedModel: input.model ?? null, trialEndsAt },
       });
       if (purchase) await tx.subscription.update({ where: { id: purchase.id }, data: { instanceId: instance.id, reservedNodeId: null } });
-      if (invite) await tx.waitlistEntry.update({ where: { id: invite.id }, data: { reservedNodeId: null } });
+      if (invite) await tx.waitlistEntry.update({ where: { id: invite.id }, data: { reservedNodeId: null, status: 'REGISTERED', registeredAt: now } });
       await tx.instanceEvent.create({
         data: { instanceId: instance.id, type: 'runtime.placed', message: 'Capacity reserved on runtime node' },
       });
