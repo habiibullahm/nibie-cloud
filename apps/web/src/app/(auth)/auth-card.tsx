@@ -22,6 +22,7 @@ import {
   normalizeCode,
   oauthRedirectUrl,
 } from "@/lib/auth/signup"
+import { visiblePackages } from "@/lib/plan-visibility"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
 
 type Step = { kind: "form" } | { kind: "code"; email: string }
@@ -40,7 +41,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   useEffect(() => {
     if (!register) return
     const value = new URLSearchParams(location.search).get("package") ?? ""
-    if (["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"].includes(value)) {
+    if (visiblePackages().includes(value)) {
       queueMicrotask(() => setChoice(value))
     }
   }, [register])
@@ -243,7 +244,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <Card>
       <CardHeader>
         <h1 className="type-h1">{english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}</h1>
-        <CardDescription>{register ? "Buat akun sekarang. Starter Free 14 hari tersedia bila kapasitas server mencukupi. Satu kali per akun, tanpa pembayaran." : "Selamat datang kembali."}</CardDescription>
+        <CardDescription>{register ? "Buat akun gratis, lalu mulai dengan Starter Free 14 hari bila kapasitas server tersedia. Satu kali per akun, tanpa pembayaran." : "Selamat datang kembali."}</CardDescription>
         {choice && <p>Pilihanmu · {choice}. Periksa harga dan ketersediaan setelah masuk.</p>}
       </CardHeader>
       <form onSubmit={submit}>

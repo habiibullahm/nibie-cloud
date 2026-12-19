@@ -23,7 +23,7 @@ const ACTIVE = { timeout: 120_000 }
 test("deploy creates a real container and the instance becomes Active", async ({ page }) => {
   await page.goto("/dashboard/deploy")
   await page.getByLabel("Instance name").fill(NAME)
-  await page.getByRole("button", { name: "Deploy instance" }).click()
+  await page.getByRole("button", { name: /Get Started for Free|Mulai gratis/ }).click()
   await page.getByRole("alertdialog", { name: "Deploy instance?" }).getByRole("button", { name: "Deploy instance" }).click()
   await page.waitForURL(/\/instances\/[0-9a-f-]{36}$/)
   instanceId = page.url().split("/").pop()!

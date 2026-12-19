@@ -10,7 +10,7 @@ test("a signed-in user without an invitation can open onboarding and choose Star
   await expect(page.getByText("Demo small", { exact: true })).toBeVisible()
   await expect(page.getByText(/No plan is open for your account/)).toHaveCount(0)
   await page.getByLabel("Instance name").fill("e2e-outsider")
-  await expect(page.getByRole("button", { name: "Deploy instance" })).toBeEnabled()
+  await expect(page.getByRole("button", { name: /Get Started for Free|Mulai gratis/ })).toBeEnabled()
   const token = await signInToken(emailOf("outsider"), required(USER_PASSWORD_VAR))
   expect(await listInstances(token)).toEqual([])
 })

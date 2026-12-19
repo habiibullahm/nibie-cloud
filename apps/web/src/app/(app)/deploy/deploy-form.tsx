@@ -19,6 +19,7 @@ import type { CheckoutResult } from "@/lib/api"
 import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
 import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
+import { visiblePlans } from "@/lib/plan-visibility"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { keyForBody, type KeySlot } from "./idempotency-key"
@@ -50,17 +51,18 @@ export function DeployForm() {
   const placeable = useMemo(() => regions.data?.filter((r) => r.hasCapacity) ?? [], [regions.data])
   const region = placeable.find((r) => r.id === (regionId || placeable[0]?.id))
   const regionReady = !showRegion || region !== undefined
-  // Every plan is listed; the ones this account cannot take now are shown out of stock and cannot be chosen.
-  const openPlans = plans.data?.filter((p) => p.available) ?? []
-  const freePlan = plans.data?.find((p) => p.monthlyPriceIdr === null)
+  // Pro plans are hidden while HIDE_PRO_PLANS is on (the backend already omits them; this also covers mock previews).
+  const availablePlans = useMemo(() => visiblePlans(plans.data ?? []), [plans.data])
+  const openPlans = availablePlans.filter((p) => p.available)
+  const freePlan = availablePlans.find((p) => p.monthlyPriceIdr === null)
   const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
   const waitlistHref = `${process.env.NEXT_PUBLIC_LANDING_URL ?? ""}/#daftar-tunggu`
   const [expanded, setExpanded] = useState(false)
   const preferred = search.get("package")
-  const initial = plans.data?.find(p => p.name === preferred) ?? plans.data?.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
-  const selected = plans.data?.find(p => p.id === (planId || initial?.id))
+  const initial = availablePlans.find(p => p.name === preferred) ?? availablePlans.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
+  const selected = availablePlans.find(p => p.id === (planId || initial?.id))
   const plan = selected?.available && !plans.isError ? selected : undefined
-  const visible = expanded || !plan ? plans.data : [plan]
+  const visible = expanded || !plan ? availablePlans : [plan]
   const reasons = {
     trial_used: "Uji coba sudah digunakan",
     slots_full: "Slot gratis penuh",
@@ -196,7 +198,9 @@ export function DeployForm() {
                   <Info aria-hidden="true" />
                   <AlertTitle>Starter Free sedang penuh</AlertTitle>
                   <AlertDescription>
-                    Slot gratis belum tersedia. <a className="text-foreground underline underline-offset-4" href={waitlistHref}>Masuk daftar tunggu</a> untuk diundang saat kapasitas dibuka, atau pilih paket berbayar yang tersedia.
+                    Slot gratis belum tersedia.{" "}
+                    <a className="text-foreground underline underline-offset-4" href={waitlistHref}>{t("Join Waitlist")}</a>{" "}
+                    untuk diundang saat kapasitas dibuka, atau pilih paket berbayar yang tersedia.
                   </AlertDescription>
                 </Alert>
               ) : null}
@@ -298,7 +302,7 @@ export function DeployForm() {
                 : t("Deploying…")
               : priced
                 ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan ? firstChargeIdr(plan) : null, lang) })
-                : t("Deploy instance")}
+                : t("Get Started for Free")}
           </Button>
         </aside>
       </div>

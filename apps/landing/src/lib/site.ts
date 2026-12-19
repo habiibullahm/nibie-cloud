@@ -22,7 +22,7 @@ export const SITE = {
   registerUrl: `${DASHBOARD}/register`,
   docsUrl: "/docs",
   /** Date shown on the legal pages. Update it whenever their text changes. */
-  legalUpdated: "17 Desember 2026",
+  legalUpdated: "19 Desember 2026",
 } as const
 
 /**
@@ -49,6 +49,14 @@ export function signupOpen(raw: string | undefined = process.env.NEXT_PUBLIC_SIG
  * slots are left. Build variable NEXT_PUBLIC_FREE_BETA_OPEN=true; needs NEXT_PUBLIC_API_URL for the counter.
  */
 export function freeBetaOpen(raw: string | undefined = process.env.NEXT_PUBLIC_FREE_BETA_OPEN): boolean {
+  return raw?.trim().toLowerCase() === "true"
+}
+
+/**
+ * Free-first pricing switch. Build variable NEXT_PUBLIC_HIDE_PRO_PLANS=true hides the Pro plans from the public pricing
+ * cards, FAQ and legal copy without changing prices in the database. Changing it needs a rebuild.
+ */
+export function hideProPlans(raw: string | undefined = process.env.NEXT_PUBLIC_HIDE_PRO_PLANS): boolean {
   return raw?.trim().toLowerCase() === "true"
 }
 

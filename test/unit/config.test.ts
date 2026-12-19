@@ -568,6 +568,18 @@ describe('operator alerting settings', () => {
   });
 });
 
+describe('loadConfig: hide Pro plans', () => {
+  it('is off by default and reads an explicit boolean', () => {
+    expect(loadConfig(base).hideProPlans).toBe(false);
+    expect(loadConfig({ ...base, HIDE_PRO_PLANS: 'true' }).hideProPlans).toBe(true);
+    expect(loadConfig({ ...base, HIDE_PRO_PLANS: 'false' }).hideProPlans).toBe(false);
+  });
+
+  it('refuses any other value', () => {
+    expect(() => loadConfig({ ...base, HIDE_PRO_PLANS: 'yes' })).toThrow('HIDE_PRO_PLANS');
+  });
+});
+
 describe('loadConfig: free trial', () => {
   it('is off by default with a 14 day retention', () => {
     const cfg = loadConfig(base);
@@ -584,6 +596,18 @@ describe('loadConfig: free trial', () => {
   it.each(['FREE_TRIAL_DAYS', 'FREE_RETENTION_DAYS'])('refuses a negative or fractional %s', (key) => {
     expect(() => loadConfig({ ...base, [key]: '-1' })).toThrow(key);
     expect(() => loadConfig({ ...base, [key]: '1.5' })).toThrow(key);
+  });
+});
+
+describe('loadConfig: Pro visibility switch', () => {
+  it('is off by default and reads HIDE_PRO_PLANS=true', () => {
+    expect(loadConfig(base).hideProPlans).toBe(false);
+    expect(loadConfig({ ...base, HIDE_PRO_PLANS: 'true' }).hideProPlans).toBe(true);
+    expect(loadConfig({ ...base, HIDE_PRO_PLANS: 'false' }).hideProPlans).toBe(false);
+  });
+
+  it.each(['1', 'yes', 'on', 'maybe'])('refuses HIDE_PRO_PLANS=%s', (value) => {
+    expect(() => loadConfig({ ...base, HIDE_PRO_PLANS: value })).toThrow('HIDE_PRO_PLANS');
   });
 });
 

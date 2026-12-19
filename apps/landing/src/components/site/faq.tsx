@@ -1,6 +1,17 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
-import { creditText } from "@/lib/plans"
+import { formatUsd, visiblePlans } from "@/lib/plans"
 import { Section } from "./section"
+
+function pricingFaq() {
+  const creditPlans = visiblePlans().filter((p) => p.creditUsd > 0)
+  const creditLine = creditPlans.length > 0
+    ? ` ${creditPlans.map((p) => `${p.name} memberi kredit NibieRouter $${formatUsd(p.creditUsd)}`).join("; ")} setiap periode yang dibayar.`
+    : ""
+  return {
+    q: "Apakah pemakaian AI sudah termasuk di paket?",
+    a: `Paket berbayar tanpa kredit tidak termasuk pemakaian AI.${creditLine} Kredit yang tidak terpakai tetap di saldo AI. Di luar kredit itu, pemakaian AI ditagih terpisah, lewat NibieRouter atau API key provider milikmu sendiri. Kami tidak menjanjikan pemakaian AI tanpa batas.`,
+  }
+}
 
 const FAQ = [
   {
@@ -8,8 +19,8 @@ const FAQ = [
     a: "Tidak. Kami menyediakan container dan penyimpanan untuk instance Hermes-mu, dan mengurus operasinya. Kamu bekerja lewat dashboard, Hermes Webapp, atau aplikasi resmi Hermes Mobile; Telegram tersedia sebagai integrasi opsional.",
   },
   {
-    q: "Apakah pemakaian AI sudah termasuk di paket?",
-    a: `Paket Hosting dan Pro tidak termasuk pemakaian AI. Paket Hosting + Kredit AI memberi kredit NibieRouter ${creditText("hosting-kredit")}, dan Pro + Kredit AI ${creditText("pro-kredit")}, setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. Di luar kredit itu, pemakaian AI ditagih terpisah, lewat NibieRouter atau API key provider milikmu sendiri. Kami tidak menjanjikan pemakaian AI tanpa batas.`,
+    q: "Apakah saya perlu bayar untuk mulai?",
+    a: "Tidak. Paket utama untuk mulai adalah Starter Free: gratis 14 hari, satu kali per akun selama kapasitas server tersedia. Tanpa pembayaran. Saat kapasitas penuh, kamu bisa masuk daftar tunggu dan admin akan mengirim undangan lewat email. Paket berbayar tersedia bila kamu butuh resource lebih besar atau kredit AI.",
   },
   {
     q: "Seberapa terisolasi instance saya dari pelanggan lain?",
@@ -26,15 +37,16 @@ const FAQ = [
 ]
 
 export function Faq() {
+  const items = [...FAQ.slice(0, 1), pricingFaq(), ...FAQ.slice(1)]
   return (
     <Section id="faq" label="FAQ" title="Pertanyaan yang sering muncul">
       <Accordion type="single" collapsible defaultValue="item-0" className="rounded-md border bg-card">
-        {FAQ.map((f, i) => (
+        {items.map((f, i) => (
           <AccordionItem key={f.q} value={`item-${i}`}>
             <AccordionTrigger>{f.q}</AccordionTrigger>
             <AccordionContent>
               {f.a}
-              {i === FAQ.length - 1 ? (
+              {i === items.length - 1 ? (
                 <>
                   {" "}
                   <a href="/kebijakan-refund" className="text-foreground underline underline-offset-4">

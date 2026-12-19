@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
-import { FIRST_MONTH_PLANS, creditText, formatIdr } from "@/lib/plans"
+import { FIRST_MONTH_PLANS, creditAmountsText, formatIdr, visiblePlans } from "@/lib/plans"
 import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
@@ -66,7 +66,7 @@ export default function SyaratLayananPage() {
               terakhir periode langganan. Kamu dapat mematikan perpanjangan otomatis kapan saja di halaman Billing instance.
             </li>
             <li>
-              Paket Hosting + Kredit AI memberi kredit NibieRouter sebesar {creditText("hosting-kredit")}, dan paket Pro + Kredit AI sebesar {creditText("pro-kredit")}, setiap periode
+              Paket berbayar dengan kredit memberi kredit NibieRouter {creditAmountsText(visiblePlans()) || "sesuai paket"}, setiap periode
               yang dibayar. Kredit yang tidak terpakai tetap di saldo AI.
             </li>
             <li>

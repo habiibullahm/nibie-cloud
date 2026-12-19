@@ -243,6 +243,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         billing: {
           gateway: config.billing ? 'sumopod' : null,
           paidCheckoutOpen: config.paidCheckoutOpen,
+          hideProPlans: config.hideProPlans === true,
           walletEnabled: config.walletEnabled === true,
           walletAutoRenew: config.walletEnabled === true && config.walletAutoRenew === true,
           sumopod: config.billing
@@ -341,21 +342,35 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
     registerAdminMcp(api);
 
     api.get('/overview', async () => {
-      const [customers, instances, subscriptions, pendingPayments, byStatus, openTickets] = await Promise.all([
+      const [customers, registrations, instances, subscriptions, pendingPayments, byStatus, openTickets, waitlistJoins, waitlistConfirmed, provisionedInstances, activatedTenants] = await Promise.all([
         prisma.tenant.count(),
+        prisma.user.count(),
         prisma.instance.count({ where: { deletedAt: null } }),
         prisma.subscription.count(),
         prisma.payment.count({ where: { status: 'PENDING' } }),
         prisma.instance.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } }),
         prisma.supportTicket.count({ where: { status: 'OPEN' } }),
+        prisma.waitlistEntry.count(),
+        prisma.waitlistEntry.count({ where: { status: { not: 'UNCONFIRMED' } } }),
+        prisma.instance.count({ where: { events: { some: { type: 'instance.active' } } } }),
+        prisma.instance.findMany({
+          where: { events: { some: { type: 'instance.active' } } },
+          select: { tenantId: true },
+          distinct: ['tenantId'],
+        }),
       ]);
       return {
         counts: {
           customers,
+          registrations,
           instances,
           subscriptions,
           pendingPayments,
           openTickets,
+          waitlistJoins,
+          waitlistConfirmed,
+          provisionedInstances,
+          activatedUsers: activatedTenants.length,
           activeInstances: byStatus.find((r) => r.status === 'ACTIVE')?._count._all ?? 0,
           failedInstances: byStatus.find((r) => r.status === 'FAILED')?._count._all ?? 0,
         },

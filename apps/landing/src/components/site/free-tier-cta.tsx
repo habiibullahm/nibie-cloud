@@ -26,7 +26,7 @@ export function FreeTierBadge({ trialDays = freeTrialDays() }: { trialDays?: num
  */
 export function FreeTierCta({
   children,
-  availableLabel = "Daftar sekarang",
+  availableLabel = "Mulai gratis",
 }: {
   children?: React.ReactNode
   availableLabel?: string

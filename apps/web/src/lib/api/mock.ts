@@ -1,3 +1,4 @@
+import { visiblePlans } from "@/lib/plan-visibility"
 import { ApiError, type BillingApi, type HermesApi, type InstancesApi, type MobileAccess, type MobileVerification, type PreviewApi } from "./client"
 import { MODEL_FORMAT, TELEGRAM_TOKEN_FORMAT, TELEGRAM_USER_ID_FORMAT } from "./providers"
 import { createMockTicketsApi } from "./tickets"
@@ -157,7 +158,7 @@ export interface MockOptions {
 
 export function createMockApi(opts: MockOptions = {}): HermesApi {
   const latency = opts.latencyMs ?? 120
-  const plans = opts.plans ?? PLANS
+  const plans = visiblePlans(opts.plans ?? PLANS)
   const rows = new Map<string, Row>()
   const providers = new Map<string, ProviderConfig>()
   const telegrams = new Map<string, TelegramConfig>()

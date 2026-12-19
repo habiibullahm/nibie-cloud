@@ -59,6 +59,7 @@ function SettingsCards({ s }: { s: AdminSettings }) {
             items={[
               { k: "Gateway", v: b.gateway ? mono(b.gateway) : "Mati" },
               { k: "Checkout berbayar", v: b.paidCheckoutOpen ? "Terbuka untuk semua" : "Hanya akun undangan" },
+              { k: "Paket Pro", v: b.hideProPlans ? "Disembunyikan dari pembelian baru" : "Ditampilkan" },
               { k: "SumoPod", v: b.sumopod ? `${b.sumopod.env} · webhook ${b.sumopod.webhookSigned ? "bertanda tangan (Svix)" : "token saja"}` : "Tidak diatur" },
             ]}
           />

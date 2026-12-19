@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { authErrorMessage, isFreshUser } from "@/lib/auth/signup"
 import { getSupabase } from "@/lib/auth/supabase"
+import { visiblePackages } from "@/lib/plan-visibility"
 
 /** Where Google sends the person back (PKCE): trades the one-time `code` for a session, then continues. */
 export function CallbackView() {
@@ -39,7 +40,7 @@ export function CallbackView() {
         choice = sessionStorage.getItem("nibie.package") ?? ""
         sessionStorage.removeItem("nibie.package")
       } catch { /* Use the normal destination. */ }
-      if (["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"].includes(choice)) {
+      if (visiblePackages().includes(choice)) {
         router.replace(`/deploy?package=${encodeURIComponent(choice)}`)
       } else router.replace(isFreshUser(data.user?.created_at) ? "/deploy" : "/instances")
     })

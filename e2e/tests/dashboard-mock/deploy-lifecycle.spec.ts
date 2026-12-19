@@ -3,7 +3,7 @@ import { BASE, deployInstance, status, waitActive } from "./helpers"
 
 test("the deploy form refuses an empty name and says why", async ({ page }) => {
   await page.goto(`${BASE}/deploy`)
-  await page.getByRole("button", { name: "Deploy instance" }).click()
+  await page.getByRole("button", { name: "Get Started for Free" }).click()
   await expect(page.getByText("Enter a name for your instance.")).toBeVisible()
   await expect(page).toHaveURL(/\/deploy$/)
 })
