@@ -24,6 +24,8 @@ export interface TransitionOpts {
   owner?: string;
   /** Extra guard, e.g. "lease has expired" for the reaper. */
   fence?: Prisma.InstanceWhereInput;
+  /** Runs inside the same transaction after the status change and event (outbox writes, no external calls). */
+  after?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
 /**
@@ -60,6 +62,7 @@ async function casAndRecord(prisma: PrismaClient, o: TransitionOpts): Promise<vo
     });
     if (res.count === 0) throw new ConflictError('Instance state changed concurrently');
     await tx.instanceEvent.create({ data: { instanceId: o.id, type: o.eventType, message: o.message } });
+    if (o.after) await o.after(tx);
   });
 }
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { EmailEditor } from "./email-editor"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -76,6 +77,7 @@ function SettingsCards({ s }: { s: AdminSettings }) {
               { k: "Pengirim", v: s.email.from ? mono(s.email.from) : "-" },
             ]}
           />
+          <EmailEditor />
         </CardContent>
       </Card>
 

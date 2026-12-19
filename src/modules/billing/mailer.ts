@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import nodemailer from 'nodemailer';
 import type { Config } from '../../config/env.js';
 import type { Logger } from '../../shared/logger.js';
@@ -10,6 +11,11 @@ export interface MailMessage {
   html?: string;
   /** Where a reply goes. A monitored address shows Gmail a person stands behind the mail; `noreply@` alone looks like bulk. */
   replyTo?: string;
+  /**
+   * Optional delivery hook carrying SMTP acceptance info (the provider message id when present). Not sent to the
+   * transport; callers use it to record delivery evidence without changing the Mailer's success contract.
+   */
+  onAccepted?: (info: { messageId: string | null }) => void;
 }
 
 export interface Mailer {
@@ -24,6 +30,8 @@ export const MAIL_FROM_NAME = 'Nibie Cloud';
 type Transport = { sendMail(message: { from: { name: string; address: string }; to: string; subject: string; text: string; html?: string; replyTo?: string }): Promise<unknown> };
 
 export interface TransportFactoryInput { host: string; port: number; secure: boolean; auth: { user: string; pass: string } }
+
+const recipientSchema = z.email();
 
 const defaultFactory = (o: TransportFactoryInput): Transport =>
   nodemailer.createTransport({ ...o, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 });
@@ -41,11 +49,28 @@ export function createMailer(mail: Config['mail'], logger: Logger, transportFact
   return {
     enabled: true,
     async send(m) {
+      const { onAccepted, ...content } = m;
+      // Reject address lists before handing the envelope to Nodemailer.
+      if (!recipientSchema.safeParse(content.to).success) throw new MailSendError();
+      let info: unknown;
       try {
-        await transport.sendMail({ from: { name: MAIL_FROM_NAME, address: mail.from }, to: m.to, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}) });
-      } catch (e) {
-        logger.warn({ errName: (e as Error).name }, 'email send failed');
+        info = await transport.sendMail({ from: { name: MAIL_FROM_NAME, address: mail.from }, to: content.to, subject: content.subject, text: content.text, ...(content.html ? { html: content.html } : {}), ...(content.replyTo ? { replyTo: content.replyTo } : {}) });
+      } catch {
+        logger.warn('email send failed');
         throw new MailSendError();
+      }
+      const result = (info ?? {}) as { accepted?: unknown[]; rejected?: unknown[]; messageId?: unknown };
+      const accepted = result.accepted;
+      const confirmed = Array.isArray(accepted) && accepted.length === 1 && typeof accepted[0] === 'string'
+        && accepted[0].toLowerCase() === content.to.toLowerCase();
+      if (((transportFactory === defaultFactory || accepted !== undefined) && !confirmed) || (Array.isArray(result.rejected) && result.rejected.length > 0)) {
+        logger.warn({ rejected: Array.isArray(result.rejected) ? result.rejected.length : 0 }, 'email rejected by SMTP');
+        throw new MailSendError();
+      }
+      try {
+        onAccepted?.({ messageId: typeof result.messageId === 'string' ? result.messageId : null });
+      } catch {
+        // A caller's bookkeeping hook must never turn an accepted SMTP send into a failed delivery/retry.
       }
     },
   };

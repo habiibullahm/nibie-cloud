@@ -13,6 +13,7 @@ import type {
   AdminInstanceDetail,
   AdminMe,
   AdminNode,
+  AdminNotification,
   AdminOverview,
   AdminPage,
   AdminPayment,
@@ -29,12 +30,30 @@ export interface AdminFailedJob {
   reason?: string
 }
 
+export interface EmailTemplate {
+  kind: string
+  label: string
+  description: string
+  subject: string
+  html: string
+  defaultSubject: string
+  defaultHtml: string
+  contentHtml: string
+  variables: Record<string, string>
+  updatedAt: string | null
+}
+
+type TemplateChange = { reason: string; updatedAt: string | null } &
+  ({ reset: true } | { subject: string; html: string })
+
 /**
  * Browser client for the admin API (`/api/v1/admin/*`). Every call carries the signed-in user's
  * Supabase access token; the backend checks `ADMIN_EMAILS` and answers 403 for everyone else. The UI
  * must render nothing until `/me` has answered 200 — the guard is server-side, not here.
  */
 export interface AdminApi {
+  emailTemplates(): Promise<EmailTemplate[]>
+  updateEmailTemplate(kind: string, change: TemplateChange): Promise<EmailTemplate>
   me(): Promise<AdminMe>
   system(): Promise<AdminSystem>
   overview(): Promise<AdminOverview>
@@ -46,11 +65,18 @@ export interface AdminApi {
     payments: AdminPayment[]
     /** Absent on an older backend. */
     wallet?: AdminWallet
+    /** Recent customer notification history; absent on an older backend. */
+    notifications?: AdminNotification[]
   }>
   /** Changes data: adds (positive) or takes (negative) whole rupiah from a customer's wallet. 409 `insufficient_balance` / `wallet_limit`. */
   adjustWallet(tenantId: string, amountIdr: number, reason: string): Promise<{ balanceIdr: number }>
   instances(status: string | undefined, cursor?: string): Promise<AdminPage<AdminInstance>>
-  instance(id: string): Promise<{ instance: AdminInstanceDetail; events: { id: string; type: string; message: string; createdAt: string }[] }>
+  instance(id: string): Promise<{
+    instance: AdminInstanceDetail
+    events: { id: string; type: string; message: string; createdAt: string }[]
+    /** Recent notification history; absent on an older backend. */
+    notifications?: AdminNotification[]
+  }>
   plans(): Promise<AdminPlan[]>
   /** Changes data: sets a priced plan's stock (null: no limit). Answers 409 `free_plan_stock` for the free plan. */
   setPlanStock(id: string, stockLimit: number | null, reason: string): Promise<Pick<AdminPlan, "id" | "slug" | "stockLimit">>
@@ -160,6 +186,9 @@ export function createAdminApi(opts: {
     },
     revokeBetaInvite: async (id, reason) =>
       (await call<{ invite: AdminBetaInvite }>(`/beta-invites/${encodeURIComponent(id)}/revoke`, { reason })).invite,
+    emailTemplates: async () => (await call<{ templates: EmailTemplate[] }>("/email-templates")).templates,
+    updateEmailTemplate: async (kind, change) =>
+      (await call<{ template: EmailTemplate }>(`/email-templates/${encodeURIComponent(kind)}`, change)).template,
     apiKeys: async () => (await call<{ keys: AdminApiKey[] }>("/api-keys")).keys,
     createApiKey: (input) => call<AdminApiKeyCreated>("/api-keys", input),
     revokeApiKey: async (id, reason) =>

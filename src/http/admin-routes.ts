@@ -8,6 +8,7 @@ import type { AuthClaims } from '../modules/auth/token-verifier.js';
 import { ADMIN_DENIED, type AuditService } from '../modules/admin/audit-service.js';
 import type { JobQueue } from '../modules/jobs/types.js';
 import type { Mailer } from '../modules/billing/mailer.js';
+import { emailKind, listTemplates, saveTemplate } from '../modules/billing/managed-email.js';
 import { renderBetaInvite } from '../modules/billing/email-templates.js';
 import { addInvite, INVITE_SELECT, inviteCounts, isInviteExpired, listInvites, maskEmail, maskInvite, normalizeEmail } from '../modules/beta/invites.js';
 import { createKey, findActiveKey, isAdminKey, KEY_EXPIRY_DAYS, listKeys, revokeKey } from '../modules/admin/api-keys.js';
@@ -20,6 +21,7 @@ import { notifyCustomer } from './support-routes.js';
 import { maskIp } from '../shared/ip.js';
 import { AppError, AuthUnavailableError, ForbiddenError, NotFoundError, QueueUnavailableError, UnauthorizedError } from '../shared/errors.js';
 import { registerAdminMcp } from './admin-mcp.js';
+import { listNotificationHistory } from '../modules/admin/notification-history.js';
 import { ADJUST_MAX_IDR, assertUnderCap, lockWallet, moveWallet, readWallet } from '../modules/billing/wallet.js';
 import { rateBody, type AiAccountService } from '../modules/nibierouter/ai-account.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
@@ -77,6 +79,11 @@ const inviteBody = z.object({
   expiresInDays: z.number().int().min(1).max(90).nullable().optional(),
   reason,
 }).strict();
+const revision = { reason, updatedAt: z.string().datetime().nullable() };
+const templateBody = z.union([
+  z.object({ ...revision, subject: z.string().min(1).max(200), html: z.string().min(1).max(20000) }).strict(),
+  z.object({ ...revision, reset: z.literal(true) }).strict(),
+]);
 const revokeBody = z.object({ reason }).strict();
 const stockBody = z.object({ stockLimit: z.number().int().min(0).max(100000).nullable(), reason }).strict();
 const adjustBody = z.object({
@@ -96,7 +103,7 @@ function via(req: { adminKey?: { prefix: string } }): Record<string, string> {
 
 /** Keys are managed only from a signed-in panel session at `aal2`: a key must never mint or revoke keys. */
 function assertSession(req: { adminKey?: unknown }): void {
-  if (req.adminKey) throw new ForbiddenError('Admin keys are managed from the admin panel only', 'session_required');
+  if (req.adminKey) throw new ForbiddenError('This operation requires an admin panel session', 'session_required');
 }
 const pageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -264,6 +271,26 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       },
     }));
 
+    api.get('/email-templates', async (req) => {
+      assertSession(req);
+      return { templates: await listTemplates(prisma) };
+    });
+
+    api.post<{ Params: { kind: string } }>('/email-templates/:kind', async (req) => {
+      assertSession(req);
+      const kind = emailKind.parse(req.params.kind);
+      const body = templateBody.parse(req.body);
+      const actorEmail = req.admin!.email;
+      return prisma.$transaction(async (tx) => {
+        const template = await saveTemplate(tx, kind, body);
+        await audit.record({
+          actorEmail, action: 'POST /email-templates/:kind', targetType: 'email_template', targetId: null,
+          reason: body.reason, detail: { kind, reset: 'reset' in body },
+        }, tx);
+        return { template };
+      });
+    });
+
     api.get('/api-keys', async (req) => {
       assertSession(req);
       return { keys: await listKeys(prisma) };
@@ -374,7 +401,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       if (!tenant) throw new NotFoundError('Customer not found');
-      const [instances, subscriptions, payments, wallet] = await Promise.all([
+      const [instances, subscriptions, payments, wallet, notifications] = await Promise.all([
         prisma.instance.findMany({
           where: { tenantId, deletedAt: null },
           orderBy: { createdAt: 'desc' },
@@ -403,6 +430,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           },
         }),
         readWallet(prisma, tenantId),
+        listNotificationHistory(prisma, { tenantId }, 100),
       ]);
       return {
         customer: {
@@ -417,6 +445,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         subscriptions,
         payments,
         wallet,
+        notifications,
       };
     });
 
@@ -498,12 +527,15 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       if (!instance) throw new NotFoundError('Instance not found');
-      const events = await prisma.instanceEvent.findMany({
-        where: { instanceId: id },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        select: { id: true, type: true, message: true, createdAt: true },
-      });
+      const [events, notifications] = await Promise.all([
+        prisma.instanceEvent.findMany({
+          where: { instanceId: id },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+          select: { id: true, type: true, message: true, createdAt: true },
+        }),
+        listNotificationHistory(prisma, { instanceId: id }, 100),
+      ]);
       return {
         instance: {
           ...instance,
@@ -513,6 +545,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           tenant: undefined,
         },
         events,
+        notifications,
       };
     });
 

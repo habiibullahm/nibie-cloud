@@ -28,8 +28,10 @@ export class FakeMailer implements Mailer {
   enabled = true;
   readonly sent: MailMessage[] = [];
   failNext = false;
+  private sequence = 0;
   async send(m: MailMessage) {
     if (this.failNext) { this.failNext = false; throw new Error('smtp down'); }
+    m.onAccepted?.({ messageId: `fake-${++this.sequence}@example.test` });
     this.sent.push(m);
   }
 }
@@ -63,15 +65,22 @@ export function makeBilling(
     wallet?: boolean;
     placement?: NodeScheduler;
     paidNodeRegions?: readonly string[];
+    /** Wire the instance activation outbox callback (off by default so older test suites keep their exact mail counts). */
+    activationEmail?: boolean;
   } = {},
 ) {
   const logger = createLogger({ level: 'silent' });
   const runtime = new FakeRuntime();
   const clock = o.clock ?? makeClock();
+  let billingRef: BillingService | null = null;
   const service = new InstanceService({
     prisma, runtime, image: 'hermes-stub:0.2.0', production: false, logger, pollIntervalMs: 20, healthTimeoutMs: 300,
     masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', containerRuntime: 'runc', now: () => clock.now,
     ...(o.placement ? { placement: o.placement } : {}),
+    ...(o.activationEmail ? {
+      onInstanceActive: async (tx, info) => (billingRef ? billingRef.enqueueInstanceReady(tx, info) : null),
+      deliverInstanceNotification: async (notificationId) => { await billingRef?.deliverNotificationById(notificationId); },
+    } : {}),
   });
   const commands = new InstanceCommands({ service, queue: null, logger });
   const sumopod = new FakeSumoPod();
@@ -84,6 +93,7 @@ export function makeBilling(
       ...(o.paidNodeRegions !== undefined ? { paidNodeRegions: o.paidNodeRegions } : {}),
       walletEnabled: o.wallet ?? false,
     });
+  billingRef = billing;
   return { billing, sumopod, mailer, runtime, service, commands, clock, logger };
 }
 

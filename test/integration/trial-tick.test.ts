@@ -110,12 +110,14 @@ describe('TrialTick', () => {
     await env.billing.upgrade({
       tenantId: s.tenant.id, email: s.user.email, instanceId, planId: s.plan.id, idempotencyKey: randomUUID(),
     });
-    // Day 28 is the deadline, the invoice (valid 60 minutes) is still open.
+    // Day 28 is the deadline. The six-hour upgrade invoice is still open.
     const held = await at(28);
     expect(held.deleted).toBe(0);
     expect((await instance()).status).toBe('STOPPED');
-    // The invoice has expired: nothing can be paid any more, so the deletion goes ahead.
-    const later = await at(28.1);
+    expect((await at(28.1)).deleted).toBe(0);
+    expect((await instance()).status).toBe('STOPPED');
+    // The invoice expires at 28.24 days. Only then can the retained trial be deleted.
+    const later = await at(28.25);
     expect(later.deleted).toBe(1);
     expect((await instance()).status).toBe('DELETED');
   });

@@ -150,9 +150,12 @@ was written for Duitku and is historical. Go-live steps: [billing-go-live.md](bi
   stopped, volume kept, customer start/restart answers `409 subscription_suspended`), then 30 days of retention, then
   the instance is deleted. A verified renewal at any point before deletion reinstates the subscription and restarts the
   instance. Cancel only sets non-renewal. Deleting the instance by hand ends the subscription without refund.
-- **Emails** (Indonesian, via SumoPod): receipt, reminders 7/3/1 days before the end, grace started, a day before
-  suspension, suspended, a week before deletion, deleted. One per kind per period; after downtime only the current
-  one is sent. A mail failure never blocks a payment or a transition; the notice is retried on the next tick.
+- **Emails** (Indonesian, via SumoPod): activation (`instance_ready`), payment/upgrade/top-up receipts, reminders
+  7/3/1 days before the end, grace started, a day before suspension, suspended, a week before deletion, deleted.
+  One per kind per period; after downtime only the current one is sent. Payment, upgrade, top-up and activation
+  receipts use the `CustomerNotification` outbox (written in the same transaction, with SMTP `messageId` stored when
+  accepted and retried by the billing tick; failed attempts stay visible in the admin notification history). A mail
+  failure never blocks a payment or a transition.
 - **Billing tick:** runs inside the existing locked maintenance job (at most once per 5 minutes per process), or on its
   own timer without Redis. It expires unpaid invoices, closes purchases nobody paid for after 7 days, advances the
   lifecycle and repairs a paid subscription whose instance was never created or restarted (a crash after the

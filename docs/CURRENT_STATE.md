@@ -1,5 +1,34 @@
 # Current State — Hermes Cloud
 
+## 2026-12-19 · Combined release candidate, production blocked
+
+- PR #166 integrates the capacity candidate `644f6ba` in `3253cca`. The main branch was still
+  `0d0bf16` at integration. Neither release had been deployed. Review the live manifest, current
+  and previous images, automatic rollback, host telemetry and operator access before rollout.
+- At 00:33 UTC, the production API returned 200 for health and 401 for unauthenticated plans.
+  Dashboard and registration returned 200. The public counter reported zero available.
+  The 19 full reservations held 65,536 MiB. Nine stopped expired trials would hold a 6,732 MiB
+  pool under the new policy if all qualified. Six slots remain an estimate conditional on the
+  scheduler budgets and peak measurements. No retention deadline had passed.
+- Local PostgreSQL applied 40 migrations with RLS enabled on both new tables. Admin sessions
+  with MFA can edit 18 lifecycle templates with audited changes, synthetic previews, a protected
+  content slot and version checks. Supabase authentication emails remain managed separately.
+- Backend type checking and the three focused PostgreSQL suites passed (28 tests covering
+  template permissions, concurrent send claims, stale recovery, suppression and capacity).
+  Dashboard type checking, lint and 316 tests passed. SMTP was simulated. Browser interaction
+  and production delivery have not been verified.
+- [Notification runbook](runbook-payments.md#customer-email-release-and-reconciliation).
+  No live SMTP or inbox acceptance, customer campaign, cleanup or host changes were performed.
+  The previous campaign recorded ten offers. Resolve ambiguous sends before any retry.
+
+## 2026-12-19 · Customer notification reliability audit and outbox
+
+- **Production audit (read-only, 2026-12-18T21:50Z).** Live Admin MCP data: 28 live instances (16 ACTIVE, 12 STOPPED), 27 Starter Free trials and 1 paid Hosting subscription; SMTP configured (`noreply@nibie.app`). All currently-due trial reminders and retention warnings are recorded: the 9 expired-trial rows in retention have `trial_ended`, and the one within 7 days of deletion (`78f2f426`) also has `trial_deletion_warning`. Historical gap: `78f2f426` lacks `trial_7d`/`trial_1d` from the trial backfill; no bulk mail was sent. Active paid renewal reminders are not due yet (period ends 2027-01-05). No production emails were sent by this work.
+- **Missing/broken paths fixed.** (1) New free instance provisioning queues an Indonesian activation mail (`instance_ready`) with trial end, deletion deadline, cheapest-offer price and instance link. (2) Payment, free-to-paid upgrade and top-up receipts are queued in the new `CustomerNotification` outbox inside the business transaction, delivered immediately with `messageId` stored, and retried by the billing tick (max 12 attempts, stale `SENDING` recovered). Free-to-paid/plan-change upgrades get their own `upgrade_completed` mail naming the plan and amount. (3) Billing reminder buttons now deep-link to `/dashboard/instances/<id>/billing` instead of the instance list. (4) Paid final `deleted` notice waits until the instance row is actually `DELETED` and is retried if SMTP fails. (5) Mailer rejects SMTP answers with empty `accepted`/non-empty `rejected`; admin customer/instance detail and MCP now include unified notification history (outbox rows including failures plus legacy trial/billing claims), rendered in the admin panel.
+- **Schema/migration.** `20261218150000_customer_notifications`: `CustomerNotification` (unique `dedupeKey`, recipient, non-secret JSON context, status/attempts/lastAttemptAt/sentAt/messageId/lastError, RLS on). No pricing, quotas, infrastructure or customer data changed.
+- **Checks (local, 2026-12-19).** Backend `pnpm build` passed. New unit tests (`email-notifications`, `mailer-acceptance`) 7/7 passed; full `pnpm test:unit` 649 passed, 6 skipped, same 14 known Windows-only egress failures. Isolated Postgres 16.6 on temporary `127.0.0.1:55433`: all 39 migrations applied; new `notification-reliability` integration suite 9/9 passed; affected `billing-service`, `billing-upgrade`, `wallet`, `admin-api`, `admin-api-keys` 113/113 passed. `billing-tick` and `trial-tick` still hit only the two pre-existing 60-vs-360-minute invoice-expiry assertion failures. Dashboard `typecheck`, `lint`, `test` (39 files, 316 tests) and `build` passed.
+- **Not deployed and not verified live.** PR open for review; migration not applied to production; real SMTP delivery, bounce/webhook telemetry and production admin history remain unverified until approved. Rollback before deployment: revert PR (no data). After migration: leave table or drop `CustomerNotification` explicitly in an approved rollback.
+
 ## 2026-12-19 · Dynamic admission release gate (unreleased)
 
 - The fleet excludes nodes without valid fresh XFS measurements from new placement. Any future timestamp, a missing or zero total, a stale sample or an inconsistent peak fails closed. The host collector checks the mount type. The whole-server guard holds expired trials until STOPPED, and a pre-stop sample cannot discount the retained volume. Staged recovery retains the larger of the current and reserved upgrade plan.

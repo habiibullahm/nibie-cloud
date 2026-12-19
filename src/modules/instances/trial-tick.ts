@@ -42,7 +42,7 @@ export interface TrialTickSummary { stopped: number; deleted: number; emails: nu
  * The cheapest priced plan that is for sale, as the offer in the trial mails. Read from the database each time, never
  * hard-coded. The first-month price is the monthly price until a first-month promo exists.
  */
-export async function cheapestOffer(prisma: PrismaClient, now: Date): Promise<TrialOffer | null> {
+export async function cheapestOffer(prisma: PrismaClient | Prisma.TransactionClient, now: Date): Promise<TrialOffer | null> {
   const plans = await prisma.plan.findMany({
     where: { active: true, monthlyPriceIdr: { not: null } }, orderBy: [{ monthlyPriceIdr: 'asc' }, { slug: 'asc' }],
   });
