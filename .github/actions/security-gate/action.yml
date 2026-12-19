@@ -1,0 +1,61 @@
+name: Nibie security gate
+description: Install pinned security scanners and run the Nibie security harness.
+
+inputs:
+  mode:
+    description: Harness mode (advisory, enforce or local)
+    required: false
+    default: advisory
+  evidence:
+    description: Evidence JSON output path
+    required: false
+    default: security-evidence.json
+
+runs:
+  using: composite
+  steps:
+    - name: Install pinned security scanners
+      shell: bash
+      env:
+        GITLEAKS_VERSION: 8.30.1
+        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        ACTIONLINT_VERSION: 1.7.12
+        ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        SEMGREP_VERSION: 1.190.0
+      run: |
+        set -euo pipefail
+        tools="${RUNNER_TEMP}/nibie-security-tools"
+        mkdir -p "$tools"
+        if [ ! -x "$tools/gitleaks" ]; then
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o "$tools/gitleaks.tar.gz"
+          echo "${GITLEAKS_SHA256}  $tools/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$tools/gitleaks.tar.gz" -C "$tools" gitleaks
+          rm -f "$tools/gitleaks.tar.gz"
+        fi
+        if [ ! -x "$tools/actionlint" ]; then
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" -o "$tools/actionlint.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $tools/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$tools/actionlint.tar.gz" -C "$tools" actionlint
+          rm -f "$tools/actionlint.tar.gz"
+        fi
+        if [ ! -x "$tools/semgrep" ]; then
+          if python3 -m venv "$tools/venv" >/dev/null 2>&1 && "$tools/venv/bin/python" -m pip install --disable-pip-version-check --quiet "semgrep==${SEMGREP_VERSION}"; then
+            ln -sf "$tools/venv/bin/semgrep" "$tools/semgrep"
+          else
+            rm -rf "$tools/venv" "$tools/semgrep-lib"
+            python3 -m pip install --disable-pip-version-check --quiet --target "$tools/semgrep-lib" "semgrep==${SEMGREP_VERSION}"
+            {
+              printf '%s\n' '#!/usr/bin/env bash'
+              printf 'export PYTHONPATH="%s/semgrep-lib${PYTHONPATH:+:$PYTHONPATH}"\n' "$tools"
+              printf '%s\n' 'exec python3 -c '\''import sys; sys.argv[0]="semgrep"; from semgrep.console_scripts.entrypoint import main; main()'\'' "$@"'
+            } > "$tools/semgrep"
+            chmod +x "$tools/semgrep"
+          fi
+        fi
+    - name: Run Nibie security harness
+      shell: bash
+      env:
+        NIBIE_GITLEAKS: ${{ runner.temp }}/nibie-security-tools/gitleaks
+        NIBIE_ACTIONLINT: ${{ runner.temp }}/nibie-security-tools/actionlint
+        NIBIE_SEMGREP: ${{ runner.temp }}/nibie-security-tools/semgrep
+      run: node security/check.mjs --mode "${{ inputs.mode }}" --evidence "${{ inputs.evidence }}"

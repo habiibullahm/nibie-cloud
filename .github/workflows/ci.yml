@@ -1,5 +1,5 @@
-# Basic checks for every package: type-check, lint and unit tests. No secrets, no Docker.
-# The backend integration tests (Postgres, Redis, Docker) are not run here yet.
+# Checks for every package: type-check, lint, unit tests, backend integration tests and the security gate.
+# The integration job uses Postgres, Redis and Docker (no production credentials).
 name: ci
 
 on:
@@ -23,17 +23,72 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.28.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:unit
+
+  integration:
+    name: Backend integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: postgresql://hermes:hermes_dev_only@127.0.0.1:5433/hermes_test
+      REDIS_URL: redis://:hermes_dev_only@127.0.0.1:6380
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: hermes
+          POSTGRES_PASSWORD: hermes_dev_only
+          POSTGRES_DB: hermes_test
+        ports:
+          - 127.0.0.1:5433:5432
+        options: >-
+          --health-cmd "pg_isready -U hermes -d hermes_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            apps/web/pnpm-lock.yaml
+            apps/landing/pnpm-lock.yaml
+            apps/docs/pnpm-lock.yaml
+            e2e/pnpm-lock.yaml
+      - name: Start Redis for the job queue
+        run: >-
+          docker run -d --name ci-redis -p 127.0.0.1:6380:6379 redis:7.4
+          redis-server --appendonly yes --maxmemory-policy noeviction --requirepass hermes_dev_only
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm test:integration
+      - name: Remove leftover tenant containers
+        if: always()
+        run: |
+          docker rm -f ci-redis || true
+          docker ps -aq --filter "name=^hermes-" | xargs -r docker rm -f
+          docker volume ls -q --filter "name=^hermes-data-" | xargs -r docker volume rm -f
+          docker network ls -q --filter "name=^hn" | xargs -r docker network rm || true
 
   web:
     runs-on: ubuntu-latest
@@ -42,11 +97,13 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.28.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -63,11 +120,13 @@ jobs:
       run:
         working-directory: apps/landing
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.28.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -85,11 +144,13 @@ jobs:
       run:
         working-directory: apps/docs
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
           version: 10.28.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -97,3 +158,31 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+
+  security:
+    name: Nibie security gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Nibie security gate
+        uses: ./.github/actions/security-gate
+        with:
+          mode: ${{ vars.HARNESS_ENFORCE == 'true' && 'enforce' || 'advisory' }}
+          evidence: security-evidence.json
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: security-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: security-evidence.json
+          if-no-files-found: warn
+          retention-days: 14

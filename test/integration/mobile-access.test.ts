@@ -213,7 +213,7 @@ it('publishes only after verified owner binding and fails closed on revision, ow
 
 it('runs first-party verification through the backend routes and rejects foreign origins/sessions', async () => {
   const email = 'owner@example.test';
-  const key = 'test-ingress-key-0123456789abcdef';
+  const key = 'test-ingress-key-0123456789abcdef'; // gitleaks:allow
   const userId = randomUUID();
   const sessionId = randomUUID();
   let now = 1_000_000;
@@ -333,7 +333,7 @@ it('filters READY browser and native auth responses and checks session subjects 
   });
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const port = (upstream.address() as { port: number }).port;
-  const key = 'test-ingress-key-0123456789abcdef';
+  const key = 'test-ingress-key-0123456789abcdef'; // gitleaks:allow
   const email = 'owner@example.test';
   const userId = randomUUID();
   const verifyAccessToken = vi.fn(async (token: string) => {

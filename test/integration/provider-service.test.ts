@@ -13,7 +13,7 @@ import { seed } from '../helpers/service-env.js';
 
 const prisma = createPrisma(process.env.DATABASE_URL!);
 const KEY = 'sk-canary-provider-key-0123456789';
-const KEY2 = 'sk-canary-second-key-9876543210';
+const KEY2 = 'sk-canary-second-key-9876543210'; // gitleaks:allow
 const BASE = 'https://llm.example.com/v1';
 
 interface Call { url: string; auth: string | undefined; maxBytes: number | undefined }

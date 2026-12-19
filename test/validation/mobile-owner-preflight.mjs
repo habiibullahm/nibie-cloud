@@ -49,7 +49,7 @@ assert s.get('auth_required') is True and s.get('auth_providers') == ['nous']
 assert get('/api/sessions')[0] == 401
 assert get('/api/auth/me')[0] == 401
 assert get('/auth/callback?code=invalid&state=invalid')[0] == 400
-assert get('/api/ws',{'Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ=='})[0] == 403
+assert get('/api/ws',{'Connection':'Upgrade','Upgrade':'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ=='})[0] == 403  # gitleaks:allow
 status,location,_ = get('/auth/login?provider=nous')
 assert status in (302,303,307), status
 u=url.urlsplit(location)

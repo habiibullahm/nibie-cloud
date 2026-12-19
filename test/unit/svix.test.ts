@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SVIX_TOLERANCE_SEC, verifySvixSignature } from '../../src/modules/billing/svix.js';
 
 // Svix's published test vector.
-const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
+const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw'; // gitleaks:allow
 const ID = 'msg_p5jXN8AQM9LWM0D4loKWxJek';
 const TS = '1614265330';
 const BODY = '{"test": 2432232314}';

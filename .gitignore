@@ -8,3 +8,6 @@ dist
 
 # Local MCP server config for agent sessions (can grant access to the Supabase project)
 .mcp.json
+
+# Nibie harness evidence (downloaded from CI artifacts)
+security-evidence.json
