@@ -23,7 +23,9 @@
 
 ## 2026-12-19 — Managed Hermes image upgrade (branch `feat/managed-image-upgrade`, not merged or deployed)
 
-- **Production inspection (read-only SSH).** `jkt-1` runs backend `hermes-cloud-backend:259eb82`; host
+- **Production inspection (read-only SSH).** Snapshot taken before PR #174 deployed (main is now `da2b3e2`;
+  PR #174 verification found the same 42 tenant containers on v0.23.1 and 40 migrations; this branch adds
+  migration 41). `jkt-1` ran backend `hermes-cloud-backend:259eb82`; host
   `backend.env` had `HERMES_IMAGE=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08`
   (v0.23.1), `MOBILE_ACCESS_ENABLED=true`, and the same v0.23.1 digest in `MOBILE_ACCESS_IMAGES`. Docker showed 42
   managed tenant containers, all created from image ID `276d44685c65` (30 running, 12 exited). DB `Instance.image`:
@@ -58,17 +60,25 @@
   rollback after expiry returns `backup_missing`; capacity admission is serialized under PostgreSQL advisory lock
   `image-upgrade-capacity` and reserves plan storage for active upgrades + unexpired retained backups; stale
   `DELETING` cleanup removes backup volumes; `AGENT_VERSION=2` makes older runtime agents fail closed.
-  **Staging finding:** first v1.0.7 start on a volume took ~1.5–4 minutes on local Docker staging (bundled plugin
+  **Staging finding:** first v1.0.7 start on a volume took ~1.5–5.8 minutes on local Docker staging (bundled plugin
   discovery/updates in `01-hermes-setup`, 1 CPU/1 GiB); the original 120 s health timeout aborted a healthy upgrade,
-  so the defaults for `ImageUpgradeService`, `InstanceService` and `Reconciler` were raised to **360 s**.
-- **Verification (final branch head).** Backend `pnpm build` passed. The Linux/WSL full backend unit suite (62 files, 678 tests, including Linux-only egress suites, no skips) passed on the final-head source tree (00:04-00:06 local) and earlier at `6d3d348`.
+  so the defaults for `ImageUpgradeService`, `InstanceService` and `Reconciler` were raised to **360 s**. One
+  STOPPED-instance Webapp run became ready at ~5m50s under local load, leaving little timeout margin; watch the
+  production canary startup time and consider raising the default if host starts approach 360 s.
+- **Verification (branch head, merged with `origin/main` `9a04bd6` in merge commit `8262c3e`).** The merge resolved
+  only the `docs/CURRENT_STATE.md` conflict (PR #173 entry kept alongside PR #174 entries) and aligned
+  `test/integration/admin-api-keys.test.ts` with PR #174's `hideProPlans` admin setting. Backend `pnpm build`
+  passed. Linux/WSL full backend unit suite: 62 files / 678 tests (pre-merge) and 63 files / 685 tests (merged tree),
+  including Linux-only egress suites, no skips. Merged tree also passed web typecheck/lint/tests 324/324, landing
+  typecheck/lint/tests 91/91, e2e typecheck, and targeted integration tests (image-upgrade 17/17, free-first 3/3,
+  admin-api-keys 7/7).
   Migration compatibility was checked on a fresh PostgreSQL database with the 40 pre-PR migrations and an existing
   `ACTIVE` `Instance` row, then `20261219110000_image_upgrades`: existing row intact, `UPGRADING` enum added,
   partial unique active index rejects a second active row while allowing a historic `COMPLETED` row, RLS enabled.
   New integration tests passed (`test/integration/image-upgrade.test.ts` 17/17 and
   `test/integration/image-upgrade-docker.test.ts` 1/1 against real Docker + stub archive/verify/restore, `.env`
   preservation, tenant volume kept, backup volume cleanup). Integration regression across all 73 files (batches): 17 files / 408 tests passed initially, then the full run caught a real expected-shape assertion in `test/integration/admin-api-keys.test.ts` for `settings.images` (fixed); 45 non-Docker files / 347 tests passed (including the fixed file); 11 Docker files / 92 tests passed with 2 skipped (`egress-canary` real-daemon cases needing a canary image/rules; skipped cases are not counted as passed).
-  Dashboard `pnpm typecheck`, `pnpm lint` and 319 tests passed (run on `6d3d348`; no dashboard files changed in follow-up backend hardening). UI preview screenshots were captured locally with
+  Dashboard `pnpm typecheck`, `pnpm lint` passed with 319 tests on `6d3d348` and 324 tests on the merged tree. UI preview screenshots were captured locally with
   mock fixtures (temporary fixture patches reverted; not customer/production data): customer version card and
   operator instance list/detail at desktop 1440px and mobile 390px under
   `C:\Users\muhammad.habiibullah\AppData\Local\Temp\opencode\screenshots\`.
@@ -86,8 +96,9 @@
   Web-Mobile/NibieRouter post-upgrade flows, so those remain unverified (inference used a synthetic local
   OpenAI-compatible mock); production egress-policy interaction with v1.0.7 first-start plugin setup is also
   unverified. Remote runtime agents need the updated backend image before upgrades on remote nodes (`jkt-2`
-  offline). Draft PR: https://github.com/habiibullahm/nibie-cloud/pull/173 (branch `feat/managed-image-upgrade`,
-  head the latest commit on `feat/managed-image-upgrade`); do not merge/deploy/upgrade production without approval.
+  offline). The 360 s health timeout has little margin against the slowest observed v1.0.7 first start
+  (~5m50s locally). Draft PR: https://github.com/habiibullahm/nibie-cloud/pull/173 (branch `feat/managed-image-upgrade`);
+  do not merge/deploy/upgrade production without approval.
 
 ## 2026-12-19 · Final acceptance test on isolated local staging and production deploy record (PR #171)
 
