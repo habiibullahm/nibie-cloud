@@ -109,7 +109,8 @@ a = sys.argv[1:]
 if a[0] == 'snapshots':
     print(json.dumps([{ 'short_id': 'aaaa0001', 'tags': ['tenant-vol', 'inst-' + os.environ['FAKE_INSTANCE']], 'time': '2026-12-19T00:00:00Z' }]))
 elif a[0] == 'restore':
-    stage = pathlib.Path(sys.argv[3]) / os.environ['STAGE_ROOT'].lstrip('/') / os.environ['FAKE_INSTANCE']
+    target = a[a.index('--target') + 1]
+    stage = pathlib.Path(target) / os.environ['STAGE_ROOT'].lstrip('/') / os.environ['FAKE_INSTANCE']
     stage.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(stage / 'state.db'); c.execute('create table t(x)'); c.commit(); c.close()
     (stage / 'usage.db').write_text('{"cache": true}\\n')
