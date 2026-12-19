@@ -85,7 +85,7 @@ export function createBullQueue(o: { redisUrl: string; prefix?: string; queueNam
         // finished) cannot absorb this request, which passed its state check later: give it its own job.
         else if (state === 'active' || state === 'completed') jobId = `${jobId}_${randomUUID().slice(0, 8)}`;
       }
-      await q().add(p.op, { op: p.op, tenantId: p.tenantId, instanceId: p.instanceId }, { jobId });
+      await q().add(p.op, { op: p.op, tenantId: p.tenantId, instanceId: p.instanceId, ...(p.upgradeId ? { upgradeId: p.upgradeId } : {}) }, { jobId });
       return { jobId };
     }),
 

@@ -7,6 +7,7 @@ import type { Logger } from '../../shared/logger.js';
 import type { WebappProber } from './webapp-probe.js';
 import type { MobileAccessVerifier } from './verifier.js';
 import { createNousTokenVerifier, nousSubjectHash, type NousTokenVerifier } from './portal-token.js';
+import { assertNoActiveImageUpgrade } from '../instances/image-info.js';
 
 /** Host loopback ports for Webapps: below Linux's ephemeral range, so Docker's random ports never take them. */
 export const PORT_MIN = 21000;
@@ -144,6 +145,7 @@ export class MobileAccessService {
   /** Assigns the endpoint, or turns it back on, or retries a failed attempt. Repeating it changes nothing. */
   async enable(tenantId: string, instanceId: string): Promise<MobileAccessView> {
     const inst = await this.owned(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     this.assertUsable(inst);
     let restart = false;
     for (let attempt = 0; ; attempt++) {
@@ -192,6 +194,7 @@ export class MobileAccessService {
     }
     const id = clientId.trim();
     const inst = await this.owned(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     this.assertUsable(inst);
     const changed = await this.d.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Instance" WHERE id = ${instanceId}::uuid FOR UPDATE`;
@@ -221,6 +224,7 @@ export class MobileAccessService {
   /** Keep the hostname, discard the client binding and request a restart when needed. */
   async disable(tenantId: string, instanceId: string): Promise<MobileAccessView> {
     const inst = await this.owned(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     const changed = await this.d.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Instance" WHERE id = ${instanceId}::uuid FOR UPDATE`;
       const row = await tx.mobileAccess.findUnique({ where: { instanceId, tenantId } });

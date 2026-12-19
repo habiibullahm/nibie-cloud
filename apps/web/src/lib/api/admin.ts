@@ -9,6 +9,9 @@ import type {
   AdminCustomerDetail,
   AdminCustomerInstance,
   AdminHostUsage,
+  AdminImageUpgrade,
+  AdminImageUpgradeResult,
+  AdminBatchImageUpgradeResult,
   AdminInstance,
   AdminInstanceDetail,
   AdminMe,
@@ -77,7 +80,15 @@ export interface AdminApi {
     events: { id: string; type: string; message: string; createdAt: string }[]
     /** Recent notification history; absent on an older backend. */
     notifications?: AdminNotification[]
+    /** Managed Hermes image upgrade history; absent on an older backend. */
+    imageUpgrades?: AdminImageUpgrade[]
   }>
+  /** Changes data: starts a managed Hermes image upgrade to the approved digest. Operator session only. */
+  upgradeInstanceImage(id: string, reason: string): Promise<AdminImageUpgradeResult>
+  /** Changes data: rolls back a completed image upgrade using its verified pre-upgrade backup. */
+  rollbackInstanceImage(id: string, reason: string, upgradeId?: string): Promise<AdminImageUpgradeResult>
+  /** Changes data: controlled batch rollout for explicit instance ids (up to 50). */
+  batchUpgradeImages(instanceIds: string[], reason: string): Promise<{ results: AdminBatchImageUpgradeResult[] }>
   plans(): Promise<AdminPlan[]>
   /** Changes data: sets a priced plan's stock (null: no limit). Answers 409 `free_plan_stock` for the free plan. */
   setPlanStock(id: string, stockLimit: number | null, reason: string): Promise<Pick<AdminPlan, "id" | "slug" | "stockLimit">>
@@ -164,6 +175,12 @@ export function createAdminApi(opts: {
       (await call<{ wallet: { balanceIdr: number } }>(`/customers/${encodeURIComponent(tenantId)}/wallet/adjust`, { amountIdr, reason })).wallet,
     instances: async (status, cursor) => toPage(await call<Paged<"instances", AdminInstance>>(`/instances${qs({ status, cursor })}`), "instances"),
     instance: (id) => call(`/instances/${encodeURIComponent(id)}`),
+    upgradeInstanceImage: async (id, reason) =>
+      call<AdminImageUpgradeResult>(`/instances/${encodeURIComponent(id)}/image-upgrade`, { reason }),
+    rollbackInstanceImage: async (id, reason, upgradeId) =>
+      call<AdminImageUpgradeResult>(`/instances/${encodeURIComponent(id)}/image-upgrade/rollback`, { reason, ...(upgradeId ? { upgradeId } : {}) }),
+    batchUpgradeImages: (instanceIds, reason) =>
+      call<{ results: AdminBatchImageUpgradeResult[] }>("/image-upgrades/batch", { instanceIds, reason }),
     plans: async () => (await call<{ plans: AdminPlan[] }>("/plans")).plans,
     setPlanStock: async (id, stockLimit, reason) =>
       (await call<{ plan: Pick<AdminPlan, "id" | "slug" | "stockLimit"> }>(`/plans/${encodeURIComponent(id)}/stock`, { stockLimit, reason })).plan,

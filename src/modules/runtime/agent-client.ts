@@ -1,11 +1,11 @@
 import { Agent, request } from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
-import { NetworkPolicyMissingError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
+import { ImageBackupError, ImageRestoreError, NetworkPolicyMissingError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
 import type { HostUsage } from '../admin/host-usage.js';
 import type { readBackupMetadata } from '../instances/backup-metadata.js';
 import { AGENT_API, AGENT_VERSION, type AgentCall, type QuotaList } from './agent-protocol.js';
 import { ConfigUnreadableError } from './hermes-config.js';
-import type { RuntimeInspection, RuntimeManager, RuntimeSpec } from './types.js';
+import type { RuntimeInspection, RuntimeManager, RuntimeSpec, VolumeBackupResult, VolumeBackupSpec, VolumeRestoreSpec } from './types.js';
 
 type Backup = Awaited<ReturnType<typeof readBackupMetadata>>;
 type InspectionWire = Omit<RuntimeInspection, 'startedAt'> & { startedAt: string | null };
@@ -43,6 +43,8 @@ export class RuntimeAgentClient implements RuntimeManager {
               case 'volume_quota_missing': reject(new VolumeQuotaMissingError()); return;
               case 'network_policy_missing': reject(new NetworkPolicyMissingError()); return;
               case 'config_unreadable': reject(new ConfigUnreadableError()); return;
+              case 'image_backup_failed': reject(new ImageBackupError()); return;
+              case 'image_restore_failed': reject(new ImageRestoreError()); return;
               case 'invalid_request': reject(new ValidationError('Runtime node rejected the operation')); return;
               default: fail();
             }
@@ -80,5 +82,15 @@ export class RuntimeAgentClient implements RuntimeManager {
   async volumeUsage() { return new Map(await this.call<[string, number][]>({ op: 'volumeUsage' })); }
   remove(instanceId: string, { deleteVolume }: { deleteVolume: boolean }) {
     return this.call<void>({ op: 'remove', instanceId, deleteVolume });
+  }
+  imageAvailable(instanceId: string, image: string) { return this.call<boolean>({ op: 'imageAvailable', instanceId, image }, 10_000); }
+  backupVolume(spec: VolumeBackupSpec) {
+    return this.call<VolumeBackupResult>({ op: 'backupVolume', spec }, 300_000);
+  }
+  restoreVolume(spec: VolumeRestoreSpec) {
+    return this.call<void>({ op: 'restoreVolume', spec }, 300_000);
+  }
+  removeBackupVolume(instanceId: string) {
+    return this.call<void>({ op: 'removeBackupVolume', instanceId }, 30_000);
   }
 }

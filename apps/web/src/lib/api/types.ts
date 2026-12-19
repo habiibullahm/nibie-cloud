@@ -16,6 +16,7 @@ export const BACKEND_STATUSES = [
   "DEGRADED",
   "STOPPING",
   "STOPPED",
+  "UPGRADING",
   "FAILED",
   "DELETING",
   "DELETED",
@@ -41,6 +42,22 @@ export interface Instance {
   trialEndsAt: string | null
   /** Free trial: when the kept data of a stopped trial is deleted (ISO). Null: no trial. */
   trialDataUntil: string | null
+  /** Managed Hermes image status; absent on an older backend. */
+  imageInfo?: InstanceImageInfo
+}
+
+/** Managed Hermes image version/compatibility summary (backend `ImageInfo`). */
+export interface InstanceImageInfo {
+  currentImage: string
+  currentLabel: string
+  stableImage: string
+  stableLabel: string
+  status: "up_to_date" | "update_available" | "updating" | "update_failed"
+  upgradeId: string | null
+  upgradeStatus: string | null
+  errorCode: string | null
+  webMobileSupported: boolean
+  stableWebMobileSupported: boolean
 }
 
 export interface InstanceStatusView {

@@ -1,6 +1,7 @@
 "use client"
 
 import { MobileAccessCard } from "./mobile-access-card"
+import { ImageVersionCard } from "./image-version-card"
 import Link from "next/link"
 import { Check, CircleX, Copy, Minus, TriangleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -44,6 +45,7 @@ export default function OverviewPage() {
         </Card>
       ) : null}
       <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
+      <ImageVersionCard info={instance.imageInfo} />
       <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
       <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
       <StatusCard instance={instance} />

@@ -184,6 +184,10 @@ export class RuntimeFleet implements RuntimeManager {
   }
   async checkHealth(...args: Parameters<RuntimeManager['checkHealth']>) { return (await this.entry(args[0])).runtime.checkHealth(...args); }
   async remove(...args: Parameters<RuntimeManager['remove']>) { return (await this.entry(args[0])).runtime.remove(...args); }
+  async imageAvailable(instanceId: string, image: string) { return (await this.entry(instanceId)).runtime.imageAvailable(instanceId, image); }
+  async backupVolume(spec: Parameters<RuntimeManager['backupVolume']>[0]) { return (await this.entry(spec.instanceId)).runtime.backupVolume(spec); }
+  async restoreVolume(spec: Parameters<RuntimeManager['restoreVolume']>[0]) { return (await this.entry(spec.instanceId)).runtime.restoreVolume(spec); }
+  async removeBackupVolume(instanceId: string) { return (await this.entry(instanceId)).runtime.removeBackupVolume(instanceId); }
   async volumeUsage(): Promise<Map<string, number>> {
     const instances = await this.prisma.instance.findMany({
       where: { deletedAt: null }, select: { id: true, nodeId: true },

@@ -9,6 +9,9 @@ import { AuditService } from './modules/admin/audit-service.js';
 import { InstanceService } from './modules/instances/instance-service.js';
 import { DiskMonitor } from './modules/instances/disk-monitor.js';
 import { InstanceCommands } from './modules/instances/instance-commands.js';
+import { ImageUpgradeService } from './modules/instances/image-upgrade-service.js';
+import { ImageUpgradeCommands } from './modules/instances/image-upgrade-commands.js';
+import { readHostUsage } from './modules/admin/host-usage.js';
 import { cheapestOffer, TrialTick } from './modules/instances/trial-tick.js';
 import { LogService } from './modules/integrations/log-service.js';
 import { NIBIEROUTER_BASE_URL, ProviderService } from './modules/integrations/provider-service.js';
@@ -90,15 +93,44 @@ logger.info({ secretStore: secretStore !== null }, 'secret storage');
 const purge = secretStore ? (tenantId: string, instanceId: string) => purgeIntegrations({ prisma, secrets: secretStore }, tenantId, instanceId) : undefined;
 const retireCopies = fleet ? (instanceId: string) => retireDeletedCopies({ prisma, fleet, logger }, instanceId) : undefined;
 const logService = new LogService({ prisma, runtime, loader: runtimeConfig, masterKey: config.masterKey });
+const auditService = new AuditService({ prisma });
+const approvedImage = config.stableImage ?? config.hermesImage;
+const approvedImageLabel = config.stableImageLabel ?? config.hermesImage;
+// Preflight capacity for the temporary pre-upgrade volume copy. Same plan storage is reserved; fresh host
+// telemetry is required in fleet mode (fail closed). Local dev without a snapshot still verifies node reachability
+// through the runtime during preflight.
+const upgradeCapacityCheck = async (inst: { nodeId: string }, plan: { storageMb: number }, reservedMb: number) => {
+  if (fleet) {
+    const node = fleet.placementNodes().find((n) => n.id === inst.nodeId);
+    if (!node || typeof node.volumesTotalMb !== 'number' || typeof node.volumesUsedMb !== 'number') return { ok: false as const, reason: 'node_unavailable' };
+    const used = Math.max(node.volumesUsedMb, node.volumesPeakMb ?? 0);
+    return node.volumesTotalMb - used - reservedMb >= plan.storageMb ? { ok: true as const } : { ok: false as const, reason: 'storage' };
+  }
+  const host = await readHostUsage().catch(() => null);
+  if (host && typeof host.volumesTotalMb === 'number' && typeof host.volumesUsedMb === 'number') {
+    const used = Math.max(host.volumesUsedMb, host.volumesPeakMb ?? 0);
+    if (host.volumesTotalMb - used - reservedMb < plan.storageMb) return { ok: false as const, reason: 'storage' };
+  }
+  return { ok: true as const };
+};
+const imageUpgrades = new ImageUpgradeService({
+  prisma, runtime, logger, approvedImage, approvedImageLabel, production: config.nodeEnv === 'production',
+  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers,
+  diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig,
+  mobileAccessImages: config.mobileAccess?.images ?? [],
+  backupRetentionDays: config.imageUpgradeBackupRetentionDays,
+  capacityCheck: upgradeCapacityCheck, audit: auditService,
+});
 let billingService: BillingService | null = null;
 const service = new InstanceService({
-  prisma, runtime, image: config.hermesImage, production: config.nodeEnv === 'production', logger,
+  prisma, runtime, image: approvedImage, production: config.nodeEnv === 'production', logger,
   masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig, placement, localNodeId: fleet?.localNodeId(), paidNodeRegions: config.paidNodeRegions, freeRetentionDays: config.freeRetentionDays, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}),
   onInstanceActive: async (tx, info) => (billingService ? billingService.enqueueInstanceReady(tx, info) : null),
   deliverInstanceNotification: async (notificationId) => { await billingService?.deliverNotificationById(notificationId); },
+  imageStatus: (instances) => imageUpgrades.infos(instances),
 });
 // With a job queue the sweeper owns PENDING rows; the reaper must not fail them first.
-const reconciler = new Reconciler({ prisma, runtime, logger, masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, reapPending: config.redisUrl === null, runtimeConfig, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}) });
+const reconciler = new Reconciler({ prisma, runtime, logger, masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, reapPending: config.redisUrl === null, runtimeConfig, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}), recoverImageUpgrade: (inst, owner) => imageUpgrades.recoverStale(inst, owner) });
 // The customer API exists only when a Supabase project is configured.
 const customer = config.supabaseUrl
   ? { verify: createTokenVerifier({ supabaseUrl: config.supabaseUrl }), identity: new IdentityService({ prisma }), prisma, fleet }
@@ -107,6 +139,7 @@ logger.info({ customerApi: customer !== undefined }, 'customer API');
 // With REDIS_URL, operations are jobs and the reconciler is a scheduled job; without it, everything runs inline.
 const queue = config.redisUrl ? createBullQueue({ redisUrl: config.redisUrl, logger }) : null;
 const commands = new InstanceCommands({ service, queue, logger });
+const imageUpgradeCommands = new ImageUpgradeCommands({ service: imageUpgrades, queue, logger });
 logger.info({ jobQueue: queue !== null }, 'job queue');
 const mobileVerifier = config.mobileAccess && config.dashboardOrigin
   ? new MobileAccessVerifier({ hostnamePattern: mobileHostnamePattern(config.mobileAccess.domain) })
@@ -177,7 +210,7 @@ logger.info({ billing: billing !== null, mail: mailer.enabled, walletAutoRenew: 
 // The admin API exists only when a Supabase project is configured: it authenticates the same tokens
 // the customer API does. An empty ADMIN_EMAILS opens it to nobody (fail closed).
 const admin = customer
-  ? { verify: customer.verify, prisma, audit: new AuditService({ prisma }), queue, fleet, ...(placement ? { placement } : {}) }
+  ? { verify: customer.verify, prisma, audit: auditService, queue, fleet, ...(placement ? { placement } : {}), imageUpgrades, imageUpgradeCommands }
   : undefined;
 logger.info({ adminApi: admin !== undefined, adminEmails: config.adminEmails.length }, 'admin API');
 // Operator alerts: derived from state the platform already records, delivered to the owner's Telegram.
@@ -198,13 +231,13 @@ const nodes = fleet && placement ? {
     config: { masterKey: config.masterKey, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers },
   }),
 } : undefined;
-const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, mobileAccess, mobileVerifier, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
+const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, mobileAccess, mobileVerifier, imageUpgrades, imageUpgradeCommands, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
 
 let stopReconciler: () => void | Promise<void> = () => undefined;
 let stopWorker: (() => Promise<void>) | undefined;
 if (config.redisUrl && queue) {
   const redisUrl = config.redisUrl;
-  stopWorker = createInstanceWorker({ redisUrl, service, logger }).close;
+  stopWorker = createInstanceWorker({ redisUrl, service, imageUpgrades, logger }).close;
   // Returns at once: if Redis is down at boot the API still starts, the schedule registers when Redis
   // returns, and until then this process reconciles on its own timer.
   // The billing tick rides on the same locked maintenance run (it throttles itself to once per 5 minutes).
@@ -212,6 +245,8 @@ if (config.redisUrl && queue) {
   const maintenance = {
     reconcileAll: async () => {
       await reconciler.reconcileAll();
+      await imageUpgradeCommands.resumePending();
+      await imageUpgrades.pruneExpiredBackups();
       await router?.runNewFree();
       await billingTick?.run();
       await alertScanner.run();
@@ -230,7 +265,13 @@ if (config.redisUrl && queue) {
   alertTimer.unref();
   const routerTimer = router ? setInterval(() => void router.runNewFree(), 15_000) : null;
   routerTimer?.unref();
+  const upgradeTimer = setInterval(() => {
+    void imageUpgradeCommands.resumePending();
+    void imageUpgrades.pruneExpiredBackups();
+  }, 15_000);
+  upgradeTimer.unref();
   stopReconciler = () => {
+    clearInterval(upgradeTimer);
     if (routerTimer) clearInterval(routerTimer);
     if (billingTimer) clearInterval(billingTimer);
     clearInterval(alertTimer);

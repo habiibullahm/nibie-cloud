@@ -1,5 +1,5 @@
 import type { Logger } from '../../shared/logger.js';
-import type { InstanceOp, JobQueue } from '../jobs/types.js';
+import type { JobQueue } from '../jobs/types.js';
 import { decideOp, type InstanceService, type InstanceView, type ProvisionInput } from './instance-service.js';
 
 export interface CommandResult {
@@ -35,7 +35,7 @@ export class InstanceCommands {
   restart = (tenantId: string, instanceId: string) => this.run('restart', tenantId, instanceId);
   delete = (tenantId: string, instanceId: string) => this.run('delete', tenantId, instanceId);
 
-  private async run(op: Exclude<InstanceOp, 'provision'>, tenantId: string, instanceId: string): Promise<CommandResult> {
+  private async run(op: 'start' | 'stop' | 'restart' | 'delete', tenantId: string, instanceId: string): Promise<CommandResult> {
     const { service, queue } = this.d;
     if (!queue) return { instance: await service[op](tenantId, instanceId), jobId: null };
     const instance = await service.getForCommand(tenantId, instanceId);

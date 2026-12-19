@@ -55,6 +55,8 @@ export interface ReconcilerDeps {
   purgeIntegrations?: (tenantId: string, instanceId: string) => Promise<void>;
   /** Best-effort cleanup of retired source volumes left on other nodes after recovery. */
   retireCopies?: (instanceId: string) => Promise<void>;
+  /** Called after the reaper took the lease of an abandoned UPGRADING row to finish/rollback crash-safely. */
+  recoverImageUpgrade?: (instance: Instance, owner: string) => Promise<void>;
 }
 
 const WATCHED = ['ACTIVE', 'DEGRADED'] as const;
@@ -92,6 +94,7 @@ export class Reconciler {
       runtimeConfig: noRuntimeConfig,
       purgeIntegrations: async () => undefined,
       retireCopies: async () => undefined,
+      recoverImageUpgrade: async () => undefined,
       ...deps,
     };
   }
@@ -124,6 +127,9 @@ export class Reconciler {
   async reconcileInstance(instanceId: string): Promise<ReconcileResult> {
     const inst = await this.d.prisma.instance.findUnique({ where: { id: instanceId } });
     if (!inst || !(WATCHED as readonly string[]).includes(inst.status)) return 'ok';
+    // A failed upgrade rollback leaves the instance parked with the verified backup kept for operator recovery.
+    // Starting the half-recovered container automatically could run the wrong image on partial data.
+    if (inst.status === 'DEGRADED' && inst.statusReason === 'image_rollback_failed') return 'skipped';
     try {
       const insp = await this.d.runtime.inspect(instanceId);
       if (insp.state !== 'running') return await this.attemptRecovery(inst, 'start', describeState(insp));
@@ -186,6 +192,23 @@ export class Reconciler {
           message: 'Operation stalled; automated recovery will take over',
         });
         return;
+      case 'UPGRADING': {
+        // Take over the expired upgrade lease (fenced), then let the image upgrade service inspect the
+        // container image, commit a healthy target, accept a healthy old image, or restore/rollback.
+        const lease = newLease(this.d.leaseTtlMs, this.d.now);
+        const took = await prisma.instance.updateMany({
+          where: { id: i.id, status: 'UPGRADING', ...(fence ? { AND: [fence] } : {}) },
+          data: { operationOwner: lease.owner, leaseExpiresAt: lease.expiresAt },
+        });
+        if (took.count === 0) throw new ConflictError('Lease renewed concurrently');
+        const stopBeat = this.heartbeat(i.id, lease.owner);
+        try {
+          await this.d.recoverImageUpgrade(i, lease.owner);
+        } finally {
+          stopBeat();
+        }
+        return;
+      }
       case 'STOPPING':
       case 'DELETING': {
         // Take over the lease first (fenced), so nothing else acts while we finish the job.
@@ -208,6 +231,7 @@ export class Reconciler {
               data: { deletedAt: new Date(), hostPort: null },
             });
             await this.d.retireCopies(i.id);
+            await runtime.removeBackupVolume(i.id).catch(() => undefined);
           }
         } finally {
           stopBeat();

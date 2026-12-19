@@ -691,4 +691,19 @@ export const ID: Record<string, string> = {
   "US${credit} AI credit is worth about {creditIdr}.": "Kredit AI US${credit} senilai sekitar {creditIdr}.",
   "US${credit} AI credit is worth about {creditIdr}, so hosting costs about {hostingIdr}.":
     "Kredit AI US${credit} senilai sekitar {creditIdr}, jadi hosting hanya sekitar {hostingIdr}.",
+  // Managed Hermes image version card
+  "Hermes version": "Versi Hermes",
+  "Managed by Nibie Cloud. No SSH, Docker, or manual package updates are needed.": "Dikelola oleh Nibie Cloud. Kamu tidak perlu SSH, Docker, atau update paket manual.",
+  "Current version": "Versi saat ini",
+  "Available stable version": "Versi stabil tersedia",
+  "Up to date": "Sudah terbaru",
+  "Updating...": "Sedang diperbarui...",
+  "Update failed": "Pembaruan gagal",
+  "Update available": "Pembaruan tersedia",
+  "The Nibie Cloud team can update this instance to the approved version. You do not need to do anything technical.": "Tim Nibie Cloud dapat memperbarui instance ini ke versi yang disetujui. Kamu tidak perlu melakukan langkah teknis apa pun.",
+  "Your instance may be briefly unavailable while the update runs (usually a few minutes). Data, configuration, conversations, memories, skills, and connected channels are kept and reconnect automatically.": "Instance kamu mungkin sempat tidak bisa diakses selama pembaruan (biasanya beberapa menit). Data, konfigurasi, percakapan, memori, skill, dan channel yang terhubung tetap aman dan tersambung kembali otomatis.",
+  "The previous version was restored automatically. The Nibie Cloud team will review the failure before trying again.": "Versi sebelumnya sudah dipulihkan otomatis. Tim Nibie Cloud akan memeriksa kegagalannya sebelum mencoba lagi.",
+  "Supported on this version": "Didukung di versi ini",
+  "Not supported on this version": "Belum didukung di versi ini",
+  "The available stable version supports Web & Mobile Access.": "Versi stabil yang tersedia sudah mendukung Web & Mobile Access.",
 }
