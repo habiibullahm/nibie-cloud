@@ -39,8 +39,11 @@ export interface ImageUpgradeServiceDeps {
   egressPolicy: EgressPolicyMode;
   runtimeConfig: RuntimeConfigLoader;
   mobileAccessImages?: readonly string[];
-  /** Fail closed when the node cannot hold the temporary pre-upgrade archive (same plan storage). */
-  capacityCheck?: (instance: Instance, plan: { storageMb: number; cpuMillis: number; memoryMb: number }) => Promise<{ ok: true } | { ok: false; reason?: string }>;
+  /**
+   * Fail closed when the node cannot hold the temporary pre-upgrade archive. `reservedMb` is the
+   * storage already reserved by other active/retained upgrade backups (worst case plan storage each).
+   */
+  capacityCheck?: (instance: Instance, plan: { storageMb: number; cpuMillis: number; memoryMb: number }, reservedMb: number) => Promise<{ ok: true } | { ok: false; reason?: string }>;
   /** Optional extra functional check after the new image is healthy (e.g. Web & Mobile probe). */
   verifyFunctional?: (instance: Instance) => Promise<void>;
   now?: () => Date;
@@ -48,6 +51,8 @@ export interface ImageUpgradeServiceDeps {
   healthTimeoutMs?: number;
   leaseTtlMs?: number;
   maxOperationMs?: number;
+  /** Days a pre-upgrade backup volume is kept after a terminal upgrade; pruned by maintenance. Default 7. */
+  backupRetentionDays?: number;
   audit?: ImageUpgradeAudit;
 }
 
@@ -100,6 +105,7 @@ export class ImageUpgradeService {
   private readonly healthTimeoutMs: number;
   private readonly leaseTtlMs: number;
   private readonly maxOperationMs: number;
+  private readonly backupRetentionDays: number;
   private readonly now: () => Date;
 
   constructor(private readonly d: ImageUpgradeServiceDeps) {
@@ -109,7 +115,13 @@ export class ImageUpgradeService {
     this.healthTimeoutMs = d.healthTimeoutMs ?? 120_000;
     this.leaseTtlMs = d.leaseTtlMs ?? 60_000;
     this.maxOperationMs = d.maxOperationMs ?? 15 * 60_000;
+    this.backupRetentionDays = d.backupRetentionDays ?? 7;
+    if (!Number.isInteger(this.backupRetentionDays) || this.backupRetentionDays < 1) throw new ValidationError('Invalid backup retention days');
     this.now = d.now ?? (() => new Date());
+  }
+
+  private retentionCutoff(): Date {
+    return new Date(this.now().getTime() - this.backupRetentionDays * 86_400_000);
   }
 
   private imageConfig(): ImageInfoConfig {
@@ -168,7 +180,7 @@ export class ImageUpgradeService {
     if (!['ACTIVE', 'DEGRADED', 'STOPPED'].includes(inst.status)) {
       throw new ConflictError(`Cannot upgrade an instance in state ${inst.status}`, 'image_upgrade_in_progress');
     }
-    await this.preflight(inst, inst.plan, target);
+    await this.preflight(inst, inst.plan, target, { skipCapacity: true });
 
     return this.d.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`image-upgrade:${inst.id}`}))`;
@@ -183,6 +195,10 @@ export class ImageUpgradeService {
       if (!['ACTIVE', 'DEGRADED', 'STOPPED'].includes(fresh.status)) {
         throw new ConflictError(`Cannot upgrade an instance in state ${fresh.status}`, 'image_upgrade_in_progress');
       }
+      // Serialize backup storage admission across concurrent requests/batches, reserving the worst-case plan
+      // storage for every active or retained upgrade backup on the node.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('image-upgrade-capacity'))`;
+      await this.assertCapacity(tx, inst, inst.plan);
       const upgrade = await tx.imageUpgrade.create({
         data: {
           instanceId: inst.id, tenantId: inst.tenantId, fromImage: fresh.image, toImage: target,
@@ -222,7 +238,13 @@ export class ImageUpgradeService {
     const retrying = upgrade.status === 'ROLLBACK_FAILED';
     if (!retrying && upgrade.status !== 'COMPLETED') throw new ConflictError('Only a completed upgrade can be rolled back', 'rollback_not_allowed');
     if (!retrying && inst.image !== upgrade.toImage) throw new ConflictError('Instance is no longer on the upgraded image', 'rollback_not_allowed');
-    if (!upgrade.backupRef || !upgrade.backupVerifiedAt) throw new ConflictError('No verified pre-upgrade backup is available', 'backup_missing');
+    if (!upgrade.backupRef || !upgrade.backupVerifiedAt || upgrade.backupPrunedAt) {
+      throw new ConflictError('No verified pre-upgrade backup is available', 'backup_missing');
+    }
+    const backupAt = upgrade.rolledBackAt ?? upgrade.completedAt ?? upgrade.backupVerifiedAt;
+    if (backupAt.getTime() < this.retentionCutoff().getTime()) {
+      throw new ConflictError('The pre-upgrade backup retention window has expired', 'backup_missing');
+    }
     await this.preflight(inst, inst.plan, upgrade.fromImage, { skipCapacity: true });
 
     return this.d.prisma.$transaction(async (tx) => {
@@ -242,6 +264,15 @@ export class ImageUpgradeService {
     return this.d.prisma.imageUpgrade.findUnique({ where: { id } });
   }
 
+  /** Removes the temporary backup volume of an instance being deleted (called by update/delete paths). */
+  async dropBackupForDeletedInstance(instanceId: string): Promise<void> {
+    await this.d.runtime.removeBackupVolume(instanceId).catch(() => undefined);
+    await this.d.prisma.imageUpgrade.updateMany({
+      where: { instanceId, backupRef: { not: null }, backupPrunedAt: null },
+      data: { backupPrunedAt: this.now() },
+    }).catch(() => undefined);
+  }
+
   async listForInstance(instanceId: string, take = 20): Promise<ImageUpgrade[]> {
     return this.d.prisma.imageUpgrade.findMany({ where: { instanceId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take });
   }
@@ -259,6 +290,56 @@ export class ImageUpgradeService {
       orderBy: [{ createdAt: 'asc' }],
       take: 100,
     });
+  }
+
+  /**
+   * Bounded backup retention cleanup (called by the maintenance tick): removes the deterministic
+   * per-instance backup volume after the retention window, and removes any leftover backup volume for a
+   * DELETED instance. Active upgrades are never pruned. Rows are marked `backupPrunedAt` so the cleanup is
+   * idempotent and a later rollback answers `backup_missing`.
+   */
+  async pruneExpiredBackups(): Promise<number> {
+    const cutoff = this.retentionCutoff();
+    const now = this.now();
+    const rows = await this.d.prisma.imageUpgrade.findMany({
+      where: { backupRef: { not: null }, backupPrunedAt: null },
+      orderBy: [{ createdAt: 'desc' }],
+      select: {
+        id: true, instanceId: true, status: true, completedAt: true, rolledBackAt: true, backupVerifiedAt: true, createdAt: true,
+        instance: { select: { status: true } },
+      },
+    });
+    const byInstance = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = byInstance.get(row.instanceId) ?? [];
+      list.push(row);
+      byInstance.set(row.instanceId, list);
+    }
+    let pruned = 0;
+    for (const [instanceId, list] of byInstance) {
+      const deleted = list[0]!.instance.status === 'DELETED';
+      if (!deleted && list.some((r) => ACTIVE_IMAGE_UPGRADE_STATUSES.includes(r.status))) continue;
+      if (!deleted) {
+        const newest = list.reduce((max, r) => {
+          const at = (r.rolledBackAt ?? r.completedAt ?? r.backupVerifiedAt ?? r.createdAt).getTime();
+          return Math.max(max, at);
+        }, 0);
+        if (newest >= cutoff.getTime()) continue;
+      }
+      try {
+        await this.d.runtime.removeBackupVolume(instanceId);
+      } catch (e) {
+        this.d.logger.warn({ instanceId, errName: (e as Error).name }, 'backup volume cleanup failed; retried by the tick');
+        continue;
+      }
+      // Only mark pruned after removeBackupVolume resolved; a runtime outage keeps rows eligible for retry.
+      const marked = await this.d.prisma.imageUpgrade.updateMany({
+        where: { instanceId, backupRef: { not: null }, backupPrunedAt: null },
+        data: { backupPrunedAt: now },
+      });
+      if (marked.count > 0) pruned++;
+    }
+    return pruned;
   }
 
   /** Worker entry point: runs one requested upgrade. All failures are settled into FAILED/ROLLED_BACK; no throw on normal failure. */
@@ -410,7 +491,7 @@ export class ImageUpgradeService {
 
   private async upgradeSteps(inst: Instance, upgrade: ImageUpgrade, plan: Plan, owner: string): Promise<void> {
     try {
-      await this.preflight(inst, plan, upgrade.toImage);
+      await this.preflight(inst, plan, upgrade.toImage, { excludeUpgradeId: upgrade.id });
     } catch (e) {
       const code = failureCode(e, 'preflight');
       const msg = this.safeMessage(e, code);
@@ -487,14 +568,20 @@ export class ImageUpgradeService {
   }
 
   private async failBeforeRecreate(inst: Instance, upgrade: ImageUpgrade, owner: string, code: string, message: string): Promise<void> {
-    let finalStatus: 'ACTIVE' | 'DEGRADED' | 'STOPPED' = upgrade.fromStatus === 'STOPPED' ? 'STOPPED' : upgrade.fromStatus === 'DEGRADED' ? 'DEGRADED' : 'ACTIVE';
+    const fromStatus = fromStatusOf(upgrade);
+    let finalStatus: 'ACTIVE' | 'DEGRADED' | 'STOPPED' = fromStatus;
     let reason: string | null = null;
-    if (upgrade.fromStatus !== 'STOPPED') {
+    if (fromStatus !== 'STOPPED') {
       try {
+        // Backup failed after the container was stopped: bring the original container back and prove it is healthy
+        // before returning the instance to its previous running state.
         await this.d.runtime.start(inst.id);
+        await this.waitHealthy(inst.id);
+        const insp = await this.d.runtime.inspect(inst.id);
+        if (insp.state !== 'running' || (insp.image !== null && insp.image !== upgrade.fromImage)) throw new Error('Recovery verification failed');
       } catch {
         finalStatus = 'DEGRADED';
-        reason = code;
+        reason = code === 'runtime_unavailable' ? 'runtime_unavailable' : 'backup_recovery_failed';
       }
     }
     const at = this.now();
@@ -601,7 +688,7 @@ export class ImageUpgradeService {
     inst: Instance,
     plan: { storageMb: number; cpuMillis: number; memoryMb: number },
     targetImage: string,
-    opts: { skipCapacity?: boolean } = {},
+    opts: { skipCapacity?: boolean; excludeUpgradeId?: string } = {},
   ): Promise<void> {
     assertPinnedImage(targetImage, { production: this.d.production });
     const available = await this.d.runtime.imageAvailable(inst.id, targetImage);
@@ -614,9 +701,53 @@ export class ImageUpgradeService {
       }
     }
     if (!opts.skipCapacity && this.d.capacityCheck) {
-      const result = await this.d.capacityCheck(inst, plan);
-      if (!result.ok) throw new AppError('The node cannot hold the temporary pre-upgrade backup', 409, 'capacity_full');
+      await this.d.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('image-upgrade-capacity'))`;
+        await this.assertCapacity(tx, inst, plan, opts.excludeUpgradeId);
+      });
     }
+  }
+
+  /** Worst-case plan storage reserved by other active/retained upgrade backups (one deterministic volume per instance). */
+  private async reservedBackupStorageMb(db: Prisma.TransactionClient | PrismaClient, excludeUpgradeId?: string): Promise<number> {
+    const cutoff = this.retentionCutoff();
+    const rows = await db.imageUpgrade.findMany({
+      where: {
+        ...(excludeUpgradeId ? { id: { not: excludeUpgradeId } } : {}),
+        backupPrunedAt: null,
+        instance: { status: { not: 'DELETED' } },
+        OR: [
+          { status: { in: [...ACTIVE_IMAGE_UPGRADE_STATUSES] } },
+          {
+            status: { in: ['COMPLETED', 'ROLLED_BACK', 'ROLLBACK_FAILED'] },
+            backupRef: { not: null },
+            OR: [
+              { rolledBackAt: { gte: cutoff } },
+              { rolledBackAt: null, completedAt: { gte: cutoff } },
+              { rolledBackAt: null, completedAt: null, backupVerifiedAt: { gte: cutoff } },
+            ],
+          },
+        ],
+      },
+      select: { instanceId: true, instance: { select: { plan: { select: { storageMb: true } } } } },
+    });
+    const byInstance = new Map<string, number>();
+    for (const row of rows) {
+      byInstance.set(row.instanceId, Math.max(byInstance.get(row.instanceId) ?? 0, row.instance.plan.storageMb));
+    }
+    return [...byInstance.values()].reduce((sum, n) => sum + n, 0);
+  }
+
+  private async assertCapacity(
+    db: Prisma.TransactionClient | PrismaClient,
+    inst: Instance,
+    plan: { storageMb: number; cpuMillis: number; memoryMb: number },
+    excludeUpgradeId?: string,
+  ): Promise<void> {
+    if (!this.d.capacityCheck) return;
+    const reservedMb = await this.reservedBackupStorageMb(db, excludeUpgradeId);
+    const result = await this.d.capacityCheck(inst, plan, reservedMb);
+    if (!result.ok) throw new AppError('The node cannot hold the temporary pre-upgrade backup', 409, 'capacity_full');
   }
 
   private specDeps() {

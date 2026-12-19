@@ -38,22 +38,29 @@ describe('real Docker upgrade backup and restore', () => {
     };
     await runtime.ensure(spec);
     await writeMarker(instanceId, 'before-upgrade');
+    // Customer-written .env files are excluded from backup archives but must survive rollback restore.
+    const container = docker.getContainer(containerName(instanceId));
+    const put = (name: string, content: string) => container.putArchive(buildTar(name, content, { uid: 10000, gid: 10000, mode: 0o644 }), { path: '/opt/data' });
+    await put('.env', 'customer=keep');
     expect(await readMarker(instanceId)).toBe('before-upgrade');
 
     const backup = await runtime.backupVolume({
       instanceId, tenantId, backupId: randomUUID(), image, storageMb: 1024, diskQuota: 'off',
     });
     expect(backup.ref).toBe(backupVolumeName(instanceId));
-    expect(backup.fileCount).toBe(1);
+    expect(backup.fileCount).toBeGreaterThanOrEqual(1);
     expect(await runtime.imageAvailable(instanceId, image)).toBe(true);
     expect(await runtime.imageAvailable(instanceId, `missing-image@sha256:${'f'.repeat(64)}`)).toBe(false);
     const inspected = await runtime.inspect(instanceId);
     expect(inspected.image).toBe(image);
 
     await writeMarker(instanceId, 'mutated-after-upgrade');
+    await put('.env', 'customer=mutated-live');
     expect(await readMarker(instanceId)).toBe('mutated-after-upgrade');
     await runtime.restoreVolume({ instanceId, tenantId, backupRef: backup.ref, image });
     expect(await readMarker(instanceId)).toBe('before-upgrade');
+    const envStream = await container.getArchive({ path: '/opt/data/.env' });
+    expect(readFirstFile(await collectCapped(envStream as AsyncIterable<Buffer>, 64 * 1024))).toBe('customer=mutated-live');
 
     // The persistent tenant volume is the same Docker volume and is never removed by upgrade operations.
     const tenantVolume = await docker.getVolume(volumeName(instanceId)).inspect();

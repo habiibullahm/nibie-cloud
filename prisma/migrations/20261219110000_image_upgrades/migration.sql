@@ -23,6 +23,7 @@ CREATE TABLE "ImageUpgrade" (
   "status" "ImageUpgradeStatus" NOT NULL DEFAULT 'PENDING',
   "backupRef" TEXT,
   "backupVerifiedAt" TIMESTAMP(3),
+  "backupPrunedAt" TIMESTAMP(3),
   "requestedByEmail" TEXT NOT NULL,
   "reason" TEXT NOT NULL,
   "errorCode" TEXT,

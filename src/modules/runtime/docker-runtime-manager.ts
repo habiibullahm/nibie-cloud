@@ -275,13 +275,20 @@ export class DockerRuntimeManager implements RuntimeManager {
       const script = [
         'set -eu',
         'mkdir -p /backup',
+        'rm -rf /backup/verify',
         'rm -f /backup/data.tar /backup/verified /backup/count',
-        'files=$(find /src -type f | wc -l | tr -d " ")',
-        'tar -C /src --exclude="./.env" --exclude="./.env.*" -cf /backup/data.tar .',
-        'tar -tf /backup/data.tar >/dev/null',
-        'printf "%s\\n" "$files" > /backup/count',
+        'tar -C /src --exclude="./.env" --exclude="./.env.*" --exclude="*/.env" --exclude="*/.env.*" -cf /backup/data.tar .',
+        'entries=$(tar -tf /backup/data.tar | grep -v "/$" | wc -l | tr -d " ")',
+        // Actual restore verification: extract the whole archive into a temp directory inside the backup volume,
+        // compare the restored regular-file/symlink count, then remove the temp copy before marking verified.
+        'mkdir -p /backup/verify',
+        'tar -C /backup/verify -xpf /backup/data.tar',
+        'restored=$(find /backup/verify \\( -type f -o -type l \\) | wc -l | tr -d " ")',
+        'test "$entries" = "$restored"',
+        'rm -rf /backup/verify',
+        'printf "%s\\n" "$restored" > /backup/count',
         'printf "ok\\n" > /backup/verified',
-        'printf "nibie-backup-ok %s\\n" "$files"',
+        'printf "nibie-backup-ok %s\\n" "$restored"',
       ].join('\n');
       let lines: string[];
       try {
@@ -309,8 +316,14 @@ export class DockerRuntimeManager implements RuntimeManager {
         'test "$(cat /backup/verified)" = ok',
         'test -f /backup/data.tar',
         'tar -tf /backup/data.tar >/dev/null',
+        // .env files are excluded from backups by policy; keep the live volume's .env files across a restore
+        // so rollback never drops customer-written env files. Runtime secrets come from the encrypted store.
+        ': > /tmp/env.list',
+        '(cd /src && find . -type f \\( -name ".env" -o -name ".env.*" \\) | sed "s|^\\./||" > /tmp/env.list)',
+        'if [ -s /tmp/env.list ]; then tar -C /src -cf /tmp/env.tar -T /tmp/env.list; fi',
         'find /src -mindepth 1 -maxdepth 1 -exec rm -rf {} +',
         'tar -C /src -xpf /backup/data.tar',
+        'if [ -s /tmp/env.list ]; then tar -C /src -xpf /tmp/env.tar; fi',
         'printf "nibie-restore-ok\\n"',
       ].join('\n');
       try {

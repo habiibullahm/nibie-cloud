@@ -150,7 +150,13 @@ export class FakeRuntime implements RuntimeManager {
     if (this.restoreFailure) throw new ImageRestoreError();
     const backup = this.backups.get(spec.instanceId);
     if (!backup || backup.ref !== spec.backupRef) throw new ImageRestoreError();
-    this.volumeFiles.set(spec.instanceId, new Map(backup.files));
+    const restored = new Map(backup.files);
+    // Mirror Docker restore: the live volume's .env files are excluded from backups but kept across restore.
+    for (const [path, content] of this.volumeFiles.get(spec.instanceId) ?? []) {
+      const base = path.split('/').at(-1) ?? '';
+      if (base === '.env' || base.startsWith('.env.')) restored.set(path, content);
+    }
+    this.volumeFiles.set(spec.instanceId, restored);
     this.restoredBackups.push(spec.backupRef);
   }
 

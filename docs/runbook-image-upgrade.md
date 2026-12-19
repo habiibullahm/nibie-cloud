@@ -36,7 +36,13 @@ lifecycle:
    XFS size quota when enforced), verify the archive listing, write `verified` and `count`. `.env*` is
    excluded, matching the Restic tenant backup policy; `config.yaml`, databases and all other files are
    included. A backup failure marks the upgrade `FAILED` (`backup_failed`), restarts the old container if
-   it was running, and never recreates it.
+   it was running (waiting for authenticated readiness and checking the old image; otherwise `DEGRADED`
+   with `backup_recovery_failed`), and never recreates it. A previously `STOPPED` instance stays stopped.
+   Backup integrity is checked by an **actual restore**: the helper extracts the entire archive into
+   `/backup/verify` inside the backup volume, compares the restored regular-file/symlink count with the
+   archive entry count, then removes the verification copy before writing `verified`. Both `data.tar`
+   and the temporary verification copy live inside the plan-sized backup quota, so a volume whose data
+   cannot fit twice inside the plan quota fails the backup safely instead of creating an unverified one.
 3. **Recreate**: build the normal runtime spec from the existing config revision (env secrets, model
    block, webapp block, DNS, runtime, quotas, labels, network) with `image = toImage`; recreate the
    container and start it. The tenant data volume and network are kept; the old image stays cached on
@@ -47,9 +53,13 @@ lifecycle:
    `STOPPED` for a stopped instance).
 5. **Rollback on failure** (any failure after recreate): restore `data.tar` from the verified backup into
    the tenant volume, recreate the container with `fromImage`, start and verify readiness, then commit
-   the old image and mark the upgrade `ROLLED_BACK`. If restore or the old image also fails, the instance
-   is left `DEGRADED` with reason `image_rollback_failed`, the upgrade is `ROLLBACK_FAILED`, and the
-   backup volume is **kept** for operator recovery.
+   the old image and mark the upgrade `ROLLED_BACK`. Restore keeps the live volume's `.env`/`.env.*`
+   files (excluding them from the pre-restore clear) because they are deliberately not in the backup
+   archive; runtime secrets (provider key, Telegram token, model/webapp config) are re-injected from the
+   encrypted `SecretStore`/runtime config loader on every recreate, so no secret is stored in `data.tar`.
+   If restore or the old image also fails, the instance is left `DEGRADED` with reason
+   `image_rollback_failed`, the upgrade is `ROLLBACK_FAILED`, the normal reconciler skips automatic
+   recovery, and the backup volume is **kept** for operator recovery/retry.
 6. **Crash reconciliation**: the existing stale reaper takes over an expired `UPGRADING` lease and calls
    `ImageUpgradeService.recoverStale`. It inspects the actual container image: a healthy target is
    committed, a healthy old image is kept (`FAILED upgrade_interrupted`), a rollback in progress is
@@ -57,8 +67,21 @@ lifecycle:
    lost during a Redis outage are re-enqueued by the maintenance tick.
 
 The backup volume is kept after success as the latest verified pre-upgrade snapshot (overwritten by the
-next upgrade) so a completed upgrade can be rolled back later; it is removed when the instance is
-deleted. It is excluded from tenant volume usage metrics and from `hermes-data-*` host backups.
+next upgrade) so a completed upgrade can be rolled back later. **Bounded retention and cleanup:**
+- One deterministic backup volume per instance, quota-bounded by the plan's `storageMb` (when disk quota
+  enforcement is on), excluded from tenant volume usage metrics and from `hermes-data-*` host backups.
+- Retention defaults to **7 days** (`IMAGE_UPGRADE_BACKUP_RETENTION_DAYS`, 1–3650). The maintenance tick
+  calls `pruneExpiredBackups()`: after a terminal upgrade row's retention window expires (or for a
+  `DELETED` instance), it removes the backup volume and sets `ImageUpgrade.backupPrunedAt`. The cleanup is
+  idempotent and retries after a runtime outage; rollback after expiry/pruning returns `backup_missing`.
+- Instance deletion removes the backup volume in both the normal delete path and the stale-reaper
+  `DELETING` recovery path. A failed backup immediately removes the partial backup volume.
+- **Capacity admission** for backups is serialized under a global PostgreSQL advisory lock
+  (`image-upgrade-capacity`). The preflight reserves worst-case plan storage (`storageMb`) for every
+  other active upgrade AND every unexpired retained backup on the node, then subtracts that reservation
+  from the fresh node's free XFS space. Concurrent batch/individual requests therefore cannot overcommit
+  backup storage; once a backup is pruned/deleted its reservation is released. Retained backups and
+  active upgrades count until then.
 
 ### Status fields
 
@@ -74,6 +97,26 @@ deleted. It is excluded from tenant volume usage metrics and from `hermes-data-*
   `rollback_runtime_unavailable`, `manual_rollback_failed`, `instance_busy`, `instance_missing`.
 
 ## Operator procedures
+
+### Migration, deployment and backend rollback order
+
+- The migration `20261219110000_image_upgrades` is additive: it adds enum value `UPGRADING`, table
+  `ImageUpgrade` (RLS on, partial unique index) and columns; existing `Instance` rows/data are untouched.
+- **Deploy backend separately from image activation.** Deploying the backend with `HERMES_STABLE_IMAGE`
+  unset keeps `stableImage = HERMES_IMAGE`; existing instances and new-provisioning defaults stay exactly
+  as before. Do not change `HERMES_IMAGE`/`HERMES_STABLE_IMAGE` for new provisioning until the official
+  image canary (v1.0.7) passes acceptance. Image upgrades are operator-triggered only.
+- **Backend rollback:** the old backend ignores the new table but does not know the `InstanceStatus.UPGRADING`
+  value. Before rolling the backend back, ensure there are no active `ImageUpgrade` rows and no instances
+  with `status = 'UPGRADING'` (wait for jobs/reconciler to settle, or finish rollback). Do **not** drop the
+  enum value or table during rollback; keep the additive schema so the next deployment is compatible.
+  Check: `SELECT count(*) FROM "ImageUpgrade" WHERE status IN ('PENDING','BACKING_UP','UPGRADING','VERIFYING','ROLLING_BACK');`
+  and `SELECT count(*) FROM "Instance" WHERE status = 'UPGRADING';` must both be `0`.
+- **Remote runtime agents:** the protocol version is now `AGENT_VERSION=2` and includes upgrade operations.
+  An older agent answers `version=1` and is rejected during the ready handshake, so its node is treated
+  offline (fail closed, upgrade requests answer `runtime_unavailable` rather than falling back). Update the
+  agent/backend image on every runtime node before expecting upgrades there; currently only `jkt-1` is
+  online (`jkt-2` is cordoned/offline).
 
 ### Configure the approved release
 

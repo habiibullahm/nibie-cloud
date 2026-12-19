@@ -99,17 +99,17 @@ const approvedImageLabel = config.stableImageLabel ?? config.hermesImage;
 // Preflight capacity for the temporary pre-upgrade volume copy. Same plan storage is reserved; fresh host
 // telemetry is required in fleet mode (fail closed). Local dev without a snapshot still verifies node reachability
 // through the runtime during preflight.
-const upgradeCapacityCheck = async (inst: { nodeId: string }, plan: { storageMb: number }) => {
+const upgradeCapacityCheck = async (inst: { nodeId: string }, plan: { storageMb: number }, reservedMb: number) => {
   if (fleet) {
     const node = fleet.placementNodes().find((n) => n.id === inst.nodeId);
     if (!node || typeof node.volumesTotalMb !== 'number' || typeof node.volumesUsedMb !== 'number') return { ok: false as const, reason: 'node_unavailable' };
     const used = Math.max(node.volumesUsedMb, node.volumesPeakMb ?? 0);
-    return node.volumesTotalMb - used >= plan.storageMb ? { ok: true as const } : { ok: false as const, reason: 'storage' };
+    return node.volumesTotalMb - used - reservedMb >= plan.storageMb ? { ok: true as const } : { ok: false as const, reason: 'storage' };
   }
   const host = await readHostUsage().catch(() => null);
   if (host && typeof host.volumesTotalMb === 'number' && typeof host.volumesUsedMb === 'number') {
     const used = Math.max(host.volumesUsedMb, host.volumesPeakMb ?? 0);
-    if (host.volumesTotalMb - used < plan.storageMb) return { ok: false as const, reason: 'storage' };
+    if (host.volumesTotalMb - used - reservedMb < plan.storageMb) return { ok: false as const, reason: 'storage' };
   }
   return { ok: true as const };
 };
@@ -118,6 +118,7 @@ const imageUpgrades = new ImageUpgradeService({
   masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers,
   diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig,
   mobileAccessImages: config.mobileAccess?.images ?? [],
+  backupRetentionDays: config.imageUpgradeBackupRetentionDays,
   capacityCheck: upgradeCapacityCheck, audit: auditService,
 });
 let billingService: BillingService | null = null;
@@ -245,6 +246,7 @@ if (config.redisUrl && queue) {
     reconcileAll: async () => {
       await reconciler.reconcileAll();
       await imageUpgradeCommands.resumePending();
+      await imageUpgrades.pruneExpiredBackups();
       await router?.runNewFree();
       await billingTick?.run();
       await alertScanner.run();
@@ -263,7 +265,10 @@ if (config.redisUrl && queue) {
   alertTimer.unref();
   const routerTimer = router ? setInterval(() => void router.runNewFree(), 15_000) : null;
   routerTimer?.unref();
-  const upgradeTimer = setInterval(() => void imageUpgradeCommands.resumePending(), 15_000);
+  const upgradeTimer = setInterval(() => {
+    void imageUpgradeCommands.resumePending();
+    void imageUpgrades.pruneExpiredBackups();
+  }, 15_000);
   upgradeTimer.unref();
   stopReconciler = () => {
     clearInterval(upgradeTimer);

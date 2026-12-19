@@ -62,6 +62,8 @@ const schema = z.object({
   HERMES_STABLE_IMAGE: z.preprocess(emptyToUndefined, z.string().max(512).optional()),
   /** Display label for the approved stable image, e.g. `v1.0.7`. Defaults to a short digest label. */
   HERMES_STABLE_IMAGE_LABEL: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(40).optional()),
+  /** Days the temporary pre-upgrade backup volume is kept after a terminal upgrade (default 7). */
+  IMAGE_UPGRADE_BACKUP_RETENTION_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(3650).default(7)),
   ADMIN_TOKEN: z.string().min(24),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DOCKER_SOCKET_PATH: z.string().default('/var/run/docker.sock'),
@@ -353,6 +355,8 @@ export interface Config {
   stableImage?: string;
   /** Short human label for the stable image. */
   stableImageLabel?: string;
+  /** Days a pre-upgrade backup volume is retained for rollback (default 7). */
+  imageUpgradeBackupRetentionDays?: number;
   port: number;
   adminToken: string;
   dockerSocketPath: string;
@@ -440,6 +444,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     hermesImage: e.HERMES_IMAGE,
     stableImage,
     stableImageLabel,
+    imageUpgradeBackupRetentionDays: e.IMAGE_UPGRADE_BACKUP_RETENTION_DAYS,
     port: e.PORT,
     adminToken: e.ADMIN_TOKEN,
     dockerSocketPath: e.DOCKER_SOCKET_PATH,

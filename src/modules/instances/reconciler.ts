@@ -231,6 +231,7 @@ export class Reconciler {
               data: { deletedAt: new Date(), hostPort: null },
             });
             await this.d.retireCopies(i.id);
+            await runtime.removeBackupVolume(i.id).catch(() => undefined);
           }
         } finally {
           stopBeat();

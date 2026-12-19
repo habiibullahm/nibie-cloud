@@ -168,13 +168,29 @@ describe('managed Hermes image upgrades', () => {
     expect(runtime.recreated).toEqual([]);
     const row = await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } });
     expect(row).toMatchObject({ image: OLD_IMAGE, status: 'ACTIVE' });
+    expect((await runtime.inspect(inst.id)).state).toBe('running');
     expect(runtime.volumeFiles.get(inst.id)).toEqual(new Map([['data.txt', 'original'], ['config.yaml', 'model: original']]));
     const info = await svc.info(row);
     expect(info.status).toBe('update_failed');
     expect(info.errorCode).toBe('backup_failed');
   });
 
-  it('failed health checks restore the verified backup and roll back to the previous image', async () => {
+  it('keeps a STOPPED instance stopped when the pre-upgrade backup fails', async () => {
+    const runtime = new FakeRuntime();
+    const inst = await makeInstance(runtime, 'STOPPED');
+    runtime.backupFailure = true;
+    const svc = upgrades(runtime);
+    const out = await new ImageUpgradeCommands({ service: svc, queue: null, logger: silentLogger }).request({
+      instanceId: inst.id, actorEmail: 'ops@nibie.app', reason: 'stopped backup failure',
+    });
+    expect(out.upgrade.status).toBe('FAILED');
+    expect(out.upgrade.errorCode).toBe('backup_failed');
+    const row = await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } });
+    expect(row).toMatchObject({ image: OLD_IMAGE, status: 'STOPPED' });
+    expect((await runtime.inspect(inst.id)).state).not.toBe('running');
+  });
+
+  it('failed health checks restore the verified backup, .env files and runtime secrets, and roll back to the previous image', async () => {
     class FailingHealthRuntime extends FakeRuntime {
       override async checkHealth(id: string, apiServerKey?: string): Promise<HealthResult> {
         const insp = await this.inspect(id);
@@ -186,6 +202,7 @@ describe('managed Hermes image upgrades', () => {
         if (spec.image === NEW_IMAGE) {
           const files = this.volumeFiles.get(spec.instanceId) ?? new Map<string, string>();
           files.set('migrated-by-new-version', 'must disappear');
+          files.set('.env', 'customer-secret=mutated-by-new-image');
           this.volumeFiles.set(spec.instanceId, files);
         }
         return result;
@@ -193,6 +210,11 @@ describe('managed Hermes image upgrades', () => {
     }
     const runtime = new FailingHealthRuntime();
     const inst = await makeInstance(runtime);
+    const initial = new Map([
+      ['data.txt', 'original'], ['config.yaml', 'model: original'],
+      ['.env', 'customer-secret=keep-live'], ['.env.local', 'local-env=keep-live'], ['sub/.env', 'nested-env=keep-live'],
+    ]);
+    runtime.volumeFiles.set(inst.id, new Map(initial));
     const svc = upgrades(runtime, { healthTimeoutMs: 50 });
     const out = await new ImageUpgradeCommands({ service: svc, queue: null, logger: silentLogger }).request({
       instanceId: inst.id, actorEmail: 'ops@nibie.app', reason: 'broken release test',
@@ -203,10 +225,82 @@ describe('managed Hermes image upgrades', () => {
     expect(row).toMatchObject({ image: OLD_IMAGE, status: 'ACTIVE' });
     expect(runtime.restoredBackups).toEqual([backupVolumeName(inst.id)]);
     expect(runtime.recreated.map((r) => r.image)).toEqual([NEW_IMAGE, OLD_IMAGE]);
-    expect(runtime.volumeFiles.get(inst.id)).toEqual(new Map([['data.txt', 'original'], ['config.yaml', 'model: original']]));
+    const files = runtime.volumeFiles.get(inst.id)!;
+    expect(files.get('data.txt')).toBe('original');
+    expect(files.get('config.yaml')).toBe('model: original');
+    expect(files.has('migrated-by-new-version')).toBe(false);
+    // Excluded .env files are preserved from the live volume; runtime secrets are re-applied from the loader.
+    expect(files.get('.env')).toBe('customer-secret=mutated-by-new-image');
+    expect(files.get('.env.local')).toBe('local-env=keep-live');
+    expect(files.get('sub/.env')).toBe('nested-env=keep-live');
+    const rollbackSpec = runtime.recreated[1]!;
+    expect(rollbackSpec.env.HERMES_PROVIDER_API_KEY).toBe('provider-key-value');
+    expect(rollbackSpec.env.TELEGRAM_BOT_TOKEN).toBe('telegram-token-value');
+    expect(rollbackSpec.modelConfig?.default).toBe('model-a');
+    expect(rollbackSpec.webapp?.enabled).toBe(true);
     const info = await svc.info(row);
     expect(info.status).toBe('update_failed');
     expect(info.errorCode).toBe('health_check_timeout');
+  });
+
+  it('keeps a STOPPED instance stopped after a failed readiness check rolls back', async () => {
+    class FailingHealthRuntime extends FakeRuntime {
+      override async checkHealth(id: string, apiServerKey?: string): Promise<HealthResult> {
+        const insp = await this.inspect(id);
+        if (insp.image === NEW_IMAGE) return { ok: false, latencyMs: 0, detail: 'HTTP 500' };
+        return super.checkHealth(id, apiServerKey);
+      }
+    }
+    const runtime = new FailingHealthRuntime();
+    const inst = await makeInstance(runtime, 'STOPPED');
+    const svc = upgrades(runtime, { healthTimeoutMs: 50 });
+    const out = await new ImageUpgradeCommands({ service: svc, queue: null, logger: silentLogger }).request({
+      instanceId: inst.id, actorEmail: 'ops@nibie.app', reason: 'stopped failed health',
+    });
+    expect(out.upgrade.status).toBe('ROLLED_BACK');
+    const row = await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } });
+    expect(row).toMatchObject({ image: OLD_IMAGE, status: 'STOPPED', hostPort: null });
+    expect((await runtime.inspect(inst.id)).state).not.toBe('running');
+  });
+
+  it('prunes expired pre-upgrade backups and refuses rollback after the retention window', async () => {
+    let now = new Date('2026-12-19T10:00:00Z');
+    const runtime = new FakeRuntime();
+    const inst = await makeInstance(runtime);
+    const svc = upgrades(runtime, { now: () => now, backupRetentionDays: 7 });
+    const commands = new ImageUpgradeCommands({ service: svc, queue: null, logger: silentLogger });
+    const upgraded = await commands.request({ instanceId: inst.id, actorEmail: 'ops@nibie.app', reason: 'retention test' });
+    expect(upgraded.upgrade.status).toBe('COMPLETED');
+    expect(await svc.pruneExpiredBackups()).toBe(0);
+    now = new Date(now.getTime() + 8 * 86_400_000);
+    await expect(commands.rollback({ instanceId: inst.id, upgradeId: upgraded.upgrade.id, actorEmail: 'ops@nibie.app', reason: 'expired backup' }))
+      .rejects.toMatchObject({ code: 'backup_missing' });
+    expect(await svc.pruneExpiredBackups()).toBe(1);
+    expect(runtime.removedBackupVolumes).toContain(backupVolumeName(inst.id));
+    const pruned = await prisma.imageUpgrade.findUniqueOrThrow({ where: { id: upgraded.upgrade.id } });
+    expect(pruned.backupPrunedAt).not.toBeNull();
+    expect(await svc.pruneExpiredBackups()).toBe(0);
+  });
+
+  it('serializes capacity admission so concurrent batch requests cannot overcommit backup storage', async () => {
+    const runtime = new FakeRuntime();
+    const a = await makeInstance(runtime);
+    const service = baseService(runtime);
+    const b = await service.provision({ tenantId: s.tenant.id, planId: s.plan.id, name: 'agent-2', idempotencyKey: key() });
+    // Plan storage is 1024 MB; allow exactly one pre-upgrade backup reservation on this synthetic node.
+    const svc = upgrades(runtime, {
+      capacityCheck: async (_inst, plan, reservedMb) => ({ ok: reservedMb + plan.storageMb <= 1024 }),
+    });
+    const results = await Promise.allSettled([
+      svc.request({ instanceId: a.id, actorEmail: 'ops@nibie.app', reason: 'batch one' }),
+      svc.request({ instanceId: b.id, actorEmail: 'ops@nibie.app', reason: 'batch two' }),
+    ]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]!.reason).toMatchObject({ code: 'capacity_full' });
+    expect(await prisma.imageUpgrade.count({ where: { status: 'PENDING' } })).toBe(1);
   });
 
   it('manual rollback of a completed upgrade restores the backup and previous image', async () => {

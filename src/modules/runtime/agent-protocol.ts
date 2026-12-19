@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const AGENT_API = '/v1/runtime';
-export const AGENT_VERSION = 1;
+/** Bumped when runtime operations were added for managed image upgrades; older agents are rejected fail-closed. */
+export const AGENT_VERSION = 2;
 export const nodeName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
 const uuid = z.uuid();
 const dimension = z.number().int().positive();

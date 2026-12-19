@@ -206,6 +206,8 @@ model ImageUpgrade {
   status           ImageUpgradeStatus @default(PENDING)
   backupRef        String?
   backupVerifiedAt DateTime?          @db.Timestamptz(3)
+  /// Set when the temporary backup volume was removed by retention/deletion cleanup.
+  backupPrunedAt   DateTime?          @db.Timestamptz(3)
   requestedByEmail String
   reason           String
   errorCode        String?
