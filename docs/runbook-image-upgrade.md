@@ -284,7 +284,9 @@ Inventory from the read-only production inspection of `jkt-1` (`VM-36-52-ubuntu`
   reservations being available at once; a 42-instance batch is unnecessary stress.
 - **Images/disk:** pulling v1.0.7 adds ≈3.2 GB to the root disk and keeps the old digest for rollback;
   root has ≈166 GB free, so image storage is not a constraint. Per-instance downtime is dominated by
-  container stop/archive/recreate + Hermes readiness: first v1.0.7 start measured ~1.5-4 minutes on 1 CPU / 1 GiB local staging; health timeouts now default to 360 s, so plan batches assuming 2-5 minutes per instance.
+  container stop/archive/recreate + Hermes readiness: first v1.0.7 start measured ~1.5-5.8 minutes on
+  1 CPU / 1 GiB local staging (slowest observed ~5m50s, leaving little margin under the 360 s health
+  timeout); plan batches assuming 2-6 minutes per instance and watch the canary readiness time.
 - **Worker concurrency:** the instance worker defaults to concurrency `4`, so one large batch can run
   up to four upgrades at the same time on `jkt-1`. For the initial production rollout keep the
   operator concurrency cap at **2 active `ImageUpgrade` rows** (start with 1 canary, then 2 in
@@ -319,8 +321,8 @@ Inventory from the read-only production inspection of `jkt-1` (`VM-36-52-ubuntu`
   recreate.
 - **Downtime / first start of v1.0.7**: the container is stopped for backup and replacement and
   recreated before readiness. The old v0.23.1 image was ready in ~45–77 s; official v1.0.7 took
-  ~1.5–4 minutes on its first start on a volume on local staging (bundled plugin discovery/updates in
-  `01-hermes-setup`). The upgrade/provisioning/reconcile health timeout defaults were raised from
+  ~1.5–5.8 minutes on its first start on a volume on local staging (bundled plugin discovery/updates in
+  `01-hermes-setup`; one STOPPED Webapp run took ~5m50s). The upgrade/provisioning/reconcile health timeout defaults were raised from
   120 s to **360 s** so a healthy first v1.0.7 start is not rolled back; rollback still restores the
   previous image in ~1–2 minutes. Only `/opt/data` is archived (SQLite `state.db` plus helper DBs);
   plugin updates live under `/opt/data`. NibieRouter `inst-` key remains in env/config; no router
@@ -334,15 +336,17 @@ Inventory from the read-only production inspection of `jkt-1` (`VM-36-52-ubuntu`
 - **Multi-node**: remote runtime agents run the backend image; the new runtime operations require the
   agent to run this version. `jkt-2` is currently offline/cordoned. Pre-pull `HERMES_STABLE_IMAGE` on
   every schedulable node. `imageAvailable`, `backupVolume`, `restoreVolume`, `removeBackupVolume` were
-  added to the mTLS protocol (not a new agent version, but old agents will answer `invalid_request`).
+  added to the mTLS protocol with `AGENT_VERSION=2`; older agents (`version=1`) are rejected during the
+  ready handshake, so their node is treated offline until updated.
 - **Verified locally on isolated Docker staging with the real official digests** (see `docs/CURRENT_STATE.md` top entry): v0.23.1 -> v1.0.7 ACTIVE upgrade (health/version, data/config/memories/skills/SQLite `state.db` integrity and conversations, synthetic BYOK inference), manual rollback with backup restore and live `.env` preservation, STOPPED instance upgrade/rollback preserving lifecycle and data, backup-failure and readiness-failure recovery, and interrupted-upgrade reconciliation (the optional real-image Webapp listener-port and fresh-v1.0.7-provisioning checks did not finish before a host/Docker Desktop restart and remain follow-ups). **Not verified in this change**: real Telegram bot reconnection, Nous Portal/Web-Mobile sign-in and owner/verifier flows, or real NibieRouter inference after v1.0.7 upgrade (no dedicated staging credentials were available; inference used a synthetic OpenAI-compatible mock); production host env changes, production image pull/activation and batch rollout on production (require founder approval).
 
 ## Local verification evidence
 
 See `docs/CURRENT_STATE.md` top entry for the exact PR head, timings, capacity snapshot and full command results. Summary:
-- Backend `pnpm build` passed.
-- Linux/WSL full backend unit suite: 62 files / 678 tests passed (including Linux-only egress suites; no skips).
-- Integration: new image-upgrade tests 17/17 + Docker backup/restore test 1/1; full 73-file regression split across batches (17 files / 408 tests; 45 non-Docker files / 347 tests with the `admin-api-keys` `settings.images` expectation fixed; 11 Docker files / 92 passed and 2 skipped `egress-canary` real-daemon cases, not counted as passed).
+- Backend `pnpm build` passed (pre-merge and merged with `origin/main` `9a04bd6` in merge commit `8262c3e`).
+- Linux/WSL full backend unit suite: 62 files / 678 tests passed pre-merge and 63 files / 685 tests passed on the merged tree (including Linux-only egress suites; no skips).
+- Integration: new image-upgrade tests 17/17 + Docker backup/restore test 1/1; full 73-file regression split across batches (17 files / 408 tests; 45 non-Docker files / 347 tests with the `admin-api-keys` `settings.images` expectation fixed; 11 Docker files / 92 passed and 2 skipped `egress-canary` real-daemon cases, not counted as passed). On the merged tree targeted integration passed: image-upgrade 17/17, free-first 3/3, admin-api-keys 7/7 (expectation aligned with PR #174's `hideProPlans` setting).
+- Merged tree also passed web typecheck/lint/tests 324/324, landing typecheck/lint/tests 91/91 and e2e typecheck.
 - Migration compatibility checked on a fresh PostgreSQL database with the pre-PR schema and an existing `Instance` row.
 - Real official-image staging acceptance (`test/validation/image-upgrade-staging.ts`, isolated PostgreSQL + Docker Desktop, official v0.23.1 digest `276d4468…bda08` → v1.0.7 digest `23c880e…3c68f`, synthetic BYOK mock, no customer data/credentials): 41/41 persisted checks passed (0 failed) through interrupted-upgrade reconciliation; the run was cut off by a host/Docker Desktop restart before the final summary and before the optional v1.0.7 Webapp listener-port and fresh-v1.0.7-provisioning checks finished, so those two remain real-image follow-ups (covered by fake-runtime integration tests).
 - UI preview screenshots (desktop 1440px + mobile 390px, customer and operator, mock fixture preview) are kept locally under `C:\Users\muhammad.habiibullah\AppData\Local\Temp\opencode\screenshots\`.

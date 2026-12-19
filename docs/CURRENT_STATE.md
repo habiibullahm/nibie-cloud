@@ -71,7 +71,8 @@
   passed. Linux/WSL full backend unit suite: 62 files / 678 tests (pre-merge) and 63 files / 685 tests (merged tree),
   including Linux-only egress suites, no skips. Merged tree also passed web typecheck/lint/tests 324/324, landing
   typecheck/lint/tests 91/91, e2e typecheck, and targeted integration tests (image-upgrade 17/17, free-first 3/3,
-  admin-api-keys 7/7).
+  admin-api-keys 7/7). CI on code head `303c3b5`: `ci` run `50519556512` succeeded (backend, web,
+  landing, docs); `e2e` run `50519556529` succeeded (`t0` passed; `t1`/`t2` skipped on `pull_request`).
   Migration compatibility was checked on a fresh PostgreSQL database with the 40 pre-PR migrations and an existing
   `ACTIVE` `Instance` row, then `20261219110000_image_upgrades`: existing row intact, `UPGRADING` enum added,
   partial unique active index rejects a second active row while allowing a historic `COMPLETED` row, RLS enabled.
