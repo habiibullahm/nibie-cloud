@@ -20,7 +20,7 @@ const STRANGER = 'stranger@example.test';
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
 let s: Awaited<ReturnType<typeof seed>>;
 
-/** Free beta slots are 0 here, so the invite lists are the only way to deploy. */
+/** Legacy invites must neither gate registration nor bypass capacity. */
 function app(cfg: Partial<Config> = {}) {
   const service = new InstanceService({
     prisma, runtime: new FakeRuntime(), image: IMAGE, production: false, logger: silentLogger,
@@ -98,20 +98,21 @@ describe('beta invite list', () => {
   });
 
   describe('customer API at official launch', () => {
-    it('no longer uses invites to bypass closed free slots', async () => {
-      const a = app();
+    it('does not let invites bypass exhausted server capacity', async () => {
+      const a = app({ maxTotalInstances: 1 });
+      expect((await create(a, await user('first@example.test'))).statusCode).toBe(202);
       for (const email of [ENV_ONLY, TABLE_ONLY.toUpperCase(), STRANGER]) {
         const h = await user(email);
         expect(await plansFor(a, h)).toEqual([]);
         const res = await create(a, h);
-        expect(res.statusCode).toBe(403);
-        expect(res.json().error.code).toBe('provisioning_not_enabled');
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error.code).toBe('capacity_full');
       }
-      expect(await prisma.instance.count()).toBe(0);
+      expect(await prisma.instance.count()).toBe(1);
     });
 
     it('lets any signed-in customer take a free slot when free slots are open, regardless of invites', async () => {
-      const a = app({ freeBetaSlots: 1 });
+      const a = app({ freeBetaSlots: 0, maxTotalInstances: 1 });
       const h = await user(STRANGER);
       expect(await plansFor(a, h)).toEqual(['test-small']);
       expect((await create(a, h)).statusCode).toBe(202);

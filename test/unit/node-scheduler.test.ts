@@ -102,7 +102,7 @@ describe('customer placement preview', () => {
   const now = new Date('2026-12-18T00:00:00Z');
   const node = { id: 'node', name: 'node', region: 'id-jakarta', schedulable: true };
   const plan = { cpuMillis: 1000, memoryMb: 1024, storageMb: 3072, monthlyPriceIdr: null };
-  const retained = { nodeId: node.id, recoveryNodeId: null, plan, trialEndsAt: new Date(now.getTime() - 1) };
+  const retained = { nodeId: node.id, recoveryNodeId: null, plan, trialEndsAt: new Date(now.getTime() - 1), status: 'STOPPED' as const };
   const scheduler = new NodeScheduler(() => [{ id: node.id, cpuMillis: 1000, memoryMb: 1024, storageMb: 4096 }]);
 
   it('keeps retained disk and compares all plans against the same immutable snapshot', async () => {

@@ -46,8 +46,9 @@ stays on its own host until an operator performs recovery.
 2. Mount the host-private manifest and controller TLS credentials with
    [the control-plane overlay](../deploy/compose.fleet.yaml). `ops/host/deploy.sh` adds the overlay by itself
    whenever `/etc/hermes-cloud/fleet/fleet.json` exists, so automatic deploys and rollbacks keep fleet mode.
-   A configured remote node registers
-   cordoned. Confirm `GET /api/v1/runtime-nodes` on the loopback operator API reports both nodes online.
+   The example starts with no remote nodes. Add only dedicated infrastructure authorized for this fleet.
+   A configured remote node registers cordoned. Confirm `GET /api/v1/runtime-nodes` on the loopback
+   operator API reports exactly the intended nodes online.
    Inspect existing open invoices and invitations when turning the feature on. Previously created
    invoices have no node hold until replay and can still be fulfilled when capacity exists.
 3. Open the new node with `POST /api/v1/runtime-nodes/<name>/schedulable` and body
@@ -57,19 +58,65 @@ stays on its own host until an operator performs recovery.
 4. Keep the fleet-aware backend active until the last remote instance and its reservations have been
    evacuated. Rollback to an older backend requires all live instances to be on its local node.
 
+## Disconnect a retired remote node
+
+Work only on the control plane. A personal VPS must never serve as a runtime, jump host or fallback.
+Removing a node from the manifest alone leaves its database record visible. Removing the record first
+lets the next start register it again.
+
+1. Confirm the node is remote, offline and cordoned. Check every foreign key, including historical
+   instances, staged and retired copies, checkout and invitation holds. Stop on any reference.
+   Never relabel an instance or discard a customer's volume to remove a node.
+2. Back up the manifest and database. Remove just the retired entry from `remote` in
+   `/etc/hermes-cloud/fleet/fleet.json`. Preserve `local`, the existing budgets and the fleet overlay,
+   including when `remote` becomes empty. Disable only the corresponding control-plane tunnel unit
+   after verifying its destination. Keep personal SSH configuration and the remote host untouched.
+3. Recreate the backend with the existing overlay and verify readiness and the local node. Confirm
+   the removed entry is absent from the loaded manifest. Check the database again in the transaction
+   below, setting the psql variable `retired_name` to the verified name. Expect exactly one returned
+   row. Roll back on any discrepancy. All five foreign keys also enforce RESTRICT.
+
+```sql
+BEGIN;
+SELECT pg_advisory_xact_lock(hashtext('runtime-capacity'));
+DELETE FROM "RuntimeNode" n
+ WHERE n.name = :'retired_name' AND n."agentManaged" AND NOT n.schedulable
+   AND NOT EXISTS (SELECT 1 FROM "Instance" WHERE "nodeId" = n.id OR "recoveryNodeId" = n.id)
+   AND NOT EXISTS (SELECT 1 FROM "RetiredRuntime" WHERE "nodeId" = n.id)
+   AND NOT EXISTS (SELECT 1 FROM "Subscription" WHERE "reservedNodeId" = n.id)
+   AND NOT EXISTS (SELECT 1 FROM "WaitlistEntry" WHERE "reservedNodeId" = n.id)
+RETURNING n.name;
+-- Inspect the returned row before COMMIT. Otherwise ROLLBACK.
+```
+
+4. Verify the admin and operator node lists, placement, tenant counts and public availability.
+   Keep the node disconnected during backend rollback. Do not restore a retired personal destination.
+
 ## Capacity budgets
 
-The scheduler adds up the full `cpuMillis`, `memoryMb` and `storageMb` of every plan placed on a node (live
-instances, open reservations, staged recovery copies) and places only while each sum stays within the node's
-budget. It does not look at real load. A plan's `cpuMillis` is a per-container ceiling, so a CPU budget of
-about 2x the cores is reasonable while measured load stays low. RAM and disk are the real limits: keep RAM
-below the host's memory minus host overhead, and disk below the XFS mount minus backup working space.
-Production uses 2x cores for CPU since 2026-11-23.
+Verify budgets from the loaded fleet manifest. The public counter uses the same per-node placement
+snapshot as provisioning, bounded by the remaining whole-server safety limit. It is a quote. A write
+must recheck availability under the capacity lock. Registration remains open when the quote is zero.
+Keep the full plan for running trials, paid instances, open purchases and staged recovery copies.
+A stopped, expired trial retains its disk. Once a fresh sample covers the stop, its disk is part of
+a pool equal to the larger of 256 MiB per qualifying volume and twice the host volume high-water
+mark, capped by the combined quotas. Upgrades recalculate that pool and reserve the full target.
 
 For storage, `RuntimeFleet.placementNodes()` caps the configured `storageMb` at 90% of the tenant XFS
 `volumesTotalMb` reported in the host usage snapshot (`/var/lib/hermes-usage/node.json`). A configured budget
 above the physical volume cannot admit new commitments; existing instances are never moved or stopped by this
 cap. Keep the host-private budget at or below the same safe ceiling instead of overcommitting the image.
+
+After the backend deploy, verify the mounted XFS with `findmnt -M /var/lib/docker/volumes`. Back up the
+installed script, run `bash -n ops/host/hermes-usage.sh`, then install it with
+`sudo install -m 755 ops/host/hermes-usage.sh /usr/local/sbin/hermes-usage`. Start the oneshot
+`hermes-usage.service` and verify its timer, fresh UTC timestamp and
+`0 <= volumesUsedMb <= volumesPeakMb <= volumesTotalMb` with a positive total. An older collector
+can omit the peak. Missing, invalid, future or over-15-minute samples suspend new fleet placement.
+Restore the previous collector if needed and verify a fresh sample. Never reset the peak to gain slots.
+Check pending payments, reservations, retained data, failed jobs and physical host peaks before
+reporting the counter as deployable. If readiness fails, follow the previous-image rollback in
+`ops/host/deploy.sh`. No capacity change requires a database restore.
 
 ## Resize a node (bigger VPS)
 
@@ -165,7 +212,7 @@ downtime and confirm the latest usable snapshot before starting.
    `"sourceFenced":true`. Keep the fence until the old runtime is retired. This avoids two active
    processes polling the same Telegram bot.
 2. Post to `/api/v1/tenants/<tenant>/instances/<instance>/recovery/prepare` with
-   `{"node":"jkt-2","sourceFenced":false}` (or `true` for a fenced host). The API reserves
+   `{"node":"example-node","sourceFenced":false}` (or `true` for a fenced host). The API reserves
    capacity and prepares a stopped copy. A failed preparation can be retried with the same node.
 3. On the destination, run `hermes-tenant-restore --offline <snapshot> <instance> <tenant> <instance>`
    as root. It checks the snapshot's instance tag and SQLite integrity before copying data.

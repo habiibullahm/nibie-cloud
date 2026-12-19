@@ -114,7 +114,7 @@ const schema = z.object({
   MAX_INSTANCES_PER_TENANT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(1000).default(1)),
   /** Whole-server cap on live instances plus purchases in progress; new purchases and creations are refused at the cap. Unset: no cap. */
   MAX_TOTAL_INSTANCES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100000).optional()),
-  /** Free beta preview: how many instances on the unpriced plan any signed-in user may take, first come first served. 0: only invited accounts. */
+  /** Deprecated: fixed Starter Free slot limit. Accepted for older environments; admission uses scheduler headroom instead. */
   FREE_BETA_SLOTS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(100000).default(0)),
   /** Free trial: days a free instance runs before it is stopped. 0: no trial, the free plan never ends. */
   FREE_TRIAL_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(3650).default(0)),
@@ -347,7 +347,7 @@ export interface Config {
   maxInstancesPerTenant: number;
   /** Null: no whole-server cap. */
   maxTotalInstances: number | null;
-  /** Free beta preview slots on the unpriced plan (0: invited accounts only). */
+  /** Deprecated fixed Starter Free slot setting; kept only for legacy admin/waitlist displays, not admission. */
   freeBetaSlots: number;
   freeTrialDays: number;
   freeRetentionDays: number;

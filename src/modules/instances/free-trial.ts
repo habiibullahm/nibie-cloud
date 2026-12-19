@@ -18,12 +18,14 @@ export function isEndedTrial(i: { trialEndsAt: Date | null }, now: Date): boolea
 export interface PlanCapacity { cpuMillis: number; memoryMb: number; storageMb: number }
 
 /**
- * What an instance holds of its node. An ended trial (free plan, `trialEndsAt` passed) is stopped and can only come back
- * through a paid upgrade, which reserves its own capacity, so it keeps only its disk: otherwise ended trials would hold
- * CPU and RAM for the retention period after their slot went to someone else.
+ * What an instance holds of its node. Only an ended trial whose runtime is confirmed STOPPED releases CPU/RAM;
+ * that state can only come back through a paid upgrade, which reserves its own capacity. Until then an ended
+ * trial keeps its full plan reservation, and stopped retention disk is measured separately by NodeScheduler.
  */
-export function heldCapacity(plan: PlanCapacity & { monthlyPriceIdr: number | null }, i: { trialEndsAt: Date | null }, now: Date): PlanCapacity {
-  if (plan.monthlyPriceIdr === null && isEndedTrial(i, now)) return { cpuMillis: 0, memoryMb: 0, storageMb: plan.storageMb };
+export function heldCapacity(plan: PlanCapacity & { monthlyPriceIdr: number | null }, i: { trialEndsAt: Date | null; status?: InstanceStatus }, now: Date): PlanCapacity {
+  if (plan.monthlyPriceIdr === null && isEndedTrial(i, now) && i.status === 'STOPPED') {
+    return { cpuMillis: 0, memoryMb: 0, storageMb: plan.storageMb };
+  }
   return { cpuMillis: plan.cpuMillis, memoryMb: plan.memoryMb, storageMb: plan.storageMb };
 }
 

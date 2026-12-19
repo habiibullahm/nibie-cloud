@@ -270,7 +270,7 @@ export class BillingService {
       await this.assertStock(tx, plan, now);
       const { amountIdr, firstMonth } = priceFor({ monthlyPriceIdr: price, firstMonthPriceIdr: plan.firstMonthPriceIdr }, await firstMonthEligible(tx, i.tenantId, now));
       const reservedNodeId = await this.d.placement?.select(tx, plan, now, {
-        fixedNodeId: inst.nodeId, currentPlan: heldCapacity(inst.plan, inst, now), ...(this.paidRegions ? { regions: this.paidRegions } : {}),
+        fixedNodeId: inst.nodeId, currentInstanceId: inst.id, currentPlan: heldCapacity(inst.plan, inst, now), ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       const subscription = await tx.subscription.create({
         data: { tenantId: i.tenantId, planId: plan.id, instanceId: inst.id, intendedName: inst.name, idempotencyKey: i.idempotencyKey, reservedNodeId },
@@ -367,7 +367,7 @@ export class BillingService {
 
       await this.assertStock(tx, target, now);
       await this.d.placement?.select(tx, target, now, {
-        fixedNodeId: inst.nodeId, currentPlan: inst.plan, subscriptionId: sub.id,
+        fixedNodeId: inst.nodeId, currentInstanceId: inst.id, currentPlan: inst.plan, subscriptionId: sub.id,
         ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
 
@@ -976,7 +976,7 @@ export class BillingService {
             tx.plan.findUniqueOrThrow({ where: { id: sub.planId } }),
           ]);
           await this.d.placement.select(tx, plan, now, {
-            fixedNodeId: inst.nodeId, currentPlan: heldCapacity(current, inst, now), subscriptionId, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
+            fixedNodeId: inst.nodeId, currentInstanceId: inst.id, currentPlan: heldCapacity(current, inst, now), subscriptionId, ...(this.paidRegions ? { regions: this.paidRegions } : {}),
           });
         }
         const n = await tx.instance.updateMany({ where: { id: inst.id, planId: inst.planId, recoveryNodeId: null }, data: { planId: sub.planId, configRevision: { increment: 1 } } });
@@ -1258,7 +1258,8 @@ export class BillingService {
         ? await tx.instance.findUniqueOrThrow({ where: { id: existing.instanceId }, include: { plan: true } })
         : null;
       const reservedNodeId = await this.d.placement.select(tx, plan, now, {
-        subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId, currentPlan: inst ? heldCapacity(inst.plan, inst, now) : undefined,
+        subscriptionId: existing.id, preferredNodeId: existing.reservedNodeId, fixedNodeId: inst?.nodeId,
+        ...(inst ? { currentInstanceId: inst.id, currentPlan: heldCapacity(inst.plan, inst, now) } : {}),
         ...(this.paidRegions ? { regions: this.paidRegions } : {}),
       });
       existing = await tx.subscription.update({ where: { id: existing.id }, data: { reservedNodeId } });
