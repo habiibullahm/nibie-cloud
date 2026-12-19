@@ -13,6 +13,7 @@ import { InstanceService } from '../../src/modules/instances/instance-service.js
 import { createTestAuth, testConfig } from '../helpers/auth.js';
 import { resetDb } from '../helpers/db.js';
 import { FakeRuntime } from '../helpers/fake-runtime.js';
+import { admission } from '../helpers/admission.js';
 import { TEST_MASTER_KEY, seed, silentLogger } from '../helpers/service-env.js';
 
 const prisma = createPrisma(process.env.DATABASE_URL!);
@@ -23,8 +24,10 @@ const BOB = 'bob@example.test';
 let auth: Awaited<ReturnType<typeof createTestAuth>>;
 let s: Awaited<ReturnType<typeof seed>>;
 
-function app(cfg: Partial<Config> = {}, backupMetadataDir?: string, withAi = false) {
+function app(cfg: Partial<Config> = {}, backupMetadataDir?: string, withAi = false, capacity?: number) {
+  const node = capacity === undefined ? null : admission(s.node.id, s.plan, capacity);
   const service = new InstanceService({
+    placement: node?.placement,
     prisma, runtime: new FakeRuntime(), image: IMAGE, production: false, logger: silentLogger,
     masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', pollIntervalMs: 10, healthTimeoutMs: 2000,
   });
@@ -35,7 +38,7 @@ function app(cfg: Partial<Config> = {}, backupMetadataDir?: string, withAi = fal
       { id: 'paid-model', name: 'Paid', contextLength: null, promptUsdPerM: 1, completionUsdPerM: 1, free: false },
     ] } }) : null,
     config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 100, ...cfg }),
-    customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma, backupMetadataDir },
+    customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma, backupMetadataDir, fleet: node?.fleet },
   });
 }
 
@@ -160,7 +163,7 @@ describe('customer API', () => {
   it('lists every active plan to a stranger, marking the ones they cannot take as unavailable', async () => {
     await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
     // No free slots and checkout closed: the stranger sees both plans, neither available.
-    const res = await app({ freeBetaSlots: 0, paidCheckoutOpen: false }).inject({ method: 'GET', url: '/api/v1/plans', headers: await user('stranger@example.test') });
+    const res = await app({ freeBetaSlots: 100, paidCheckoutOpen: false }, undefined, false, 0).inject({ method: 'GET', url: '/api/v1/plans', headers: await user('stranger@example.test') });
     expect((res.json().plans as Array<{ slug: string; available: boolean }>).map((p) => [p.slug, p.available])).toEqual([['test-small', false], ['paid', false]]);
   });
 
@@ -181,15 +184,15 @@ describe('customer API', () => {
     expect((await create(a, await user(BOB))).statusCode).toBe(202);
   });
 
-  describe('free beta slots', () => {
+  describe('dynamic admission', () => {
     const STRANGER1 = 'stranger1@example.test';
     const STRANGER2 = 'stranger2@example.test';
     const plansFor = async (a: ReturnType<typeof app>, email: string) =>
       ((await a.inject({ method: 'GET', url: '/api/v1/plans', headers: await user(email) })).json().plans as Array<{ slug: string; available: boolean }>).filter((p) => p.available).map((p) => p.slug).sort();
 
-    it('gives the free plan to the first strangers until the slots are used, then hides it and answers beta_full', async () => {
+    it('refuses new placements at the physical limit, permits replay, and reclaims capacity on delete', async () => {
       await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
-      const a = app({ freeBetaSlots: 1 });
+      const a = app({ freeBetaSlots: 0, maxTotalInstances: 1 });
       // One token per person: each call to user() would otherwise be a new tenant.
       const h1 = await user(STRANGER1);
       const h2 = await user(STRANGER2);
@@ -197,30 +200,31 @@ describe('customer API', () => {
       const key = randomUUID();
       const first = await create(a, h1, undefined, key);
       expect(first.statusCode).toBe(202);
-      // Slots are used: the free plan disappears for everyone and creating on it answers beta_full.
-      expect(await plansFor(a, STRANGER2)).toEqual(['paid']);
+      // No plan can be placed at the whole-server limit.
+      expect(await plansFor(a, STRANGER2)).toEqual([]);
       const full = await create(a, h2);
       expect(full.statusCode).toBe(409);
-      expect(full.json().error.code).toBe('beta_full');
+      expect(full.json().error.code).toBe('capacity_full');
       // A replay of the first request is not a new slot.
       expect((await create(a, h1, undefined, key)).statusCode).toBe(202);
       // There is no invite bypass: another account cannot take a free slot until one is freed.
       const hAlice = await user(ALICE);
-      expect(await plansFor(a, ALICE)).toEqual(['paid']);
+      expect(await plansFor(a, ALICE)).toEqual([]);
       expect((await create(a, hAlice)).statusCode).toBe(409);
       // Deleting the instance frees the slot again.
       await a.inject({ method: 'DELETE', url: `/api/v1/instances/${first.json().instance.id}`, headers: h1 });
       expect((await create(a, h2)).statusCode).toBe(202);
     });
 
-    it('never lets a stranger create a priced plan through this route, and is off with zero slots', async () => {
+    it('protects paid checkout while the legacy beta limit is ignored for free plans', async () => {
       const paid = await prisma.plan.create({ data: { slug: 'paid', name: 'Paid', cpuMillis: 1000, memoryMb: 1024, pids: 256, storageMb: 1024, monthlyPriceIdr: 25_000 } });
       const withSlots = app({ freeBetaSlots: 5 });
       const refused = await create(withSlots, await user(STRANGER1), { name: 'agent', planId: paid.id });
       expect(refused.statusCode).toBe(403);
       expect(refused.json().error.code).toBe('provisioning_not_enabled');
       const off = await create(app({ freeBetaSlots: 0 }), await user(STRANGER1));
-      expect(off.statusCode).toBe(403);
+      expect(off.statusCode).toBe(202);
+      expect(off.json().instance.planId).toBe(s.plan.id);
     });
 
     it('PAID_CHECKOUT_OPEN=false hides the priced plans from every customer', async () => {
@@ -231,12 +235,12 @@ describe('customer API', () => {
     });
 
     it('publishes the slot counter without authentication', async () => {
-      const a = app({ freeBetaSlots: 2 });
+      const a = app({ freeBetaSlots: 0 }, undefined, false, 2);
       expect((await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 2, remaining: 2 });
       await create(a, await user(STRANGER1));
       const res = await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' });
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ total: 2, remaining: 1 });
+      expect(res.json()).toEqual({ total: 1, remaining: 1 });
       expect(res.headers['cache-control']).toBe('public, max-age=15');
       expect((await app({ freeBetaSlots: 0 }).inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 0, remaining: 0 });
     });
@@ -335,13 +339,15 @@ describe('customer API', () => {
       expect((await a.inject({ method: 'POST', url: `/api/v1/instances/${id}/start`, headers: h })).statusCode).toBe(202);
     });
 
-    it('stops counting an ended trial in the free slots, so the waiting list moves', async () => {
-      const a = app({ freeBetaSlots: 2, freeTrialDays: 14 });
+    it('only releases compute after an expired trial stops and retains the disk', async () => {
+      const a = app({ freeBetaSlots: 1, freeTrialDays: 14 }, undefined, false, 2);
       const res = await create(a, await user('stranger1@example.test'));
       expect(res.statusCode).toBe(202);
       const remaining = async () => (await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json().remaining;
       expect(await remaining()).toBe(1);
       await prisma.instance.update({ where: { id: res.json().instance.id }, data: { trialEndsAt: new Date(Date.now() - 1000) } });
+      expect(await remaining()).toBe(1);
+      await prisma.instance.update({ where: { id: res.json().instance.id }, data: { status: 'STOPPED' } });
       expect(await remaining()).toBe(2);
       // An instance without a trial end (created before the trial existed) still counts.
       await prisma.instance.update({ where: { id: res.json().instance.id }, data: { trialEndsAt: null } });
@@ -357,7 +363,7 @@ describe('customer API', () => {
     };
     expect(await slugs(app(), ALICE)).toEqual(['paid', 'test-small']);
     expect(await slugs(app(), 'stranger@example.test')).toEqual(['paid', 'test-small']);
-    expect(await slugs(app({ freeBetaSlots: 0 }), 'stranger@example.test')).toEqual(['paid']);
+    expect(await slugs(app({ freeBetaSlots: 0 }), 'stranger@example.test')).toEqual(['paid', 'test-small']);
   });
 
   it('provisions, lists, reads status and events, restarts, stops, starts and deletes', async () => {
@@ -386,10 +392,14 @@ describe('customer API', () => {
   });
 
   describe('provisioning gate', () => {
-    it('refuses a free instance when free slots are off with 403 provisioning_not_enabled', async () => {
-      const res = await create(app({ freeBetaSlots: 0 }), await user('stranger@example.test'));
-      expect(res.statusCode).toBe(403);
-      expect(res.json().error.code).toBe('provisioning_not_enabled');
+    it('keeps registration open at zero headroom and does not consume the trial', async () => {
+      const a = app({ freeBetaSlots: 99, freeTrialDays: 14 }, undefined, false, 0);
+      const h = await user('stranger@example.test');
+      expect((await a.inject({ method: 'GET', url: '/api/v1/me', headers: h })).statusCode).toBe(200);
+      const res = await create(a, h);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe('capacity_full');
+      expect(await prisma.tenant.count({ where: { freeTrialUsedAt: { not: null } } })).toBe(0);
       expect(await prisma.instance.count()).toBe(0);
     });
 

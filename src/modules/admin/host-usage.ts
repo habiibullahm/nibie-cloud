@@ -12,6 +12,8 @@ const snapshot = z.object({
   memTotalMb: mb, memUsedMb: mb, memAvailableMb: mb,
   diskTotalMb: mb, diskUsedMb: mb,
   volumesTotalMb: mb, volumesUsedMb: mb,
+  /** High-water mark of tenant volume usage since the host peak file was created; absent on older hosts. */
+  volumesPeakMb: mb.optional(),
   tenants: mb, tenantMemMb: mb,
 });
 export type HostUsage = z.infer<typeof snapshot>;

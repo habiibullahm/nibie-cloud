@@ -6,7 +6,7 @@ import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
-import { BetaFullError, CapacityFullError, ForbiddenError, FreeTrialEndedError, ValidationError } from '../shared/errors.js';
+import { CapacityFullError, ForbiddenError, FreeTrialEndedError, ValidationError } from '../shared/errors.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import { availability } from '../modules/instances/availability.js';
 import { heldCapacity, isEndedTrial } from '../modules/instances/free-trial.js';
@@ -15,7 +15,6 @@ import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
 import { idempotencyKey } from './operator-routes.js';
 import { stockLeft, totalLoad } from '../modules/instances/capacity.js';
-import { freeBetaRemaining } from '../modules/instances/free-beta.js';
 import { markWaitlistRegistered } from '../modules/waitlist/waitlist.js';
 import { registerBillingRoutes } from './billing-routes.js';
 import { registerAiRoutes } from './ai-routes.js';
@@ -39,7 +38,7 @@ export interface CustomerDeps extends CustomerAuthDeps {
   prisma: PrismaClient;
   /** Defaults to the host metadata mount. Tests can supply a temporary directory. */
   backupMetadataDir?: string;
-  fleet?: RuntimeFleet;
+  fleet?: Pick<RuntimeFleet, 'placementNodes' | 'backup'>;
 }
 
 /**
@@ -76,10 +75,9 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     // Resource limits, plus the monthly price once the operator has set one (null: not for sale, PRD 5.2).
     api.get('/plans', async (req) => {
       // Every active plan is listed for everyone; `available` says whether this account can take it now (the dashboard
-      // shows the others as out of stock). The unpriced plan is Starter Free: available while free slots remain, subject
-      // to its trial eligibility. Priced plans are available when checkout is open and their stock is not used up.
+      // shows the others as out of stock). Starter Free has no fixed slot cap: it is subject to trial eligibility and
+      // scheduler headroom. Priced plans are available when checkout is open and their stock is not used up.
       // POST /instances and checkout enforce the same rules.
-      const freeOpen = config.freeBetaSlots > 0 && (await freeBetaRemaining(prisma, config.freeBetaSlots)) > 0;
       const paidOpen = config.paidCheckoutOpen;
       const rows = await prisma.plan.findMany({
         where: { active: true },
@@ -90,7 +88,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const { instanceId } = z.object({ instanceId: z.string().uuid().optional() }).parse(req.query);
       const current = instanceId ? await prisma.instance.findFirst({
         where: { id: instanceId, tenantId, status: { notIn: ['DELETED', 'DELETING'] } },
-        select: { nodeId: true, plan: true, trialEndsAt: true },
+        select: { id: true, nodeId: true, status: true, plan: true, trialEndsAt: true },
       }) : null;
       const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { freeTrialUsedAt: true } });
       const fleet = deps.customer.fleet;
@@ -107,7 +105,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         try {
           const fits = await scheduler.preview(prisma, now, {
             ...(paid ? { regions: config.paidNodeRegions } : {}),
-            ...(current ? { fixedNodeId: current.nodeId, currentPlan: heldCapacity(current.plan, current, now),
+            ...(current ? { fixedNodeId: current.nodeId, currentInstanceId: current.id, currentPlan: heldCapacity(current.plan, current, now),
               subscriptionId: reservation?.id } : {}),
           });
           return (plan: typeof rows[number]) => Boolean(fits(plan));
@@ -125,7 +123,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         plans: rows.map((p, i) => {
           const free = p.monthlyPriceIdr === null;
           const state = availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
-            slots: freeOpen, stock: paidOpen && left[i] !== 0, fits: (free ? freeFits : paidFits)(p) });
+            stock: paidOpen && left[i] !== 0, fits: (free ? freeFits : paidFits)(p) });
           return {
             id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
             storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
@@ -151,14 +149,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       if (plan && plan.monthlyPriceIdr !== null && !admins.has(p.email.toLowerCase())) {
         throw new ForbiddenError('Paid plans are created through checkout', 'provisioning_not_enabled');
       }
-      // Normal customers may take Starter Free while slots remain. Waitlist invitations no longer gate onboarding.
-      if (plan && plan.monthlyPriceIdr === null) {
-        if (config.freeBetaSlots <= 0) {
-          throw new ForbiddenError('The free plan is not open right now', 'provisioning_not_enabled');
-        }
-        const replay = await prisma.instance.findFirst({ where: { tenantId: p.tenantId, idempotencyKey: key }, select: { id: true } });
-        if (!replay && (await freeBetaRemaining(prisma, config.freeBetaSlots)) <= 0) throw new BetaFullError();
-      }
+      // Starter Free has no fixed slot counter: scheduler placement and trial eligibility decide admission.
       // Whole-server cap. A replay of a creation that already exists is not a new instance and is never refused.
       // Fleet mode checks this atomically inside `createPlaced` under the placement lock.
       if (config.maxTotalInstances !== null && !deps.customer.fleet) {
@@ -174,13 +165,12 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const { instance, jobId } = await commands.provision({
         tenantId: p.tenantId, name: body.name, planId: body.planId, idempotencyKey: key,
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
-        ...(plan?.monthlyPriceIdr === null ? { freeSlots: config.freeBetaSlots } : {}),
         ...(model ? { model } : {}),
         ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
       });
-      // The person now holds a free instance: stop counting them as waiting or invited.
-      if (config.freeBetaSlots > 0) await markWaitlistRegistered(prisma, p.email);
+      // Registration is not gated by capacity; if an old waitlist row exists, mark it done.
+      await markWaitlistRegistered(prisma, p.email);
       return reply.status(202).send({ instance, jobId });
     });
 

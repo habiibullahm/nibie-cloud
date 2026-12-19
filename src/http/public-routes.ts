@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import type { Config } from '../config/env.js';
-import { freeBetaRemaining } from '../modules/instances/free-beta.js';
+import { totalLoad } from '../modules/instances/capacity.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
 import { renderWaitlistConfirm } from '../modules/billing/email-templates.js';
@@ -78,9 +78,9 @@ class ConfirmLinkInvalidError extends AppError {
 
 /**
  * Routes with no authentication, for the public website. Nothing personal or per-tenant is ever returned here.
- * `GET /api/v1/public/beta-slots` feeds the "N of 10 free slots left" counter on the landing page, and
- * `POST /api/v1/public/waitlist` takes a name, email and use case once the free slots are used and emails a confirmation
- * link; `POST /api/v1/public/waitlist/confirm` turns the entry into a place in line (double opt-in).
+ * `GET /api/v1/public/beta-slots` reports how many Starter Free instances the scheduler can actually place right now
+ * (no fixed business slot cap; `total` mirrors `remaining` for older {total, remaining} clients). Waiting-list routes
+ * remain for backward compatibility only.
  */
 export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: PrismaClient; config: Config; mailer: Mailer | null; captcha?: CaptchaVerifier | null; fleet?: Pick<RuntimeFleet, 'placementNodes'> }): void {
   const { prisma, config } = deps;
@@ -96,19 +96,20 @@ export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: Prism
     });
     pub.get('/api/v1/public/beta-slots', async (req, reply) => {
       reply.header('cache-control', 'public, max-age=15');
-      const now = new Date();
-      const slots = await freeBetaRemaining(prisma, config.freeBetaSlots, { queueFirst: config.mail !== null, now });
-      let remaining = slots;
-      if (scheduler && slots > 0) {
-        try {
-          remaining = await scheduler.freeHeadroom(prisma, now, slots);
-        } catch (e) {
-          // Never advertise free capacity when the scheduler cannot confirm it.
-          req.log.warn({ errName: (e as Error).name }, 'public slot capacity unavailable');
-          remaining = 0;
-        }
+      if (!scheduler) return { total: 0, remaining: 0 };
+      try {
+        const now = new Date();
+        const headroom = await scheduler.freeHeadroom(prisma, now);
+        const wholeServer = config.maxTotalInstances === null
+          ? headroom
+          : Math.max(0, config.maxTotalInstances - await totalLoad(prisma, now));
+        const remaining = Math.min(headroom, wholeServer);
+        return { total: remaining, remaining };
+      } catch (e) {
+        // Never advertise free capacity when the scheduler cannot confirm it.
+        req.log.warn({ errName: (e as Error).name }, 'public slot capacity unavailable');
+        return { total: 0, remaining: 0 };
       }
-      return { total: config.freeBetaSlots, remaining };
     });
 
     /** Support contacts set on the admin Pengaturan page, for the dashboard's Support page and footer (signed in or not). */

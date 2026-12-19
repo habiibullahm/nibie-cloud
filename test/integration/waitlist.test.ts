@@ -13,6 +13,7 @@ import { createTestAuth, testConfig } from '../helpers/auth.js';
 import { FakeMailer } from '../helpers/billing-env.js';
 import { resetDb } from '../helpers/db.js';
 import { FakeRuntime } from '../helpers/fake-runtime.js';
+import { admission } from '../helpers/admission.js';
 import { TEST_MASTER_KEY, seed, silentLogger } from '../helpers/service-env.js';
 
 // Needs Postgres only: the runtime is a fake and the SMTP transport is a fake mailer.
@@ -28,14 +29,16 @@ let clock: Date;
 let mailer: FakeMailer;
 
 function app(cfg: Partial<Config> = {}, captcha: CaptchaVerifier | null = null) {
+  const { fleet, placement } = admission(s.node.id, s.plan, 1);
   const service = new InstanceService({
+    placement,
     prisma, runtime: new FakeRuntime(), image: IMAGE, production: false, logger: silentLogger,
     masterKey: TEST_MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', pollIntervalMs: 10, healthTimeoutMs: 2000,
   });
   return buildServer({
     service, logger: silentLogger,
     config: testConfig(IMAGE, TEST_MASTER_KEY, { freeBetaSlots: 2, adminEmails: [BOSS], ...cfg }),
-    customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
+    customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma, fleet },
     admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }) },
     mailer,
     captcha,
@@ -346,7 +349,8 @@ describe('waiting list', () => {
       const a = app({ freeBetaSlots: 1, mail: MAIL });
       await join(a, person(1));
       await confirm(a, lastToken());
-      expect((await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 1, remaining: 0 });
+      expect(await status(1)).toBe('WAITING');
+      expect((await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 1, remaining: 1 });
       clock = new Date();
       expect(await inviter(1).runOnce()).toMatchObject({ invited: 1 });
       expect(mailer.sent.at(-1)!.subject).toBe('Slot beta gratis Anda sudah siap - Nibie Cloud');
@@ -476,29 +480,34 @@ describe('waiting list', () => {
       a.inject({ method: 'POST', url: '/api/v1/instances', headers: { ...headers, 'idempotency-key': randomUUID() }, payload: { name: 'agent', planId: s.plan.id } });
     const counter = async (a: ReturnType<typeof app>) => (await a.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json();
 
-    it('holds the freed slot for the invited person: a stranger meets beta_full, the invitee is let in and becomes REGISTERED', async () => {
+    it('a legacy invitation cannot bypass placement and becomes REGISTERED after successful placement', async () => {
       const a = app({ freeBetaSlots: 1, mail: MAIL });
       await queue(1);
       const used = await holdSlot('other@example.test');
-      await prisma.instance.update({ where: { id: used.id }, data: { status: 'DELETED' } });
-      // The slot is free but p1 waits: a visitor cannot take it, the counter says 0.
-      expect(await counter(a)).toEqual({ total: 1, remaining: 0 });
+      expect(await counter(a)).toEqual({ total: 0, remaining: 0 });
       const stranger = await userHeaders('stranger@example.test');
-      expect((await create(a, stranger)).json().error.code).toBe('beta_full');
+      expect((await create(a, stranger)).json().error.code).toBe('capacity_full');
+      await prisma.instance.update({ where: { id: used.id }, data: { status: 'DELETED' } });
+      expect(await counter(a)).toEqual({ total: 1, remaining: 1 });
 
       await new WaitlistInviter({ prisma, mailer, logger: silentLogger, slots: 1, registerUrl: 'https://x.test/r' }).runOnce();
       expect(await status(1)).toBe('INVITED');
-      expect(await counter(a)).toEqual({ total: 1, remaining: 0 });
-      expect((await create(a, stranger)).json().error.code).toBe('beta_full');
+      expect(await counter(a)).toEqual({ total: 1, remaining: 1 });
+      const first = await create(a, stranger);
+      expect(first.statusCode).toBe(202);
+      expect(await counter(a)).toEqual({ total: 0, remaining: 0 });
 
       const invitee = await userHeaders('P1@Example.test');
+      expect((await create(a, invitee)).json().error.code).toBe('capacity_full');
+      expect(await status(1)).toBe('INVITED');
+      expect((await a.inject({ method: 'DELETE', url: `/api/v1/instances/${first.json().instance.id}`, headers: stranger })).statusCode).toBe(202);
       const plans = (await a.inject({ method: 'GET', url: '/api/v1/plans', headers: invitee })).json().plans as Array<{ slug: string; available: boolean }>;
       expect(plans.filter((p) => p.available).map((p) => p.slug)).toEqual(['test-small']);
       const made = await create(a, invitee);
       expect(made.statusCode).toBe(202);
       expect(await status(1)).toBe('REGISTERED');
       // The slot is used by the instance now, counted once.
-      expect(await counter(a)).toEqual({ total: 1, remaining: 0 });
+      expect(await counter(a)).toEqual({ total: 0, remaining: 0 });
     });
 
     it('without mail the queue cannot invite, so a freed slot is not held back for the people waiting', async () => {

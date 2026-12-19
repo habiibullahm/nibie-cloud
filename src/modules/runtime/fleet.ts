@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { RuntimeUnavailableError } from '../../shared/errors.js';
 import { readHostUsage, type HostUsage } from '../admin/host-usage.js';
 import { readBackupMetadata } from '../instances/backup-metadata.js';
-import { storageAdmissionBudget } from '../instances/capacity.js';
+import { storageAdmissionBudget, validStorageMeasurement } from '../instances/capacity.js';
 import { RuntimeAgentClient } from './agent-client.js';
 import { nodeName } from './agent-protocol.js';
 import type { ResourceLimits, RuntimeManager, RuntimeSpec } from './types.js';
@@ -36,7 +36,17 @@ type Entry = {
   host: HostUsage | null;
 };
 export type NodeCapacity = Pick<ResourceLimits, 'cpuMillis' | 'memoryMb' | 'storageMb'>;
-export type PlacementNode = NodeCapacity & { id: string };
+export type PlacementNode = NodeCapacity & {
+  id: string;
+  /** Measured tenant XFS usage from the node's latest fresh host snapshot; absent when unavailable/stale/invalid. */
+  volumesUsedMb?: number;
+  /** Highest measured tenant XFS usage observed by the host timer; falls back to volumesUsedMb. */
+  volumesPeakMb?: number;
+  /** Total tenant XFS size paired with the host snapshot. */
+  volumesTotalMb?: number;
+  /** Host snapshot timestamp used to validate freshness and reject future-dated telemetry. */
+  hostUsageAt?: string;
+};
 
 export async function loadAgentTls(dir: string) {
   const [ca, cert, key] = await Promise.all(['ca.crt', 'tls.crt', 'tls.key'].map((file) => readFile(join(dir, file))));
@@ -112,10 +122,23 @@ export class RuntimeFleet implements RuntimeManager {
   }
   private online(entry: Entry) { return Date.now() - entry.lastSeenAt < 30_000; }
   placementNodes(): PlacementNode[] {
-    return [...this.entries.values()].filter((entry) => this.online(entry))
-      .map(({ id, config: { cpuMillis, memoryMb, storageMb }, host }) => ({
-        id, cpuMillis, memoryMb, storageMb: storageAdmissionBudget(storageMb, host?.volumesTotalMb),
-      }));
+    const now = Date.now();
+    const nodes: PlacementNode[] = [];
+    for (const entry of this.entries.values()) {
+      const { id, config, host } = entry;
+      // Missing XFS size must never raise the admission ceiling to the larger configured budget.
+      // This affects new placements only. Existing runtime operations still use runtimeForNode.
+      if (!this.online(entry) || !host || !validStorageMeasurement({
+        observedAt: host.ts, now, totalMb: host.volumesTotalMb, usedMb: host.volumesUsedMb, peakMb: host.volumesPeakMb,
+      })) continue;
+      nodes.push({
+        id, cpuMillis: config.cpuMillis, memoryMb: config.memoryMb,
+        storageMb: storageAdmissionBudget(config.storageMb, host.volumesTotalMb),
+        volumesUsedMb: host.volumesUsedMb, volumesTotalMb: host.volumesTotalMb, hostUsageAt: host.ts,
+        ...(host.volumesPeakMb !== undefined ? { volumesPeakMb: host.volumesPeakMb } : {}),
+      });
+    }
+    return nodes;
   }
   nodeStatus(id: string) {
     const entry = this.entries.get(id);
