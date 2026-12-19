@@ -78,7 +78,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       // shows the others as out of stock). Starter Free has no fixed slot cap: it is subject to trial eligibility and
       // scheduler headroom. Priced plans are available when checkout is open and their stock is not used up.
       // POST /instances and checkout enforce the same rules.
-      const paidOpen = config.paidCheckoutOpen;
+      const paidOpen = config.paidCheckoutOpen || config.localPaymentSimulator === true;
       const rows = await prisma.plan.findMany({
         where: { active: true },
         orderBy: [{ cpuMillis: 'asc' }, { slug: 'asc' }],
@@ -225,6 +225,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     // free instance. Until SUMOPOD_ENV is production, checkout stays closed except for admins testing the flow.
     const sandboxOnly = config.nodeEnv === 'production' && config.billing?.sumopod.env === 'sandbox';
     const payGate = async (email: string): Promise<void> => {
+      if (config.localPaymentSimulator) return;
       if (config.localPreviewBilling) throw new ForbiddenError('Local billing preview only', 'billing_not_open');
       if ((sandboxOnly || !config.paidCheckoutOpen) && !admins.has(email.toLowerCase())) throw new ForbiddenError('Payments are not open yet', 'billing_not_open');
     };

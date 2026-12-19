@@ -85,6 +85,7 @@ const schema = z.object({
   SUPABASE_URL: supabaseUrl,
   LOCAL_QA_PASSWORD_ONLY: z.enum(['true', 'false']).default('false'),
   LOCAL_PREVIEW_BILLING: z.enum(['true', 'false']).default('false'),
+  LOCAL_PAYMENT_SIMULATOR: z.enum(['true', 'false']).default('false'),
   /** Exact browser origin of the dashboard (no path). Unset sends no CORS headers. */
   DASHBOARD_ORIGIN: dashboardOrigin,
   /**
@@ -200,7 +201,7 @@ const schema = z.object({
   OPS_TELEGRAM_BOT_TOKEN: z.preprocess(emptyToUndefined, z.string().regex(/^\d{6,}:[A-Za-z0-9_-]{30,}$/).optional()),
   OPS_TELEGRAM_CHAT_ID: z.preprocess(emptyToUndefined, z.string().regex(/^-?\d{1,20}$/).optional()),
 }).superRefine((e, ctx) => {
-  const localFlags = (['LOCAL_QA_PASSWORD_ONLY', 'LOCAL_PREVIEW_BILLING'] as const).filter(key => e[key] === 'true');
+  const localFlags = (['LOCAL_QA_PASSWORD_ONLY', 'LOCAL_PREVIEW_BILLING', 'LOCAL_PAYMENT_SIMULATOR'] as const).filter(key => e[key] === 'true');
   if (localFlags.length && (
     e.NODE_ENV !== 'development' || e.ADMIN_EMAILS !== 'admin@example.test' ||
     e.SUPABASE_URL !== 'http://127.0.0.1:55321' || e.DASHBOARD_ORIGIN !== 'http://127.0.0.1:3100' ||
@@ -211,6 +212,9 @@ const schema = z.object({
   }
   if (e.LOCAL_PREVIEW_BILLING === 'true' && (e.SUMOPOD_API_KEY || e.PAID_CHECKOUT_OPEN === 'true')) {
     ctx.addIssue({ code: 'custom', path: ['LOCAL_PREVIEW_BILLING'], message: 'Preview requires checkout closed and no payment provider' });
+  }
+  if (e.LOCAL_PAYMENT_SIMULATOR === 'true' && e.LOCAL_PREVIEW_BILLING !== 'true') {
+    ctx.addIssue({ code: 'custom', path: ['LOCAL_PAYMENT_SIMULATOR'], message: 'Requires LOCAL_PREVIEW_BILLING' });
   }
   // A half-filled alert channel would only fail when the first alert is due.
   if ((e.OPS_TELEGRAM_BOT_TOKEN === undefined) !== (e.OPS_TELEGRAM_CHAT_ID === undefined)) {
@@ -360,6 +364,8 @@ export interface Config {
   localQaPasswordOnly?: boolean;
   /** Local QA only: expose seeded billing history without a gateway or scheduler. */
   localPreviewBilling?: boolean;
+  /** Local QA only: allow a loopback payment page that applies the real billing webhook flow. */
+  localPaymentSimulator?: boolean;
   /** Lowercased, trimmed. Empty means nobody may use the admin API (fail closed). */
   adminEmails: string[];
   maxInstancesPerTenant: number;
@@ -414,6 +420,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     nodeEnv: e.NODE_ENV,
     localQaPasswordOnly: e.LOCAL_QA_PASSWORD_ONLY === 'true',
     localPreviewBilling: e.LOCAL_PREVIEW_BILLING === 'true',
+    localPaymentSimulator: e.LOCAL_PAYMENT_SIMULATOR === 'true',
     databaseUrl: e.DATABASE_URL,
     hermesImage: e.HERMES_IMAGE,
     port: e.PORT,

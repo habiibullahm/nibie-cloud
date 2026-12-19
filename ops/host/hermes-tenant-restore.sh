@@ -44,9 +44,23 @@ src="$work/var/lib/docker/volumes/hermes-data-$OLD/_data"
 stage="$work/var/lib/hermes-backup-staging/$OLD"
 [ -d "$src" ] || { echo "snapshot $SNAP holds no volume of instance $OLD" >&2; exit 1; }
 dbs=$(find "$stage" -name '*.db' 2>/dev/null | wc -l)
-echo "snapshot: $(find "$src" -type f | wc -l) files, $dbs sqlite databases"
+sqlite_dbs=$(python3 - "$stage" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+n = 0
+if root.is_dir():
+    for p in root.rglob('*.db'):
+        if p.is_file() and not p.is_symlink():
+            with p.open('rb') as fh:
+                if fh.read(16) == b"SQLite format 3\x00":
+                    n += 1
+print(n)
+PY
+)
+echo "snapshot: $(find "$src" -type f | wc -l) files, $dbs db files ($sqlite_dbs sqlite databases)"
 if [ "$OFFLINE" = 1 ]; then
-  [ "$dbs" -gt 0 ] || { echo "snapshot holds no SQLite backup" >&2; exit 1; }
+  [ "$sqlite_dbs" -gt 0 ] || { echo "snapshot holds no SQLite backup" >&2; exit 1; }
   python3 - "$src" "$stage" "$dst" <<'PY'
 from pathlib import Path
 import os, stat, sys
@@ -61,9 +75,25 @@ for arg in sys.argv[1:]:
             elif not stat.S_ISREG(mode) and not stat.S_ISDIR(mode):
                 sys.exit("restore rejected a special file")
 PY
-  while IFS= read -r -d '' db; do
-    [ "$(sqlite3 -readonly "$db" 'PRAGMA integrity_check;')" = ok ] || exit 1
-  done < <(find "$stage" -type f -name '*.db' -print0)
+  python3 - "$stage" <<'PY'
+from pathlib import Path
+import sqlite3, sys
+root = Path(sys.argv[1])
+sqlite_dbs = 0
+for p in sorted(root.rglob('*.db')) if root.is_dir() else []:
+    if p.is_symlink() or not p.is_file():
+        continue
+    with p.open('rb') as fh:
+        if fh.read(16) != b"SQLite format 3\x00":
+            continue
+    sqlite_dbs += 1
+    with sqlite3.connect(p.resolve().as_uri() + '?mode=ro', uri=True) as conn:
+        for (result,) in conn.execute('PRAGMA integrity_check'):
+            if result != 'ok':
+                raise SystemExit(f'integrity_check failed for {p.relative_to(root)}: {result}')
+if sqlite_dbs == 0:
+    raise SystemExit('snapshot holds no SQLite backup')
+PY
 fi
 
 (cd "$src" && find . -mindepth 1 -maxdepth 1 ! -name config.yaml ! -name .env -exec cp -a {} "$dst"/ \;)

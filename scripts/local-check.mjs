@@ -43,7 +43,8 @@ if (command === 'status' || command === 'stop') {
     run('node_modules/prisma/build/index.js', 'migrate', 'deploy');
     const suites = ['admin-api', 'admin-auth', 'admin-api-keys', 'admin-beta-invites', 'admin-plan-stock',
       'beta-invites', 'customer-api', 'customer-auth', 'waitlist', 'billing-api', 'billing-service',
-      'billing-tick', 'billing-upgrade', 'wallet', 'wallet-pay', 'invoices', 'sumopod-webhook', 'ai-credit-purchase'];
+      'billing-tick', 'billing-upgrade', 'wallet', 'wallet-pay', 'invoices', 'sumopod-webhook', 'ai-credit-purchase',
+      'local-payment-simulator'];
     const selected = process.argv.slice(3);
     if (selected.some(name => !suites.includes(name))) throw new Error('Unknown local suite');
     run('node_modules/vitest/vitest.mjs', 'run', ...(selected.length ? selected : suites).map(name => 'test/integration/' + name + '.test.ts'));

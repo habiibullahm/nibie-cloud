@@ -14,6 +14,7 @@ import type { RouterProvisioner } from '../modules/nibierouter/router-provisione
 import type { Mailer } from '../modules/billing/mailer.js';
 import type { CaptchaVerifier } from '../modules/waitlist/turnstile.js';
 import { registerSumoPodWebhook } from './sumopod-callback.js';
+import { registerLocalPaymentRoutes } from './local-payment-routes.js';
 import { registerCustomerRoutes, type CustomerDeps } from './customer-routes.js';
 import { registerOperatorRoutes, type NodeOperatorDeps } from './operator-routes.js';
 import { registerAdminRoutes, type AdminDeps } from './admin-routes.js';
@@ -113,6 +114,7 @@ export function buildServer(deps: {
   if (customer) registerCustomerRoutes(app, { customer, service, commands, config, integrations, logs: deps.logs ?? null, billing, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ai: deps.ai ?? null, router: deps.router ?? null, mobileAccess: deps.mobileAccess ?? null });
   if (deps.admin) registerAdminRoutes(app, { admin: deps.admin, config, mailer: deps.mailer ?? null, ai: deps.ai ?? null });
   if (billing) registerSumoPodWebhook(app, { billing, logger });
+  if (billing && config.localPaymentSimulator && customer) registerLocalPaymentRoutes(app, { billing, prisma: customer.prisma, config });
   if (deps.mobileAccess) {
     registerMobileAccessIngressRoutes(app, { config, service: deps.mobileAccess });
     if (deps.mobileVerifier && config.dashboardOrigin) {

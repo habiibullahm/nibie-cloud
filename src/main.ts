@@ -132,8 +132,16 @@ const billing = (config.billing || config.localPreviewBilling) && config.dashboa
   ? new BillingService({
       prisma,
       paymentClient: config.billing ? createSumoPodClient(config.billing.sumopod)
-        : { async createInvoice() { throw new PaymentProviderUnavailableError(); } },
-      sumopodAuth: config.billing ? { webhookToken: config.billing.sumopod.webhookToken, webhookSecret: config.billing.sumopod.webhookSecret ?? null } : null,
+        : config.localPaymentSimulator
+          ? { async createInvoice(input) {
+              return {
+                reference: `LOCAL-${input.merchantOrderId}`,
+                paymentUrl: `http://127.0.0.1:${config.port}/api/v1/local-payments/${encodeURIComponent(input.merchantOrderId)}`,
+              };
+            } }
+          : { async createInvoice() { throw new PaymentProviderUnavailableError(); } },
+      sumopodAuth: config.billing ? { webhookToken: config.billing.sumopod.webhookToken, webhookSecret: config.billing.sumopod.webhookSecret ?? null }
+        : config.localPaymentSimulator ? { webhookToken: config.adminToken } : null,
       commands, mailer, placement,
       dashboardOrigin: config.dashboardOrigin, maxInstancesPerTenant: config.maxInstancesPerTenant, maxTotalInstances: config.maxTotalInstances,
       paidNodeRegions: config.paidNodeRegions, logger,

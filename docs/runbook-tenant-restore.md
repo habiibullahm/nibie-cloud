@@ -12,7 +12,10 @@ held the SQLite databases (`state.db`: conversation history and search, `kanban.
 - `hermes-tenant-backup` (timer, every day at 20:00 UTC) backs up every volume `hermes-data-<instance uuid>` to the restic
   repository on Cloudflare R2, encrypted by restic. SQLite files are copied first with SQLite's online backup API into
   `/var/lib/hermes-backup-staging/<uuid>` (consistent while the agent writes) and backed up from there; the live `*.db` files are
-  skipped. After each backup the script checks that the snapshot holds as many databases as it copied, or the run fails.
+  skipped. A `.db` file whose contents do not start with the SQLite header (for example an application cache file named
+  `usage.db`) is copied as an ordinary file only when it is a regular file inside the volume; symlinks are not followed, and
+  a file that changes during copy fails the run for that volume. After each backup the script checks that the
+  snapshot holds as many `.db` files as it copied, or the run fails.
 - Snapshots are tagged `tenant-vol` and `inst-<uuid>`. Retention: 7 days per instance, also after the instance was deleted.
 - Not in a backup: provider keys and Telegram tokens (environment variables, ADR 0003) and anything newer than the snapshot.
 

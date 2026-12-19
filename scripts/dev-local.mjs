@@ -56,7 +56,7 @@ run('.', ['--import', 'tsx', 'src/main.ts'], {
   DOCKER_SOCKET_PATH: process.platform === 'win32' ? '//./pipe/docker_engine' : '/var/run/docker.sock',
   SUPABASE_URL: auth, DASHBOARD_ORIGIN: web, ADMIN_EMAILS: 'admin@example.test', FREE_BETA_SLOTS: '10',
   LOCAL_QA_PASSWORD_ONLY: process.argv.includes('--mfa') ? 'false' : 'true',
-  LOCAL_PREVIEW_BILLING: 'true', WALLET_ENABLED: 'true', PAID_CHECKOUT_OPEN: 'false',
+  LOCAL_PREVIEW_BILLING: 'true', LOCAL_PAYMENT_SIMULATOR: 'true', WALLET_ENABLED: 'true', PAID_CHECKOUT_OPEN: 'false',
 });
 run('apps/web', ['node_modules/next/dist/bin/next', 'dev', '-H', '127.0.0.1', '-p', '3100'], {
   NEXT_PUBLIC_SUPABASE_URL: auth, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'local-development',
