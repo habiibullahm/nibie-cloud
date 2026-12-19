@@ -57,6 +57,13 @@ const P: Record<InstanceStatus, StatusPresentation> = {
     defaultReason: "Stopped by you. Your data is kept.",
     nextAction: "Start the instance when you need it again.",
   },
+  // Internal managed image upgrade step; the customer card shows the detailed update state.
+  UPGRADING: {
+    label: "Starting",
+    tone: "busy",
+    defaultReason: "Applying the Hermes image update. Your data and configuration are kept.",
+    nextAction: null,
+  },
   SUSPENDED: {
     label: "Suspended",
     tone: "warn",
@@ -95,6 +102,7 @@ export const TRANSITIONAL: ReadonlySet<InstanceStatus> = new Set([
   "STARTING",
   "STOPPING",
   "DELETING",
+  "UPGRADING",
 ])
 
 export function isTransitional(status: InstanceStatus): boolean {

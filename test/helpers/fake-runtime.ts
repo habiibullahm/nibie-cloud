@@ -1,7 +1,9 @@
-import { NetworkPolicyMissingError, VolumeQuotaMissingError } from '../../src/shared/errors.js';
+import { ImageBackupError, ImageRestoreError, NetworkPolicyMissingError, VolumeQuotaMissingError } from '../../src/shared/errors.js';
+import { backupVolumeName } from '../../src/modules/runtime/hardening.js';
 import {
   AUTH_REJECTED_DETAIL,
   type DiskQuotaMode, type EgressPolicyMode, type HealthResult, type RuntimeInspection, type RuntimeManager, type RuntimeSpec,
+  type VolumeBackupResult, type VolumeBackupSpec, type VolumeRestoreSpec,
 } from '../../src/modules/runtime/types.js';
 
 /**
@@ -25,14 +27,26 @@ export class FakeRuntime implements RuntimeManager {
   readonly usage = new Map<string, number>();
   /** When set, `volumeUsage()` throws it (e.g. a RuntimeUnavailableError). */
   usageError: Error | null = null;
-  private readonly containers = new Map<string, { key: string | undefined; running: boolean }>();
+  /** When false, `imageAvailable()` refuses the image (default true so unrelated tests need no setup). */
+  imageIsAvailable = true;
+  /** When true, `backupVolume()` fails like an archive/verify error. */
+  backupFailure = false;
+  /** When true, `restoreVolume()` fails. */
+  restoreFailure = false;
+  /** When true, `recreate()` fails like a Docker error after the old container has been removed. */
+  recreateFailure = false;
+  readonly backups = new Map<string, { ref: string; files: Map<string, string>; verifiedAt: Date; fileCount: number }>();
+  readonly volumeFiles = new Map<string, Map<string, string>>();
+  readonly restoredBackups: string[] = [];
+  readonly removedBackupVolumes: string[] = [];
+  private readonly containers = new Map<string, { key: string | undefined; running: boolean; image: string }>();
 
   async ensure(spec: RuntimeSpec): Promise<{ hostPort: number | null; volumeQuotaMb: number | null }> {
     this.ensured.push(spec);
     if (this.networkPolicyMissing) throw new NetworkPolicyMissingError();
     if (this.quotaMissing) throw new VolumeQuotaMissingError();
     if (!this.containers.has(spec.instanceId)) {
-      this.containers.set(spec.instanceId, { key: spec.apiServerKey, running: false });
+      this.containers.set(spec.instanceId, { key: spec.apiServerKey, running: false, image: spec.image });
     }
     return { hostPort: null, volumeQuotaMb: this.volumeQuotaMb };
   }
@@ -52,6 +66,7 @@ export class FakeRuntime implements RuntimeManager {
   async recreate(spec: RuntimeSpec): Promise<{ hostPort: number | null; volumeQuotaMb: number | null }> {
     this.recreated.push(spec);
     this.containers.delete(spec.instanceId);
+    if (this.recreateFailure) throw new Error('recreate failed');
     return this.ensure(spec);
   }
 
@@ -85,12 +100,17 @@ export class FakeRuntime implements RuntimeManager {
     this.containers.delete(id);
   }
 
+  /** Simulates the container being present with a specific image (used by interrupted-job reconciliation). */
+  setContainer(id: string, o: { image: string; running: boolean; key?: string | undefined }): void {
+    this.containers.set(id, { key: o.key, running: o.running, image: o.image });
+  }
+
   async inspect(id: string): Promise<RuntimeInspection> {
     const c = this.containers.get(id);
     return {
       state: !c ? 'absent' : c.running ? 'running' : 'created',
       exitCode: null, oomKilled: false, startedAt: c?.running ? new Date() : null,
-      hostPort: c?.running ? 40000 : null, volumePresent: true,
+      hostPort: c?.running ? 40000 : null, volumePresent: true, image: c?.image ?? null,
     };
   }
 
@@ -111,5 +131,31 @@ export class FakeRuntime implements RuntimeManager {
 
   async remove(id: string): Promise<void> {
     this.containers.delete(id);
+  }
+
+  async imageAvailable(_id: string, _image: string): Promise<boolean> {
+    return this.imageIsAvailable;
+  }
+
+  async backupVolume(spec: VolumeBackupSpec): Promise<VolumeBackupResult> {
+    if (this.backupFailure) throw new ImageBackupError();
+    const ref = backupVolumeName(spec.instanceId);
+    const files = new Map(this.volumeFiles.get(spec.instanceId) ?? []);
+    const backup = { ref, files, verifiedAt: new Date(), fileCount: files.size };
+    this.backups.set(spec.instanceId, backup);
+    return { ref, verifiedAt: backup.verifiedAt, fileCount: backup.fileCount };
+  }
+
+  async restoreVolume(spec: VolumeRestoreSpec): Promise<void> {
+    if (this.restoreFailure) throw new ImageRestoreError();
+    const backup = this.backups.get(spec.instanceId);
+    if (!backup || backup.ref !== spec.backupRef) throw new ImageRestoreError();
+    this.volumeFiles.set(spec.instanceId, new Map(backup.files));
+    this.restoredBackups.push(spec.backupRef);
+  }
+
+  async removeBackupVolume(instanceId: string): Promise<void> {
+    this.removedBackupVolumes.push(backupVolumeName(instanceId));
+    this.backups.delete(instanceId);
   }
 }

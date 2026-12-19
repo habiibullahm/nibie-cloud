@@ -5,6 +5,7 @@ import type { Logger } from '../../shared/logger.js';
 import { isForbiddenAddress } from '../net/ip-ranges.js';
 import type { CatalogModel, ModelCatalog } from '../nibierouter/model-catalog.js';
 import type { SecretStore } from '../secrets/secret-store.js';
+import { assertNoActiveImageUpgrade } from '../instances/image-info.js';
 import { defaultFetcher, type Fetcher } from './fetcher.js';
 
 /** Public, not a secret. The key for it is attached by the operator (no service account to mint keys yet). */
@@ -68,6 +69,7 @@ export class ProviderService {
     const model = validateModel(input.model);
     const apiKey = validateKey(input.apiKey);
     await this.instance(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     return this.store(tenantId, instanceId, { kind: 'BYOK', baseUrl, model, apiKey });
   }
 
@@ -76,6 +78,7 @@ export class ProviderService {
     const model = validateModel(input.model);
     const apiKey = validateKey(input.apiKey);
     await this.instance(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     return this.store(tenantId, instanceId, { kind: 'NIBIEROUTER', baseUrl: NIBIEROUTER_BASE_URL, model, apiKey });
   }
 
@@ -95,6 +98,8 @@ export class ProviderService {
    * or restart writes the new `model:` block. Saving the model that is already set changes nothing.
    */
   async setModel(tenantId: string, instanceId: string, raw: unknown): Promise<ProviderView> {
+    await this.instance(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     const model = validateModel(raw);
     const freeOnly = await this.freeModelsOnly(tenantId, instanceId);
     const cfg = await this.d.prisma.providerConfig.findUnique({ where: { instanceId }, select: { kind: true, model: true } });
@@ -117,6 +122,7 @@ export class ProviderService {
 
   async remove(tenantId: string, instanceId: string, providerConfigId: string): Promise<{ restartRequired: boolean }> {
     await this.instance(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     await this.d.prisma.$transaction(async (tx) => {
       await tx.instance.update({ where: { id: instanceId }, data: { configRevision: { increment: 1 } } });
       const existing = await tx.providerConfig.findFirst({ where: { id: providerConfigId, instanceId } });

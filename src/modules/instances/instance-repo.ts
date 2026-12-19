@@ -5,7 +5,7 @@ import { isUuid } from '../../shared/uuid.js';
 import { canTransition } from './state-machine.js';
 
 export const TRANSITIONAL_STATUSES: readonly InstanceStatus[] = [
-  'PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'STOPPING', 'DELETING',
+  'PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'STOPPING', 'DELETING', 'UPGRADING',
 ];
 
 export interface TransitionOpts {

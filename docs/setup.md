@@ -41,6 +41,8 @@ DATABASE_URL=postgresql://hermes:hermes_dev_only@127.0.0.1:5433/hermes_test pnpm
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `HERMES_IMAGE` | Pinned image. Tag != `latest` in dev/test; `name@sha256:<digest>` required when `NODE_ENV=production`. Startup fails otherwise |
+| `HERMES_STABLE_IMAGE` | Optional operator-approved stable digest used for new provisioning and managed image upgrades. Defaults to `HERMES_IMAGE`; must be digest-pinned in production. Pull it on every runtime node before upgrades |
+| `HERMES_STABLE_IMAGE_LABEL` | Optional short display label for the approved stable image (e.g. `v1.0.7`); defaults to a short digest label |
 | `ADMIN_TOKEN` | Bearer token for the operator API (>= 24 chars). Never logged |
 | `PORT` | Default 3000. The API always binds `127.0.0.1` |
 | `DOCKER_SOCKET_PATH` | Default `/var/run/docker.sock`. Docker Desktop on Windows: `//./pipe/docker_engine` |

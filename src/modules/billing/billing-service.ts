@@ -6,6 +6,7 @@ import type { Logger } from '../../shared/logger.js';
 import { isUuid } from '../../shared/uuid.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
 import { heldCapacity, isEndedTrial } from '../instances/free-trial.js';
+import { ACTIVE_IMAGE_UPGRADE_STATUSES, assertNoActiveImageUpgrade } from '../instances/image-info.js';
 import { validateName } from '../instances/instance-service.js';
 import { renderManagedEmail } from './managed-email.js';
 import { type EmailKind, type EmailContext, type TrialOffer } from './email-templates.js';
@@ -245,6 +246,9 @@ export class BillingService {
       });
       if (!inst || inst.status === 'DELETING' || inst.status === 'DELETED') throw new NotFoundError('Instance not found');
       if (inst.recoveryNodeId) throw new ConflictError('Instance is being restored by an operator');
+      if (await tx.imageUpgrade.findFirst({ where: { instanceId: inst.id, status: { in: [...ACTIVE_IMAGE_UPGRADE_STATUSES] } }, select: { id: true } })) {
+        throw new ConflictError('A Hermes image upgrade is in progress for this instance', 'image_upgrade_in_progress');
+      }
       let existing = await tx.subscription.findUnique({ where: { instanceId: inst.id } });
       if (existing?.status === 'ENDED') {
         // An ended subscription still linked to a live instance (e.g. ended elsewhere) must not block a new upgrade.
@@ -319,6 +323,9 @@ export class BillingService {
         throw new AppError('This subscription cannot change plan right now', 409, 'subscription_not_changeable');
       }
       if (inst.recoveryNodeId) throw new ConflictError('Instance is being restored by an operator');
+      if (await tx.imageUpgrade.findFirst({ where: { instanceId: inst.id, status: { in: [...ACTIVE_IMAGE_UPGRADE_STATUSES] } }, select: { id: true } })) {
+        throw new ConflictError('A Hermes image upgrade is in progress for this instance', 'image_upgrade_in_progress');
+      }
 
       const prefix = `pc:${sub.id}:`;
       if (sub.idempotencyKey?.startsWith(prefix)) {
@@ -958,6 +965,7 @@ export class BillingService {
     const sub = await this.d.prisma.subscription.findUnique({ where: { id: subscriptionId }, include: { instance: true } });
     const inst = sub?.instance;
     if (!sub || !inst || sub.status === 'PENDING_PAYMENT' || sub.status === 'ENDED') return;
+    await assertNoActiveImageUpgrade(this.d.prisma, inst.id);
     const planChanging = inst.planId !== sub.planId;
     // Already on the plan and no trial left over: nothing to do.
     if (!planChanging && inst.trialEndsAt === null) return;

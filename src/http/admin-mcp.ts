@@ -68,11 +68,26 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
   }, (a) => call('POST', '/settings/ai-credit-rate', { idrPerUsd: a.idrPerUsd, reason: a.reason }));
   server.registerTool('list_instances', {
     description: 'Instances, newest first, optionally filtered by status. Free-plan rows include trialEndsAt, trialDataUntil, and sent trialNotices.',
-    inputSchema: { ...page, status: z.enum(['PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'ACTIVE', 'DEGRADED', 'STOPPING', 'STOPPED', 'FAILED', 'DELETING', 'DELETED']).optional() },
+    inputSchema: { ...page, status: z.enum(['PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'ACTIVE', 'DEGRADED', 'STOPPING', 'STOPPED', 'UPGRADING', 'FAILED', 'DELETING', 'DELETED']).optional() },
     annotations: ro,
   }, (a) => call('GET', `/instances${query(a, ['limit', 'cursor', 'status'])}`));
-  server.registerTool('get_instance', { description: 'One instance with its trial expiry (trialEndsAt, trialDataUntil, trialNotices), recent events and notification history.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
+  server.registerTool('get_instance', { description: 'One instance with its trial expiry (trialEndsAt, trialDataUntil, trialNotices), image status, image upgrade history, recent events and notification history.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
     (a) => call('GET', `/instances/${encodeURIComponent(a.instanceId)}`));
+  server.registerTool('upgrade_instance_image', {
+    description: 'Start a managed Hermes image upgrade for one instance to the operator-approved stable digest. Creates a verified pre-upgrade backup, recreates the container, verifies readiness, and rolls back on failure. Changes data: confirm with the human first.',
+    inputSchema: { instanceId: z.string().uuid(), reason },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, (a) => call('POST', `/instances/${encodeURIComponent(a.instanceId)}/image-upgrade`, { reason: a.reason }));
+  server.registerTool('rollback_instance_image', {
+    description: 'Roll a completed image upgrade back to the previous image using the verified pre-upgrade backup. Changes data: confirm with the human first.',
+    inputSchema: { instanceId: z.string().uuid(), upgradeId: z.string().uuid().optional(), reason },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, (a) => call('POST', `/instances/${encodeURIComponent(a.instanceId)}/image-upgrade/rollback`, { reason: a.reason, ...(a.upgradeId ? { upgradeId: a.upgradeId } : {}) }));
+  server.registerTool('batch_upgrade_images', {
+    description: 'Controlled batch rollout: request managed image upgrades for up to 50 explicit instance ids. Changes data: confirm with the human first.',
+    inputSchema: { instanceIds: z.array(z.string().uuid()).min(1).max(50), reason },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, (a) => call('POST', '/image-upgrades/batch', { instanceIds: a.instanceIds, reason: a.reason }));
   server.registerTool('list_subscriptions', { description: 'Subscriptions, newest first, including autoRenew and currentPeriodEnd.', inputSchema: page, annotations: ro },
     (a) => call('GET', `/subscriptions${query(a, ['limit', 'cursor'])}`));
   server.registerTool('list_payments', { description: 'Payments, newest first.', inputSchema: page, annotations: ro },

@@ -16,9 +16,22 @@ enum InstanceStatus {
   DEGRADED
   STOPPING // internal transitional state: serializes stop against start/restart/delete
   STOPPED // internal: customer-initiated stop (not in PRD 10.2; see ADR)
+  UPGRADING // internal transitional state: managed Hermes image upgrade; blocks lifecycle/config writes
   FAILED
   DELETING
   DELETED
+}
+
+enum ImageUpgradeStatus {
+  PENDING
+  BACKING_UP
+  UPGRADING
+  VERIFYING
+  COMPLETED
+  FAILED
+  ROLLING_BACK
+  ROLLED_BACK
+  ROLLBACK_FAILED
 }
 
 model Tenant {
@@ -159,6 +172,7 @@ model Instance {
   trialNotices TrialNotice[]
   customerNotifications CustomerNotification[]
   mobileAccess MobileAccess?
+  imageUpgrades ImageUpgrade[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([status])
@@ -178,6 +192,34 @@ model RetiredRuntime {
 
   @@id([nodeId, instanceId])
   @@index([instanceId])
+}
+
+/// One managed Hermes image upgrade attempt. The active statuses are unique per instance (partial
+/// unique index in the migration), and every status change is fenced on the instance lease.
+model ImageUpgrade {
+  id               String             @id @default(uuid()) @db.Uuid
+  instanceId       String             @db.Uuid
+  tenantId         String             @db.Uuid
+  fromImage        String
+  toImage          String
+  fromStatus       InstanceStatus
+  status           ImageUpgradeStatus @default(PENDING)
+  backupRef        String?
+  backupVerifiedAt DateTime?          @db.Timestamptz(3)
+  requestedByEmail String
+  reason           String
+  errorCode        String?
+  errorMessage     String?
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  startedAt        DateTime?          @db.Timestamptz(3)
+  completedAt      DateTime?          @db.Timestamptz(3)
+  rolledBackAt     DateTime?          @db.Timestamptz(3)
+
+  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Restrict)
+
+  @@index([instanceId, createdAt])
+  @@index([status])
+  @@index([tenantId])
 }
 
 /// Append-only. Messages must be sanitized before insert (no secrets, no raw Docker errors).

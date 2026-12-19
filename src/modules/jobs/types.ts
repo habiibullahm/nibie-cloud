@@ -1,4 +1,4 @@
-export const INSTANCE_OPS = ['provision', 'start', 'stop', 'restart', 'delete'] as const;
+export const INSTANCE_OPS = ['provision', 'start', 'stop', 'restart', 'delete', 'image_upgrade', 'image_rollback'] as const;
 export type InstanceOp = (typeof INSTANCE_OPS)[number];
 
 /** Everything a job carries: ids only, never keys, emails, tokens or names (PRD 7.4). */
@@ -6,6 +6,8 @@ export interface InstanceOpPayload {
   op: InstanceOp;
   tenantId: string;
   instanceId: string;
+  /** Required for image_upgrade / image_rollback: the durable ImageUpgrade row id. */
+  upgradeId?: string;
 }
 
 export interface FailedJob {

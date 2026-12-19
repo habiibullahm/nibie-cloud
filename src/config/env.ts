@@ -58,6 +58,10 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().min(1),
   HERMES_IMAGE: z.string().min(1),
+  /** Operator-approved stable Hermes image (digest-pinned) used for new provisioning and image upgrades. Defaults to HERMES_IMAGE. */
+  HERMES_STABLE_IMAGE: z.preprocess(emptyToUndefined, z.string().max(512).optional()),
+  /** Display label for the approved stable image, e.g. `v1.0.7`. Defaults to a short digest label. */
+  HERMES_STABLE_IMAGE_LABEL: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(40).optional()),
   ADMIN_TOKEN: z.string().min(24),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DOCKER_SOCKET_PATH: z.string().default('/var/run/docker.sock'),
@@ -224,6 +228,10 @@ const schema = z.object({
   if ((e.NIBIEROUTER_ADMIN_KEY === undefined) !== (e.NIBIEROUTER_DEFAULT_MODEL === undefined)) {
     ctx.addIssue({ code: 'custom', path: ['NIBIEROUTER_ADMIN_KEY'], message: 'NIBIEROUTER_ADMIN_KEY and NIBIEROUTER_DEFAULT_MODEL are set together or not at all' });
   }
+  // An explicitly configured upgrade target must be pinned by content digest in production; tags can move.
+  if (e.NODE_ENV === 'production' && e.HERMES_STABLE_IMAGE !== undefined && !DIGEST_PINNED.test(e.HERMES_STABLE_IMAGE)) {
+    ctx.addIssue({ code: 'custom', path: ['HERMES_STABLE_IMAGE'], message: 'must be name@sha256:<digest> in production' });
+  }
   // Without enforcement a tenant can fill the node's disk, so it is never allowed in production.
   if (e.NODE_ENV === 'production' && e.HERMES_DISK_QUOTA === 'off') {
     ctx.addIssue({ code: 'custom', path: ['HERMES_DISK_QUOTA'], message: 'must be enforce in production' });
@@ -341,6 +349,10 @@ export interface Config {
   nodeEnv: 'development' | 'test' | 'production';
   databaseUrl: string;
   hermesImage: string;
+  /** Operator-approved stable image for new instances and managed upgrades. */
+  stableImage?: string;
+  /** Short human label for the stable image. */
+  stableImageLabel?: string;
   port: number;
   adminToken: string;
   dockerSocketPath: string;
@@ -416,6 +428,9 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
   }
   const e = parsed.data;
   const paidNodeRegions = e.PAID_NODE_REGIONS ? splitList(e.PAID_NODE_REGIONS) : [];
+  const stableImage = e.HERMES_STABLE_IMAGE ?? e.HERMES_IMAGE;
+  const digest = stableImage.includes('@sha256:') ? stableImage.slice(stableImage.indexOf('@sha256:') + 8) : null;
+  const stableImageLabel = e.HERMES_STABLE_IMAGE_LABEL ?? (digest ? `sha256:${digest.slice(0, 12)}` : stableImage);
   return {
     nodeEnv: e.NODE_ENV,
     localQaPasswordOnly: e.LOCAL_QA_PASSWORD_ONLY === 'true',
@@ -423,6 +438,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     localPaymentSimulator: e.LOCAL_PAYMENT_SIMULATOR === 'true',
     databaseUrl: e.DATABASE_URL,
     hermesImage: e.HERMES_IMAGE,
+    stableImage,
+    stableImageLabel,
     port: e.PORT,
     adminToken: e.ADMIN_TOKEN,
     dockerSocketPath: e.DOCKER_SOCKET_PATH,

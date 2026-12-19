@@ -22,8 +22,22 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message: string) {
-    super(message, 409, 'conflict');
+  constructor(message: string, code = 'conflict') {
+    super(message, 409, code);
+  }
+}
+
+/** A pre-upgrade volume backup could not be created or verified. No tenant container was changed. */
+export class ImageBackupError extends AppError {
+  constructor(message = 'Image pre-upgrade backup failed') {
+    super(message, 500, 'image_backup_failed');
+  }
+}
+
+/** Restoring a verified pre-upgrade backup into the tenant volume failed. */
+export class ImageRestoreError extends AppError {
+  constructor(message = 'Image pre-upgrade backup restore failed') {
+    super(message, 500, 'image_restore_failed');
   }
 }
 

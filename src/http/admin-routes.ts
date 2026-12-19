@@ -14,6 +14,9 @@ import { addInvite, INVITE_SELECT, inviteCounts, isInviteExpired, listInvites, m
 import { createKey, findActiveKey, isAdminKey, KEY_EXPIRY_DAYS, listKeys, revokeKey } from '../modules/admin/api-keys.js';
 import { hasStock, totalLoad } from '../modules/instances/capacity.js';
 import type { NodeScheduler } from '../modules/instances/node-scheduler.js';
+import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
+import type { ImageUpgradeService } from '../modules/instances/image-upgrade-service.js';
+import { imageInfoFor, loadImageInfos, type ImageInfoConfig } from '../modules/instances/image-info.js';
 import { trialDataUntil } from '../modules/instances/free-trial.js';
 import { inviteWaitlistEntry } from '../modules/waitlist/waitlist-inviter.js';
 import { readHostUsage } from '../modules/admin/host-usage.js';
@@ -48,6 +51,10 @@ export interface AdminDeps {
   fleet?: RuntimeFleet;
   /** Placement scheduler used to validate and reserve manual free-tier waitlist invitations. */
   placement?: NodeScheduler;
+  /** Managed Hermes image upgrade status/history. */
+  imageUpgrades?: ImageUpgradeService;
+  /** Operator commands for individual/batch upgrade and rollback. */
+  imageUpgradeCommands?: ImageUpgradeCommands;
 }
 
 const BEARER = /^Bearer ([^\s]+)$/;
@@ -116,8 +123,11 @@ const pageQuery = z.object({
   cursor: z.string().max(200).optional(),
 });
 const statusQuery = pageQuery.extend({
-  status: z.enum(['PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'ACTIVE', 'DEGRADED', 'STOPPING', 'STOPPED', 'FAILED', 'DELETING', 'DELETED']).optional(),
+  status: z.enum(['PENDING', 'PROVISIONING', 'CONFIGURING', 'STARTING', 'ACTIVE', 'DEGRADED', 'STOPPING', 'STOPPED', 'UPGRADING', 'FAILED', 'DELETING', 'DELETED']).optional(),
 });
+const imageUpgradeBody = z.strictObject({ reason, targetImage: z.string().max(512).optional() });
+const imageRollbackBody = z.strictObject({ reason, upgradeId: uuid.optional() });
+const imageBatchBody = z.strictObject({ instanceIds: z.array(uuid).min(1).max(50), reason });
 
 /**
  * Admin API (`/api/v1/admin/*`): a Supabase token whose email is on `ADMIN_EMAILS`, plus `aal2` for
@@ -135,6 +145,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
   // Empty list means nobody: a missing or misspelled variable must never open the panel.
   const allowed = new Set(config.adminEmails);
   const dataUntil = (end: Date | null): Date | null => (end ? trialDataUntil(end, config.freeRetentionDays) : null);
+  const imageConfig: ImageInfoConfig = {
+    stableImage: config.stableImage ?? config.hermesImage,
+    stableLabel: config.stableImageLabel ?? config.hermesImage,
+    mobileAccessImages: config.mobileAccess?.images ?? [],
+  };
 
   // Cache sign-ins to skip repeat database lookups. Throttle denial audits per account in this process.
   // shortcut: clearing a full denial cache can record another denial within the window; acceptable at current traffic.
@@ -272,6 +287,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
                 routerIdrPerUsd: await ai.routerIdrPerUsd(),
               }
             : null,
+        },
+        images: {
+          approved: imageConfig.stableImage,
+          approvedLabel: imageConfig.stableLabel,
+          webMobileSupported: imageConfig.mobileAccessImages.includes(imageConfig.stableImage),
         },
         mcpPath: '/api/v1/admin/mcp',
       },
@@ -493,7 +513,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         ...(cursor ? { cursor: { id: uuid.parse(cursor) }, skip: 1 } : {}),
         select: {
           id: true, name: true, status: true, statusReason: true, createdAt: true, updatedAt: true,
-          diskUsedBytes: true, diskLevel: true, recoveryAttempts: true, trialEndsAt: true,
+          image: true, diskUsedBytes: true, diskLevel: true, recoveryAttempts: true, trialEndsAt: true,
           trialNotices: { orderBy: { sentAt: 'asc' }, select: { kind: true, sentAt: true } },
           tenant: { select: { id: true, members: { select: { user: { select: { email: true } } } } } },
           plan: { select: { slug: true } },
@@ -501,10 +521,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       const page = rows.slice(0, limit);
+      const infos = await loadImageInfos(prisma, page.map((i) => ({ id: i.id, image: i.image })), imageConfig);
       return {
         instances: page.map((i) => ({
           id: i.id, name: i.name, status: i.status, statusReason: i.statusReason,
-          createdAt: i.createdAt, updatedAt: i.updatedAt,
+          createdAt: i.createdAt, updatedAt: i.updatedAt, image: i.image, imageInfo: infos.get(i.id),
           diskUsedBytes: i.diskUsedBytes, diskLevel: i.diskLevel, recoveryAttempts: i.recoveryAttempts,
           trialEndsAt: i.trialEndsAt, trialDataUntil: dataUntil(i.trialEndsAt), trialNotices: i.trialNotices,
           tenantId: i.tenant.id, email: i.tenant.members[0]?.user.email ?? null,
@@ -533,7 +554,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       if (!instance) throw new NotFoundError('Instance not found');
-      const [events, notifications] = await Promise.all([
+      const [events, notifications, imageUpgrades] = await Promise.all([
         prisma.instanceEvent.findMany({
           where: { instanceId: id },
           orderBy: { createdAt: 'desc' },
@@ -541,6 +562,16 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           select: { id: true, type: true, message: true, createdAt: true },
         }),
         listNotificationHistory(prisma, { instanceId: id }, 100),
+        prisma.imageUpgrade.findMany({
+          where: { instanceId: id },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 25,
+          select: {
+            id: true, fromImage: true, toImage: true, fromStatus: true, status: true, backupRef: true,
+            backupVerifiedAt: true, requestedByEmail: true, reason: true, errorCode: true, errorMessage: true,
+            createdAt: true, startedAt: true, completedAt: true, rolledBackAt: true,
+          },
+        }),
       ]);
       return {
         instance: {
@@ -549,10 +580,68 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           tenantId: instance.tenant.id,
           email: instance.tenant.members[0]?.user.email ?? null,
           tenant: undefined,
+          imageInfo: imageInfoFor(instance, imageUpgrades[0] ?? null, imageConfig),
         },
         events,
         notifications,
+        imageUpgrades,
       };
+    });
+
+    api.post<{ Params: { instanceId: string } }>('/instances/:instanceId/image-upgrade', async (req, reply) => {
+      if (!deps.admin.imageUpgradeCommands) throw new NotFoundError('Route not found');
+      const admin = req.admin!;
+      const id = uuid.parse(req.params.instanceId);
+      const body = imageUpgradeBody.parse(req.body);
+      const found = await prisma.instance.findFirst({ where: { id, deletedAt: null }, select: { id: true, tenantId: true } });
+      if (!found) throw new NotFoundError('Instance not found');
+      const out = await deps.admin.imageUpgradeCommands.request({
+        instanceId: id, actorEmail: admin.email, reason: body.reason, ...(body.targetImage ? { targetImage: body.targetImage } : {}),
+      });
+      await audit.record({
+        actorEmail: admin.email, action: 'POST /instances/:instanceId/image-upgrade', targetType: 'instance', targetId: id,
+        reason: body.reason,
+        detail: { upgradeId: out.upgrade.id, fromImage: out.upgrade.fromImage, toImage: out.upgrade.toImage, created: out.created, ...via(req) },
+      });
+      return reply.status(202).send(out);
+    });
+
+    api.post<{ Params: { instanceId: string } }>('/instances/:instanceId/image-upgrade/rollback', async (req, reply) => {
+      if (!deps.admin.imageUpgradeCommands) throw new NotFoundError('Route not found');
+      const admin = req.admin!;
+      const id = uuid.parse(req.params.instanceId);
+      const body = imageRollbackBody.parse(req.body);
+      const found = await prisma.instance.findFirst({ where: { id, deletedAt: null }, select: { id: true, tenantId: true } });
+      if (!found) throw new NotFoundError('Instance not found');
+      const out = await deps.admin.imageUpgradeCommands.rollback({
+        instanceId: id, actorEmail: admin.email, reason: body.reason, ...(body.upgradeId ? { upgradeId: body.upgradeId } : {}),
+      });
+      await audit.record({
+        actorEmail: admin.email, action: 'POST /instances/:instanceId/image-upgrade/rollback', targetType: 'instance', targetId: id,
+        reason: body.reason,
+        detail: { upgradeId: out.upgrade.id, fromImage: out.upgrade.fromImage, toImage: out.upgrade.toImage, created: out.created, ...via(req) },
+      });
+      return reply.status(202).send(out);
+    });
+
+    api.post('/image-upgrades/batch', async (req, reply) => {
+      if (!deps.admin.imageUpgradeCommands) throw new NotFoundError('Route not found');
+      const admin = req.admin!;
+      const body = imageBatchBody.parse(req.body);
+      const results = await deps.admin.imageUpgradeCommands.batch({
+        instanceIds: body.instanceIds, actorEmail: admin.email, reason: body.reason,
+      });
+      await audit.record({
+        actorEmail: admin.email, action: 'POST /image-upgrades/batch', targetType: null, targetId: null, reason: body.reason,
+        detail: {
+          requested: body.instanceIds.length,
+          started: results.filter((r) => r.created).length,
+          failed: results.filter((r) => !r.created).length,
+          results: results.map((r) => ({ instanceId: r.instanceId, upgradeId: r.upgradeId, errorCode: r.errorCode })),
+          ...via(req),
+        },
+      });
+      return reply.status(202).send({ results });
     });
 
     api.get('/plans', async () => {

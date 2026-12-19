@@ -1,5 +1,5 @@
 import Docker from 'dockerode';
-import { AppError, NetworkPolicyMissingError, RuntimeUnavailableError, VolumeQuotaMissingError } from '../../shared/errors.js';
+import { AppError, ImageBackupError, ImageRestoreError, NetworkPolicyMissingError, RuntimeUnavailableError, VolumeQuotaMissingError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import {
   BRIDGE_NAME_OPTION,
@@ -7,14 +7,19 @@ import {
   DATA_MOUNT,
   LABEL_INSTANCE,
   LABEL_MANAGED,
+  LABEL_PURPOSE,
   LABEL_TENANT,
+  UPGRADE_BACKUP_PURPOSE,
+  backupVolumeName,
   bridgeName,
   buildContainerConfig,
   buildNetworkConfig,
   containerName,
+  isBackupVolumeName,
   networkName,
   networkSubnets,
   tenantNetworkSubnet,
+  upgradeContainerName,
   volumeName,
 } from './hardening.js';
 import { demuxLogs } from './docker-logs.js';
@@ -23,6 +28,7 @@ import { buildTar, collectCapped, MAX_CONFIG_BYTES, readFirstFile } from './tar.
 import {
   AUTH_REJECTED_DETAIL,
   type DiskQuotaMode, type EgressPolicyMode, type HealthResult, type RuntimeInspection, type RuntimeManager, type RuntimeSpec, type RuntimeState,
+  type VolumeBackupResult, type VolumeBackupSpec, type VolumeRestoreSpec,
 } from './types.js';
 import { isQuotaUnsupported, readVolumeQuotaMb, sizedVolumeOpts } from './volume-quota.js';
 
@@ -184,7 +190,7 @@ export class DockerRuntimeManager implements RuntimeManager {
         info = await this.docker.getContainer(containerName(instanceId)).inspect();
       } catch (e) {
         if (statusCode(e) === 404) {
-          return { state: 'absent', exitCode: null, oomKilled: false, startedAt: null, hostPort: null, volumePresent };
+          return { state: 'absent', exitCode: null, oomKilled: false, startedAt: null, hostPort: null, volumePresent, image: null };
         }
         throw e;
       }
@@ -201,6 +207,7 @@ export class DockerRuntimeManager implements RuntimeManager {
         startedAt: started,
         hostPort: state === 'running' && bound ? Number(bound) : null,
         volumePresent,
+        image: info.Config?.Image ?? null,
       };
     });
   }
@@ -249,6 +256,178 @@ export class DockerRuntimeManager implements RuntimeManager {
     });
   }
 
+  async imageAvailable(_instanceId: string, image: string): Promise<boolean> {
+    return guard(async () => {
+      try {
+        await this.docker.getImage(image).inspect();
+        return true;
+      } catch (e) {
+        if (statusCode(e) === 404) return false;
+        throw e;
+      }
+    });
+  }
+
+  async backupVolume(spec: VolumeBackupSpec): Promise<VolumeBackupResult> {
+    const ref = backupVolumeName(spec.instanceId);
+    return guard(async () => {
+      await this.ensureUpgradeBackupVolume(spec, ref);
+      const script = [
+        'set -eu',
+        'mkdir -p /backup',
+        'rm -f /backup/data.tar /backup/verified /backup/count',
+        'files=$(find /src -type f | wc -l | tr -d " ")',
+        'tar -C /src --exclude="./.env" --exclude="./.env.*" -cf /backup/data.tar .',
+        'tar -tf /backup/data.tar >/dev/null',
+        'printf "%s\\n" "$files" > /backup/count',
+        'printf "ok\\n" > /backup/verified',
+        'printf "nibie-backup-ok %s\\n" "$files"',
+      ].join('\n');
+      let lines: string[];
+      try {
+        lines = await this.runUpgradeHelper({
+          instanceId: spec.instanceId, tenantId: spec.tenantId, image: spec.image, runtime: spec.runtime,
+          script, backupRef: ref, writeBackup: true, readOnlySource: true,
+        });
+      } catch (e) {
+        if (e instanceof AppError) throw e;
+        throw new ImageBackupError();
+      }
+      const match = lines.map((l) => /^nibie-backup-ok (\d+)$/.exec(l.trim())).find(Boolean);
+      if (!match) throw new ImageBackupError();
+      return { ref, verifiedAt: new Date(), fileCount: Number(match[1]) };
+    });
+  }
+
+  async restoreVolume(spec: VolumeRestoreSpec): Promise<void> {
+    if (!isBackupVolumeName(spec.backupRef) || spec.backupRef !== backupVolumeName(spec.instanceId)) {
+      throw new ImageRestoreError();
+    }
+    await guard(async () => {
+      const script = [
+        'set -eu',
+        'test "$(cat /backup/verified)" = ok',
+        'test -f /backup/data.tar',
+        'tar -tf /backup/data.tar >/dev/null',
+        'find /src -mindepth 1 -maxdepth 1 -exec rm -rf {} +',
+        'tar -C /src -xpf /backup/data.tar',
+        'printf "nibie-restore-ok\\n"',
+      ].join('\n');
+      try {
+        const lines = await this.runUpgradeHelper({
+          instanceId: spec.instanceId, tenantId: spec.tenantId, image: spec.image, runtime: spec.runtime,
+          script, backupRef: spec.backupRef, writeBackup: false, readOnlySource: false,
+        });
+        if (!lines.some((l) => l.trim() === 'nibie-restore-ok')) throw new ImageRestoreError();
+      } catch (e) {
+        if (e instanceof AppError) throw e;
+        throw new ImageRestoreError();
+      }
+    });
+  }
+
+  async removeBackupVolume(instanceId: string): Promise<void> {
+    const ref = backupVolumeName(instanceId);
+    if (!isBackupVolumeName(ref)) return;
+    await guard(async () => {
+      try {
+        await this.docker.getVolume(ref).remove({ force: true });
+      } catch (e) {
+        if (statusCode(e) !== 404) throw e;
+      }
+    });
+  }
+
+  private async ensureUpgradeBackupVolume(spec: VolumeBackupSpec, ref: string): Promise<void> {
+    const enforce = spec.diskQuota === 'enforce';
+    let existing: Docker.VolumeInspectInfo | null = null;
+    try {
+      existing = await this.docker.getVolume(ref).inspect();
+    } catch (e) {
+      if (statusCode(e) !== 404) throw e;
+    }
+    if (existing) {
+      const quota = readVolumeQuotaMb(existing);
+      if (enforce && quota === null) throw new ImageBackupError();
+      return;
+    }
+    try {
+      await this.docker.createVolume({
+        Name: ref,
+        Labels: {
+          [LABEL_MANAGED]: 'true',
+          [LABEL_PURPOSE]: UPGRADE_BACKUP_PURPOSE,
+          [LABEL_INSTANCE]: spec.instanceId,
+          [LABEL_TENANT]: spec.tenantId,
+        },
+        ...(enforce ? { Driver: 'local', DriverOpts: sizedVolumeOpts(spec.storageMb) } : {}),
+      });
+    } catch (e) {
+      if (enforce && isQuotaUnsupported(e)) throw new ImageBackupError();
+      if (statusCode(e) !== 409) throw e;
+    }
+  }
+
+  /** Runs a short-lived, networkless tar helper against only the tenant volume and its upgrade backup volume. */
+  private async runUpgradeHelper(o: {
+    instanceId: string; tenantId: string; image: string; runtime?: 'runc' | 'runsc';
+    script: string; backupRef: string; writeBackup: boolean; readOnlySource: boolean;
+  }): Promise<string[]> {
+    await this.ensureImage(o.image);
+    const name = upgradeContainerName(o.instanceId);
+    const previous = this.docker.getContainer(name);
+    try {
+      await previous.remove({ force: true });
+    } catch (e) {
+      if (statusCode(e) !== 404) throw e;
+    }
+    const hostConfig: Docker.HostConfig = {
+      NetworkMode: 'none',
+      ReadonlyRootfs: true,
+      Tmpfs: { '/tmp': 'rw,noexec,nosuid,size=32m' },
+      CapDrop: ['ALL'],
+      CapAdd: ['CHOWN', 'DAC_OVERRIDE', 'FOWNER'],
+      SecurityOpt: ['no-new-privileges:true'],
+      Memory: 256 * 1048576,
+      MemorySwap: 256 * 1048576,
+      PidsLimit: 64,
+      Init: false,
+      RestartPolicy: { Name: 'no' },
+      Binds: [
+        `${volumeName(o.instanceId)}:/src${o.readOnlySource ? ':ro' : ''}`,
+        `${o.backupRef}:/backup${o.writeBackup ? '' : ':ro'}`,
+      ],
+      ...(o.runtime ? { Runtime: o.runtime } : {}),
+    };
+    const container = await this.docker.createContainer({
+      name,
+      Image: o.image,
+      User: '0:0',
+      Entrypoint: ['/bin/sh', '-c'],
+      Cmd: [o.script],
+      Env: ['HOME=/tmp'],
+      Labels: {
+        [LABEL_MANAGED]: 'true',
+        [LABEL_PURPOSE]: UPGRADE_BACKUP_PURPOSE,
+        [LABEL_INSTANCE]: o.instanceId,
+        [LABEL_TENANT]: o.tenantId,
+      },
+      HostConfig: hostConfig,
+    });
+    try {
+      await container.start();
+      const result = await container.wait();
+      const raw = await container.logs({ stdout: true, stderr: true }).catch(() => Buffer.alloc(0));
+      const logs = demuxLogs(Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw)));
+      if ((result as { StatusCode?: number }).StatusCode !== 0) {
+        throw new ImageBackupError();
+      }
+      return logs;
+    } finally {
+      await container.remove({ force: true }).catch(() => undefined);
+    }
+  }
+
   async volumeUsage(): Promise<Map<string, number>> {
     return guard(async () => {
       // `type=volume` limits the (otherwise heavy) system df to volumes. The query goes in `options`:
@@ -261,6 +440,8 @@ export class DockerRuntimeManager implements RuntimeManager {
       });
       const usage = new Map<string, number>();
       for (const v of res.Volumes ?? []) {
+        // Upgrade backup volumes are temporary copies, never tenant usage.
+        if (v.Labels?.[LABEL_PURPOSE] === UPGRADE_BACKUP_PURPOSE || (v.Name && isBackupVolumeName(v.Name))) continue;
         const id = v.Labels?.[LABEL_INSTANCE];
         const size = v.UsageData?.Size;
         if (!id || !v.Labels?.[LABEL_MANAGED] || typeof size !== 'number' || size < 0) continue;
