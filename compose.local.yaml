@@ -1,0 +1,61 @@
+services:
+  postgres:
+    ports: !override ["127.0.0.1:55433:5432"]
+  redis:
+    ports: !override ["127.0.0.1:56380:6379"]
+  auth-db:
+    image: postgres:16.6
+    environment:
+      POSTGRES_PASSWORD: ${LOCAL_AUTH_DB_PASSWORD:?Run pnpm dev:local}
+      POSTGRES_DB: auth
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+      - ./scripts/local-auth-init.sql:/docker-entrypoint-initdb.d/auth.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "auth"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  inbox:
+    image: public.ecr.aws/supabase/mailpit:v1.31.3
+    ports: ["127.0.0.1:55324:8025"]
+  gateway:
+    image: node:22-alpine
+    user: node
+    volumes:
+      - ./scripts/local-auth-gateway.mjs:/gateway.mjs:ro
+    command: ["node", "/gateway.mjs"]
+    ports: ["127.0.0.1:55321:8000"]
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.197.0
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      inbox:
+        condition: service_started
+      gateway:
+        condition: service_started
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://127.0.0.1:55321/auth/v1
+      GOTRUE_SITE_URL: http://127.0.0.1:3100/dashboard
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://postgres:${LOCAL_AUTH_DB_PASSWORD}@auth-db:5432/auth?sslmode=disable
+      GOTRUE_JWT_SECRET: ${LOCAL_AUTH_SECRET:?Run pnpm dev:local}
+      GOTRUE_JWT_KEYS: ${LOCAL_AUTH_KEYS:?Run pnpm dev:local}
+      GOTRUE_JWT_ISSUER: http://127.0.0.1:55321/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://gateway:8000/confirmation
+      GOTRUE_SMTP_ADMIN_EMAIL: auth@example.test
+      GOTRUE_SMTP_HOST: inbox
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_MFA_ENABLED: "true"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+volumes:
+  auth-data:

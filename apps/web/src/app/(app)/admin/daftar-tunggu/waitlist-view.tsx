@@ -1,6 +1,5 @@
 "use client"
 
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PageHeader } from "@/components/app/page-header"
 import { AdminTable, TableCell, TableHead, TableRow } from "@/components/app/admin-table"
 import { useAdminWaitlist } from "@/hooks/use-admin"
@@ -16,7 +15,7 @@ export function AdminWaitlistView() {
     <div className="grid gap-6">
       <PageHeader
         title="Daftar tunggu"
-        description="Antrean beta gratis. Sistem mengundang orang paling lama menunggu lewat email saat ada slot kosong; halaman ini hanya untuk dilihat."
+        description="Riwayat daftar tunggu lama. Pendaftaran sekarang terbuka untuk umum dan pengiriman undangan antrean tidak lagi dijalankan; halaman ini hanya untuk dilihat."
       />
 
       {data ? (
@@ -36,15 +35,6 @@ export function AdminWaitlistView() {
             </div>
           ))}
         </dl>
-      ) : null}
-
-      {data && data.freeBetaSlots === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Beta gratis belum aktif</CardTitle>
-            <CardDescription>FREE_BETA_SLOTS di backend bernilai 0, jadi tidak ada undangan yang dikirim.</CardDescription>
-          </CardHeader>
-        </Card>
       ) : null}
 
       <AdminTable

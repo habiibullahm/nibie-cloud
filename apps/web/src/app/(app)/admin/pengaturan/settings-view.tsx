@@ -83,16 +83,16 @@ function SettingsCards({ s }: { s: AdminSettings }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Masuk & beta</CardTitle>
-          <CardDescription>Undangan di database diatur di <Link className="underline" href="/admin/beta">Undangan beta</Link>.</CardDescription>
+          <CardTitle>Login dan akses</CardTitle>
+          <CardDescription>Kelola undangan di <Link className="underline" href="/admin/beta">Akses khusus</Link>.</CardDescription>
         </CardHeader>
         <CardContent>
           <KeyValue
             items={[
               { k: "Supabase Auth", v: onOff(s.signIn.supabase) },
               { k: "Email admin", v: `${s.signIn.adminEmails}` },
-              { k: "Undangan dari env", v: `${s.signIn.betaAllowedEmails} email` },
-              { k: "Slot beta gratis", v: s.signIn.freeBetaSlots === 0 ? "0 (hanya undangan)" : `${s.signIn.freeBetaSlots}` },
+              { k: "Akses khusus dari server", v: `${s.signIn.betaAllowedEmails} email` },
+              { k: "Slot trial gratis (lama)", v: s.signIn.freeBetaSlots === 0 ? "0 (diabaikan)" : `${s.signIn.freeBetaSlots} (diabaikan)` },
               { k: "Captcha Turnstile", v: onOff(s.signIn.turnstile) },
               { k: "Instance per akun", v: `${s.signIn.maxInstancesPerTenant}` },
               { k: "Batas instance server", v: s.signIn.maxTotalInstances === null ? "Tanpa batas" : `${s.signIn.maxTotalInstances}` },

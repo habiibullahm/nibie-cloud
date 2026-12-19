@@ -15,7 +15,14 @@
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
     "dev": "tsx src/main.ts",
+    "dev:local": "node scripts/dev-local.mjs",
+    "dev:local:status": "node scripts/local-check.mjs status",
+    "dev:local:stop": "node scripts/local-check.mjs stop",
+    "dev:local:seed": "tsx scripts/seed-local-preview.ts",
+    "dev:local:mock": "node scripts/local-mock.mjs",
     "demo": "tsx scripts/demo.ts",
+    "test:smoke:local": "node scripts/local-check.mjs smoke",
+    "test:billing:local": "node scripts/local-check.mjs billing",
     "postinstall": "prisma generate"
   },
   "dependencies": {

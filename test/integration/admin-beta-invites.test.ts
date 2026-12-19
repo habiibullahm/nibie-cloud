@@ -180,15 +180,15 @@ describe('admin beta invites', () => {
     expect((await revoke(a, h, id, {})).statusCode).toBe(400);
   });
 
-  it('takes effect for customers at once: an added email can deploy, a revoked one can not', async () => {
+  it('does not gate customer plans at official launch: adding or revoking an invite leaves availability unchanged', async () => {
     const a = app();
     const boss = await as(BOSS);
     const guest = await as(GUEST, 'aal1');
     const plans = async () => ((await a.inject({ method: 'GET', url: '/api/v1/plans', headers: guest })).json().plans as Array<{ available: boolean }>).filter((p) => p.available).length;
-    expect(await plans()).toBe(0);
-    const id = (await invite(a, boss, { email: GUEST, reason: 'let in' })).json().invite.id as string;
+    expect(await plans()).toBe(1);
+    const id = (await invite(a, boss, { email: GUEST, reason: 'registration email' })).json().invite.id as string;
     expect(await plans()).toBe(1);
     await revoke(a, boss, id);
-    expect(await plans()).toBe(0);
+    expect(await plans()).toBe(1);
   });
 });

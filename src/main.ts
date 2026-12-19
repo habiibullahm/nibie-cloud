@@ -32,6 +32,7 @@ import { createInstanceWorker } from './modules/jobs/worker.js';
 import { BillingService } from './modules/billing/billing-service.js';
 import { BillingTick } from './modules/billing/billing-tick.js';
 import { createSumoPodClient } from './modules/billing/sumopod-client.js';
+import { PaymentProviderUnavailableError } from './shared/errors.js';
 import { createMailer } from './modules/billing/mailer.js';
 import { createTurnstileVerifier } from './modules/waitlist/turnstile.js';
 import { Reconciler } from './modules/instances/reconciler.js';
@@ -126,11 +127,13 @@ const router = config.router && integrations
 if (config.router && !integrations) logger.warn('NibieRouter is configured but SECRETS_KEK is not: instance keys cannot be stored, provisioning is off');
 logger.info({ router: router !== null }, 'nibierouter');
 // Billing (SumoPod) exists only when it is configured; otherwise checkout and the webhook are 404.
-const billing = config.billing && config.dashboardOrigin
+// Local QA can display seeded billing history without a payment gateway or a billing scheduler.
+const billing = (config.billing || config.localPreviewBilling) && config.dashboardOrigin
   ? new BillingService({
       prisma,
-      paymentClient: createSumoPodClient(config.billing.sumopod),
-      sumopodAuth: { webhookToken: config.billing.sumopod.webhookToken, webhookSecret: config.billing.sumopod.webhookSecret ?? null },
+      paymentClient: config.billing ? createSumoPodClient(config.billing.sumopod)
+        : { async createInvoice() { throw new PaymentProviderUnavailableError(); } },
+      sumopodAuth: config.billing ? { webhookToken: config.billing.sumopod.webhookToken, webhookSecret: config.billing.sumopod.webhookSecret ?? null } : null,
       commands, mailer, placement,
       dashboardOrigin: config.dashboardOrigin, maxInstancesPerTenant: config.maxInstancesPerTenant, maxTotalInstances: config.maxTotalInstances,
       paidNodeRegions: config.paidNodeRegions, logger,
@@ -143,14 +146,14 @@ const billing = config.billing && config.dashboardOrigin
 billingService = billing;
 // Free trial enforcement (reminders, stop, deletion) rides on the billing tick. FREE_TRIAL_DAYS 0 leaves it off.
 if (config.freeTrialDays > 0 && !billing) logger.warn('FREE_TRIAL_DAYS is set but billing is not configured: trials are never stopped');
-const trialTick = billing && config.freeTrialDays > 0
+const trialTick = billing && !config.localPreviewBilling && config.freeTrialDays > 0
   ? new TrialTick({
       prisma, commands, billing, mailerEnabled: mailer.enabled, retentionDays: config.freeRetentionDays, logger,
       offer: () => cheapestOffer(prisma, new Date()),
     })
   : null;
 logger.info({ freeTrialDays: config.freeTrialDays, freeRetentionDays: config.freeRetentionDays, enforced: trialTick !== null }, 'free trial');
-const billingTick = billing
+const billingTick = billing && !config.localPreviewBilling
   ? new BillingTick({
       prisma, billing, commands, mailer, logger, ...(router ? { router } : {}), ...(ai ? { ai } : {}),
       ...(trialTick ? { trial: trialTick } : {}),

@@ -240,10 +240,10 @@ export interface WaitlistConfirmContext {
  */
 export function renderWaitlistConfirm(ctx: WaitlistConfirmContext): RenderedEmail {
   return layout({
-    subject: 'Konfirmasi email daftar tunggu - Nibie Cloud', heading: 'Konfirmasi email Anda', tag: 'BETA',
+    subject: 'Konfirmasi email daftar tunggu - Nibie Cloud', heading: 'Konfirmasi email Anda', tag: 'TRIAL',
     paragraphs: [
       'Halo,',
-      'Seseorang (semoga Anda) memasukkan alamat email ini ke daftar tunggu beta gratis Nibie Cloud.',
+      'Seseorang (semoga Anda) memasukkan alamat email ini ke daftar tunggu trial gratis Nibie Cloud.',
       `Buka tautan di bawah dan tekan "Konfirmasi" sebelum ${fmtDate(ctx.validUntil)}. Tanpa konfirmasi, alamat ini tidak masuk antrean dan datanya kami hapus.`,
       'Kalau Anda tidak merasa mendaftar, abaikan email ini.',
     ],
@@ -251,15 +251,15 @@ export function renderWaitlistConfirm(ctx: WaitlistConfirmContext): RenderedEmai
   }, ctx.confirmUrl);
 }
 
-/** The invitation sent when a free beta slot is reserved for a waiting-list entry. */
+/** The invitation sent when a free trial slot is reserved for a waiting-list entry. */
 export function renderWaitlistInvite(ctx: WaitlistInviteContext): RenderedEmail {
   return layout({
-    subject: 'Slot beta gratis Anda sudah siap - Nibie Cloud', heading: 'Slot beta gratis Anda sudah siap', tag: 'BETA',
+    subject: 'Slot beta gratis Anda sudah siap - Nibie Cloud', heading: 'Slot trial gratis Anda sudah siap', tag: 'TRIAL',
     paragraphs: [
       `Halo ${ctx.name},`,
-      'Satu slot beta gratis Nibie Cloud sekarang kosong dan kami simpan untuk Anda.',
+      'Satu slot trial gratis Nibie Cloud sekarang kosong dan kami simpan untuk Anda.',
       `Daftar dengan alamat email ini sebelum ${fmtDate(ctx.claimUntil)}. Setelah itu slot diberikan ke orang berikutnya di daftar tunggu.`,
-      'Setelah masuk, buat instance Hermes Anda dengan paket Beta Preview (gratis).',
+      'Setelah masuk, buat instance Hermes Anda dengan paket trial gratis.',
       ...(ctx.trialDays && ctx.trialDays > 0
         ? [`Paket gratis berupa uji coba ${ctx.trialDays} hari sejak instance dibuat. Setelah itu instance dihentikan dan datanya disimpan ${ctx.retentionDays ?? 14} hari lagi. Pilih paket berbayar dalam masa itu untuk menjalankan instance yang sama kembali. Setiap akun mendapat satu uji coba.`]
         : []),
@@ -288,7 +288,7 @@ export function renderBetaInvite(ctx: BetaInviteContext): { subject: string; tex
   const text = [
     'Halo,',
     '',
-    `Tim Nibie Cloud sudah membuka akses beta untuk ${ctx.email}. Biasanya karena Anda atau rekan Anda meminta akses ke kami.`,
+    `Tim Nibie Cloud sudah membuka akses khusus untuk ${ctx.email}. Biasanya karena Anda atau rekan Anda meminta akses ke kami.`,
     '',
     'Nibie Cloud adalah layanan hosting agen Hermes AI. Daftar atau masuk dengan alamat email ini, lalu buat instance Hermes Anda dari dashboard:',
     ctx.registerUrl,
@@ -324,7 +324,7 @@ export function renderBetaUpgradeOffer(ctx: BetaUpgradeOfferContext): { subject:
   const lines = [
     'Halo,',
     '',
-    `Terima kasih sudah menjalankan instance "${ctx.instanceName}" di beta gratis Nibie Cloud.`,
+    `Terima kasih sudah menjalankan instance "${ctx.instanceName}" di Nibie Cloud.`,
     '',
     'Paket berbayar Nibie Cloud sekarang sudah dibuka dan kamu bisa upgrade langsung tanpa memindahkan data atau bot Telegram kamu:',
     ...(ctx.promo
