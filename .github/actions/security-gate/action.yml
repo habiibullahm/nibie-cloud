@@ -22,6 +22,8 @@ runs:
         ACTIONLINT_VERSION: 1.7.12
         ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         SEMGREP_VERSION: 1.190.0
+        GET_PIP_COMMIT: 9edf34e63c97ae4e17aa160eee12e31269daa4b4
+        GET_PIP_SHA256: 5e94c07a6edd97b0253953e677990add4f01a9ae5a56ee3ff00fbfa17156985f
       run: |
         set -euo pipefail
         tools="${RUNNER_TEMP}/nibie-security-tools"
@@ -38,15 +40,33 @@ runs:
           tar -xzf "$tools/actionlint.tar.gz" -C "$tools" actionlint
           rm -f "$tools/actionlint.tar.gz"
         fi
+        fetch_get_pip() {
+          curl -fsSL "https://raw.githubusercontent.com/pypa/get-pip/${GET_PIP_COMMIT}/public/get-pip.py" -o "$tools/get-pip.py"
+          echo "${GET_PIP_SHA256}  $tools/get-pip.py" | sha256sum -c -
+        }
         if [ ! -x "$tools/semgrep" ]; then
-          if python3 -m venv "$tools/venv" >/dev/null 2>&1 && "$tools/venv/bin/python" -m pip install --disable-pip-version-check --quiet "semgrep==${SEMGREP_VERSION}"; then
-            ln -sf "$tools/venv/bin/semgrep" "$tools/semgrep"
+          rm -rf "$tools/semgrep-venv"
+          if ! python3 -m venv "$tools/semgrep-venv" >/dev/null 2>&1; then
+            rm -rf "$tools/semgrep-venv"
+            python3 -m venv --without-pip "$tools/semgrep-venv" >/dev/null 2>&1 || true
+          fi
+          if [ -x "$tools/semgrep-venv/bin/python" ]; then
+            if ! "$tools/semgrep-venv/bin/python" -m pip --version >/dev/null 2>&1; then
+              fetch_get_pip
+              "$tools/semgrep-venv/bin/python" "$tools/get-pip.py" --quiet --disable-pip-version-check
+              rm -f "$tools/get-pip.py"
+            fi
+            "$tools/semgrep-venv/bin/python" -m pip install --disable-pip-version-check --quiet "semgrep==${SEMGREP_VERSION}"
+            ln -sf "$tools/semgrep-venv/bin/semgrep" "$tools/semgrep"
           else
-            rm -rf "$tools/venv" "$tools/semgrep-lib"
-            python3 -m pip install --disable-pip-version-check --quiet --target "$tools/semgrep-lib" "semgrep==${SEMGREP_VERSION}"
+            rm -rf "$tools/pip-lib" "$tools/semgrep-lib"
+            fetch_get_pip
+            python3 "$tools/get-pip.py" --quiet --disable-pip-version-check --target "$tools/pip-lib"
+            PYTHONPATH="$tools/pip-lib${PYTHONPATH:+:$PYTHONPATH}" python3 -m pip install --disable-pip-version-check --quiet --target "$tools/semgrep-lib" "semgrep==${SEMGREP_VERSION}"
+            rm -f "$tools/get-pip.py"
             {
               printf '%s\n' '#!/usr/bin/env bash'
-              printf 'export PYTHONPATH="%s/semgrep-lib${PYTHONPATH:+:$PYTHONPATH}"\n' "$tools"
+              printf 'export PYTHONPATH="%s/semgrep-lib:%s/pip-lib${PYTHONPATH:+:$PYTHONPATH}"\n' "$tools" "$tools"
               printf '%s\n' 'exec python3 -c '\''import sys; sys.argv[0]="semgrep"; from semgrep.console_scripts.entrypoint import main; main()'\'' "$@"'
             } > "$tools/semgrep"
             chmod +x "$tools/semgrep"
