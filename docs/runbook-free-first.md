@@ -1,6 +1,6 @@
 # Runbook: Free-first acquisition switch (`HIDE_PRO_PLANS`)
 
-Operator runbook for the reversible Free-first switch in PR #174. Stage only after founder approval. The backend
+Operator runbook for the reversible Free-first switch in PR #174 (merged and activated 2026-12-19; see Activation record below). The backend
 switch is authoritative; the landing and dashboard build variables control display only. No migration, plan deletion,
 price change, quota change or customer-data change is part of this switch.
 
@@ -96,3 +96,35 @@ destructive only to its own temporary database. For a flag-off build check, run 
 3. **No data rollback needed:** no migration, plan row, subscription, payment, quota or capacity was changed. Existing
    Pro subscriptions and payments were never blocked. The landing/docs copy edits are static; revert the merge commit
    if the old wording must return.
+
+## Activation record — 2026-12-19
+
+- **Approval / merge.** Founder approval granted; PR #174 head `4fb91ba` merged to `main` as `da2b3e2` at
+  2026-12-19T16:10:24Z. Main push CI run `50509290405` and e2e run `50509290320` (T0 + T1 pass; T2 skipped) succeeded.
+- **Backend.** Host pull deploy log `/var/log/hermes-deploy/20261219T161348Z-da2b3e2.log`: `40 migrations found`,
+  `No pending migrations to apply.`, `OK: backend da2b3e2 is ready (previous tag was 259eb82, kept on disk for a manual
+  rollback)`. Health was verified before flags: `/healthz` 200, `/readyz` 200, `/api/v1/public/beta-slots`
+  `{"total":0,"remaining":0}`. Backup `/etc/hermes-cloud/backend.env.bak-freefirst-20261219T161440Z` (mode 600, no
+  `HIDE_PRO_PLANS` line). Added `HIDE_PRO_PLANS=true`; recreated backend with compose prod + fleet overlay at
+  16:14:49Z. Effective container env confirmed `BACKEND_TAG=da2b3e2`, `HIDE_PRO_PLANS=true`; `MAX_TOTAL_INSTANCES=33`,
+  `MAX_INSTANCES_PER_TENANT=1`, `HERMES_IMAGE`, `HERMES_RUNTIME=runsc` unchanged; health/readyz 200.
+- **Cloudflare Workers Builds.** Set `NEXT_PUBLIC_HIDE_PRO_PLANS=true` (`is_secret:false`) on both Workers while
+  preserving every existing variable (including secret `NODE_AUTH_TOKEN` on landing). Landing build
+  `97a6a481-8d4d-47be-956c-0e8e2f3293bf` succeeded (16:50:28Z; version `8f776622-dddf-4738-b80b-f7a94560f4b9`);
+  web build `6c26f04a-4544-4628-b26b-15cc99ddba8c` succeeded (16:50:48Z; version
+  `e52e0369-b0d2-4b57-8330-c87cd1a514eb`); both build trigger metadata had the flag `true`.
+- **Live checks.** `https://cloud.nibie.app/harga` and `/` show Starter Free first, no Pro/Pro + Kredit AI, capacity
+  caveat, CTA `Masuk daftar tunggu` → `/#daftar-tunggu`, and the `#daftar-tunggu` form on home (desktop 1440 and
+  mobile 390, no horizontal overflow); `/dashboard/register?package=Pro` does not preselect Pro while
+  `?package=Hosting` does; `/dashboard/sign-in` 200; landing/legal pages 200; `/docs/quickstart` 200; production
+  read-only smoke 3 passed / 1 skipped (smoke account not configured). Evidence:
+  `docs/verification/free-first/prod-browser-checks.json` and `prod-landing-*.png`.
+- **No data/capacity mutation.** Read-only Prisma snapshot before activation (16:14Z) and after (16:59Z) identical:
+  195 tenants/users, 46 `freeTrialUsedAt`, instances ACTIVE 30 / STOPPED 12 / DELETED 19, subscriptions
+  PENDING_PAYMENT 1 / ACTIVE 1 / ENDED 4, payments PAID:NEW 2 / PAID:RENEWAL 1 / EXPIRED:NEW 4 / EXPIRED:RENEWAL 1,
+  waitlist 0; plan prices/stock unchanged; 42 tenant containers on unchanged image `276d44685c65` (30 running /
+  12 exited). No migration, price, stock, quota, capacity or customer data mutation was caused by activation.
+- **Rollback validation (non-disruptive).** Backup env and previous image `hermes-cloud-backend:259eb82` verified present;
+  Cloudflare variable update path verified via API PATCH/GET; local `pnpm test:billing:local free-first` 3/3 passed
+  (including flag-off rollback reopening Pro listing/checkout) and flag-off landing build still renders Pro cards.
+  Production was not flipped off for a disruptive drill.
