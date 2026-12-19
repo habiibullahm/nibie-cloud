@@ -30,6 +30,8 @@ export interface AdminSettings {
   billing: {
     gateway: "sumopod" | null
     paidCheckoutOpen: boolean
+    /** HIDE_PRO_PLANS: Pro plans hidden from new selection and refused for new purchases. */
+    hideProPlans?: boolean
     /** WALLET_ENABLED: customer top-ups and the admin wallet adjustment. Absent on an older backend. */
     walletEnabled?: boolean
     walletAutoRenew?: boolean
@@ -81,6 +83,8 @@ export interface AdminApiKeyCreated {
 export interface AdminOverview {
   counts: {
     customers: number
+    /** Registered user rows (`User`); landing conversion uses registrations relative to landing visits. */
+    registrations?: number
     instances: number
     subscriptions: number
     pendingPayments: number
@@ -88,6 +92,13 @@ export interface AdminOverview {
     failedInstances: number
     /** Tickets waiting for the team (status OPEN). */
     openTickets: number
+    /** Waiting-list joins (all statuses) and ones that confirmed the email. */
+    waitlistJoins?: number
+    waitlistConfirmed?: number
+    /** Instances that ever reached ACTIVE (`instance.active` event). */
+    provisionedInstances?: number
+    /** Distinct accounts with at least one instance that reached ACTIVE. */
+    activatedUsers?: number
   }
   byStatus: Record<string, number>
   system: { billing: boolean; router: boolean; redis: boolean }

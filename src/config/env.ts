@@ -130,6 +130,8 @@ const schema = z.object({
   TURNSTILE_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().max(200).optional()),
   /** `false` hides the priced plans and refuses checkout for everyone except invited accounts (a launch switch). Default: open. */
   PAID_CHECKOUT_OPEN: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('true')),
+  /** `true` hides the Pro plans from new-customer selection and refuses new purchases of them (reversible switch). Default: off. */
+  HIDE_PRO_PLANS: z.preprocess(emptyToUndefined, z.enum(['true', 'false']).default('false')),
   /** Comma-separated node regions where paid plans may be placed or upgraded (e.g. `id-jakarta`). Empty: any region. */
   PAID_NODE_REGIONS: z.preprocess(emptyToUndefined, z.string().optional()),
   /** `true` opens the customer wallet (top-up saldo) routes and the admin adjustment. Default: off (routes 404). */
@@ -377,6 +379,8 @@ export interface Config {
   freeRetentionDays: number;
   /** False: priced plans and checkout are for invited accounts only. */
   paidCheckoutOpen: boolean;
+  /** True (`HIDE_PRO_PLANS`): Pro plans are hidden from new selection and refused for new purchases. Existing paid subscriptions keep renewing. */
+  hideProPlans?: boolean;
   /** Node regions where paid plans may be placed and upgraded. Undefined when unset or empty (any region). */
   paidNodeRegions?: string[];
   /** True: customer wallet routes and admin wallet adjustment exist. Absent or false: off. */
@@ -451,6 +455,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     freeTrialDays: e.FREE_TRIAL_DAYS,
     freeRetentionDays: e.FREE_RETENTION_DAYS,
     paidCheckoutOpen: e.PAID_CHECKOUT_OPEN === 'true',
+    hideProPlans: e.HIDE_PRO_PLANS === 'true',
     paidNodeRegions: paidNodeRegions.length > 0 ? paidNodeRegions : undefined,
     walletEnabled: e.WALLET_ENABLED === 'true',
     walletAutoRenew: e.WALLET_AUTO_RENEW === 'true',

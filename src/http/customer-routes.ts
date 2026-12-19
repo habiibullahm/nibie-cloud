@@ -23,6 +23,7 @@ import type { AiAccountService } from '../modules/nibierouter/ai-account.js';
 import type { RouterProvisioner } from '../modules/nibierouter/router-provisioner.js';
 import type { BillingService } from '../modules/billing/billing-service.js';
 import { firstMonthEligible, priceFor } from '../modules/billing/first-month.js';
+import { isHiddenProPlan } from '../modules/billing/plan-visibility.js';
 import { AppError } from '../shared/errors.js';
 import { isUuid } from '../shared/uuid.js';
 import { principalOf, registerCustomerAuth, type CustomerAuthDeps } from './customer-auth.js';
@@ -80,7 +81,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       // scheduler headroom and the manual waitlist queue. Priced plans are available when checkout is open, their stock
       // is not used up and the scheduler can place them. POST /instances and checkout enforce the same rules.
       const paidOpen = config.paidCheckoutOpen || config.localPaymentSimulator === true;
-      const rows = await prisma.plan.findMany({
+      const activePlans = await prisma.plan.findMany({
         where: { active: true },
         orderBy: [{ cpuMillis: 'asc' }, { slug: 'asc' }],
       });
@@ -88,6 +89,18 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const principal = principalOf(req);
       const { tenantId } = principal;
       const { instanceId } = z.object({ instanceId: z.string().uuid().optional() }).parse(req.query);
+      // Hiding a plan removes it from new-customer selection, but a tenant that already holds an instance keeps its
+      // current plan in the list so billing, renewal and price details stay intact.
+      const ownPlanIds = config.hideProPlans
+        ? new Set((await prisma.instance.findMany({
+            where: { tenantId, status: { notIn: ['DELETED', 'DELETING'] } },
+            select: { planId: true },
+            distinct: ['planId'],
+          })).map((row) => row.planId))
+        : null;
+      const rows = ownPlanIds
+        ? activePlans.filter((p) => !isHiddenProPlan(p, true) || ownPlanIds.has(p.id))
+        : activePlans;
       const current = instanceId ? await prisma.instance.findFirst({
         where: { id: instanceId, tenantId, status: { notIn: ['DELETED', 'DELETING'] } },
         select: { id: true, nodeId: true, status: true, plan: true, trialEndsAt: true },
@@ -127,8 +140,9 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       return {
         plans: rows.map((p, i) => {
           const free = p.monthlyPriceIdr === null;
+          const hidden = isHiddenProPlan(p, config.hideProPlans);
           const fits = free ? (queueBlocked ? false : freeFits(p)) : paidFits(p);
-          const state = availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
+          const state = hidden ? 'sold_out' : availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
             stock: paidOpen && left[i] !== 0, fits });
           return {
             id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,

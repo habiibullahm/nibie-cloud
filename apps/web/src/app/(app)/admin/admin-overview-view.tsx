@@ -63,6 +63,9 @@ export function AdminOverviewView() {
         <Stat label="Langganan" value={c.subscriptions} />
         <Stat label="Pembayaran menunggu" value={c.pendingPayments} />
         <Stat label="Instance gagal" value={c.failedInstances} />
+        <Stat label="Pendaftaran akun" value={c.registrations ?? 0} />
+        <Stat label="Daftar tunggu" value={c.waitlistJoins ?? 0} hint={`${c.waitlistConfirmed ?? 0} terkonfirmasi`} />
+        <Stat label="Pernah aktif" value={c.provisionedInstances ?? 0} hint={`${c.activatedUsers ?? 0} akun`} />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">

@@ -47,7 +47,7 @@ describe("plans", () => {
   it("matches the Pro plans in deploy/sql/2026-11-23-pro-plans.sql (owner, 2026-11-23)", () => {
     expect(PLANS.find((p) => p.id === "pro")).toMatchObject({ priceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 })
     expect(PLANS.find((p) => p.id === "pro-kredit")).toMatchObject({ priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 })
-    expect(PRICING_INTRO).toBe("Hermes Agent mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta.")
+    expect(PRICING_INTRO).toBe("Mulai gratis dengan Starter Free 14 hari saat kapasitas server tersedia. Paket berbayar mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta.")
   })
 
   it("gives only Hosting a first month price, stated from data", () => {
@@ -141,7 +141,8 @@ describe("free tier capacity CTA", () => {
     expect(freeTierCtaLabel(full, "Daftar sekarang")).toBe("Masuk daftar tunggu")
     expect(freeTierCtaHref(full, "/dashboard/register", "/#daftar-tunggu")).toBe("/#daftar-tunggu")
     expect(freeTierNote(full)).toMatch(/admin akan mengirim undangan/i)
-    expect(freeTierNote(full)).toMatch(/paket berbayar tetap bisa dipilih/i)
+    expect(freeTierNote(full)).toMatch(/ketersediaan paket berbayar juga mengikuti kapasitas server/i)
+    expect(freeTierNote(full)).not.toMatch(/paket berbayar tetap bisa dipilih/i)
     expect(freeTierBadgeText("Coba gratis 14 hari", full)).toBe("Coba gratis 14 hari · Starter Free penuh")
     expect(freeTierBadgeText("Coba gratis 14 hari", { total: 3, remaining: 3 })).toBe("Coba gratis 14 hari · sisa 3 slot")
   })

@@ -28,7 +28,7 @@ export function WaitlistSection() {
       title="Starter Free sedang penuh"
       intro={
         paidOpen
-          ? "Isi formulir ini lalu konfirmasi lewat tautan yang kami kirim ke emailmu. Saat kapasitas Starter Free tersedia, admin akan meninjau antrean dan mengirim undangan lewat email sesuai urutan (berlaku 48 jam). Mau mulai sekarang tanpa antre? Paket berbayar tetap bisa dipilih mulai Rp 10.000 di bulan pertama."
+          ? "Isi formulir ini lalu konfirmasi lewat tautan yang kami kirim ke emailmu. Saat kapasitas Starter Free tersedia, admin akan meninjau antrean dan mengirim undangan lewat email sesuai urutan (berlaku 48 jam). Paket berbayar ditampilkan terpisah di halaman Harga; ketersediaannya juga mengikuti kapasitas server saat kamu membuka dashboard."
           : "Isi formulir ini lalu konfirmasi lewat tautan yang kami kirim ke emailmu. Saat kapasitas Starter Free tersedia, admin akan meninjau antrean dan mengirim undangan lewat email sesuai urutan (berlaku 48 jam)."
       }
     >

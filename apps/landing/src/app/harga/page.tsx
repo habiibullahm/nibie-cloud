@@ -6,7 +6,7 @@ import { PRICING_INTRO } from "@/lib/plans"
 
 export const metadata: Metadata = pageMetadata({
   title: "Harga",
-  description: "Hosting agen AI Hermes untuk Webapp dan Hermes Mobile, aktif 24 jam tanpa VPS. Telegram opsional. Paket Hosting dan Pro dengan harga dalam Rupiah.",
+  description: "Coba Starter Free 14 hari saat kapasitas server tersedia, lalu pilih paket berbayar Hosting atau Hosting + Kredit AI dengan harga dalam Rupiah.",
   path: "/harga",
 })
 

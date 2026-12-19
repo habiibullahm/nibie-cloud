@@ -1,27 +1,38 @@
 import { expect, test } from "@playwright/test"
 
 // Prices are written out on purpose: a typo in apps/landing/src/lib/plans.ts must fail here.
-test("the pricing page shows all four plans at the current prices without beta badges", async ({ page }) => {
+// The Pro plans are hidden only when the build sets NEXT_PUBLIC_HIDE_PRO_PLANS=true.
+const hidePro = process.env.NEXT_PUBLIC_HIDE_PRO_PLANS === "true"
+
+test("the pricing page shows the current prices without beta badges", async ({ page }) => {
   await page.goto("/harga")
-  for (const price of ["Rp 25.000", "Rp 50.000", "Rp 49.000", "Rp 79.000"]) {
+  const prices = hidePro ? ["Rp 25.000", "Rp 50.000"] : ["Rp 25.000", "Rp 50.000", "Rp 49.000", "Rp 79.000"]
+  for (const price of prices) {
     await expect(page.getByText(price).first()).toBeVisible()
   }
   await expect(page.getByText(/Beta/i)).toHaveCount(0)
   await expect(page.getByText("$1,5 setiap bulan")).toBeVisible()
-  await expect(page.getByText("$2 setiap bulan")).toBeVisible()
+  if (hidePro) {
+    await expect(page.getByText("$2 setiap bulan")).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Pro", exact: true })).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Pro + Kredit AI", exact: true })).toHaveCount(0)
+  } else {
+    await expect(page.getByText("$2 setiap bulan")).toBeVisible()
+  }
   await expect(page.getByText("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")).toBeVisible()
-  await expect(page.getByText("tidak termasuk", { exact: true })).toHaveCount(2)
+  await expect(page.getByText("tidak termasuk", { exact: true })).toHaveCount(hidePro ? 1 : 2)
 })
 
 // Sign-up is open by default (NEXT_PUBLIC_SIGNUP_OPEN unset): every main button goes to the dashboard registration.
 test("the plan buttons and the main call-to-actions go to the dashboard registration", async ({ page }) => {
   await page.goto("/harga")
+  const planNames = hidePro ? ["Hosting", "Hosting + Kredit AI"] : ["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"]
   const plans = await page.getByRole("link", { name: /^Pilih / }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
-  expect(plans).toEqual(["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"].map(name => `/dashboard/register?package=${encodeURIComponent(name)}`))
-  await expect(page.getByRole("link", { name: "Coba Starter Free" })).toHaveAttribute("href", "/dashboard/register")
+  expect(plans).toEqual(planNames.map(name => `/dashboard/register?package=${encodeURIComponent(name)}`))
+  await expect(page.getByRole("link", { name: "Mulai gratis" })).toHaveAttribute("href", "/dashboard/register")
 
   await page.goto("/")
-  const ctas = await page.getByRole("link", { name: "Daftar sekarang" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
+  const ctas = await page.getByRole("link", { name: "Mulai gratis" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
   expect(ctas.length).toBeGreaterThan(0)
   expect(new Set(ctas)).toEqual(new Set(["/dashboard/register"]))
   await expect(page.locator('a[href*="subject="]')).toHaveCount(0)

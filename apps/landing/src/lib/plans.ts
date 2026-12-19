@@ -3,8 +3,12 @@
  * (Hosting stays at Rp25.000/month).
  */
 
+import { hideProPlans } from "./site"
+
+export type PlanId = "hosting" | "hosting-kredit" | "pro" | "pro-kredit"
+
 export type Plan = {
-  id: "hosting" | "hosting-kredit" | "pro" | "pro-kredit"
+  id: PlanId
   name: string
   /** Current monthly price in Rupiah. */
   priceIdr: number
@@ -32,6 +36,13 @@ export const PLANS: readonly Plan[] = [
   { id: "pro-kredit", name: "Pro + Kredit AI", priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 },
 ]
 
+export const PRO_PLAN_IDS: readonly PlanId[] = ["pro", "pro-kredit"]
+
+/** Plans shown on the public pricing pages. Pro plans are hidden while NEXT_PUBLIC_HIDE_PRO_PLANS=true. */
+export function visiblePlans(hidePro: boolean = hideProPlans()): readonly Plan[] {
+  return hidePro ? PLANS.filter((p) => !PRO_PLAN_IDS.includes(p.id)) : PLANS
+}
+
 /** Plans that have a first month price, for the terms page. */
 export const FIRST_MONTH_PLANS = PLANS.filter((p) => p.firstMonthPriceIdr !== undefined)
 
@@ -47,7 +58,7 @@ export const MIN_RAM_GB = Math.min(...PLANS.map((p) => p.ramGb))
 export const MIN_STORAGE_GB = Math.min(...PLANS.map((p) => p.storageGb))
 
 /** Shared intro sentence of the pricing section and the /harga page. */
-export const PRICING_INTRO = `${PLAN_SPECS.app} mulai ${MIN_CPU} CPU, ${MIN_RAM_GB} GB RAM, dan penyimpanan ${MIN_STORAGE_GB} GB di region ${PLAN_SPECS.region}.`
+export const PRICING_INTRO = `Mulai gratis dengan Starter Free 14 hari saat kapasitas server tersedia. Paket berbayar mulai ${MIN_CPU} CPU, ${MIN_RAM_GB} GB RAM, dan penyimpanan ${MIN_STORAGE_GB} GB di region ${PLAN_SPECS.region}.`
 
 const idr = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 })
 
@@ -69,6 +80,11 @@ export function creditText(id: Plan["id"]): string {
 }
 
 /** Credit amounts of the Kredit plans in plan order, from the plan data: "$1,5 atau $2". */
-export const CREDIT_AMOUNTS_TEXT = PLANS.filter((p) => p.creditUsd > 0)
-  .map((p) => `$${formatUsd(p.creditUsd)}`)
-  .join(" atau ")
+export function creditAmountsText(plans: readonly Pick<Plan, "creditUsd">[]): string {
+  return plans
+    .filter((p) => p.creditUsd > 0)
+    .map((p) => `$${formatUsd(p.creditUsd)}`)
+    .join(" atau ")
+}
+
+export const CREDIT_AMOUNTS_TEXT = creditAmountsText(PLANS)
