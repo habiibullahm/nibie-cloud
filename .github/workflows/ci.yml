@@ -75,6 +75,10 @@ jobs:
             apps/landing/pnpm-lock.yaml
             apps/docs/pnpm-lock.yaml
             e2e/pnpm-lock.yaml
+      - name: Install redis-server for private-Redis integration tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends redis-server
       - name: Start Redis for the job queue
         run: >-
           docker run -d --name ci-redis -p 127.0.0.1:6380:6379 redis:7.4
