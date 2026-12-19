@@ -31,6 +31,94 @@ describe('customer notification reliability', () => {
   });
   afterAll(() => prisma.$disconnect());
 
+  const queue = (attempts = 0, ageMs?: number) => prisma.customerNotification.create({
+    data: {
+      tenantId: s.tenant.id, kind: 'payment_received', recipient: s.user.email, dedupeKey: randomUUID(),
+      context: { instanceName: 'agent', amountIdr: PRICE }, attempts,
+      ...(ageMs === undefined ? {} : { status: 'SENDING', lastAttemptAt: new Date(env.clock.now.getTime() - ageMs) }),
+    },
+  });
+
+  it('recovers abandoned sends at ten minutes without granting a thirteenth attempt', async () => {
+    const retry = await queue(11, 600_000);
+    const active = await queue(11, 599_999);
+    const exhausted = await queue(12, 600_001);
+    const pending = await queue(12);
+    await tickWith().runOnce();
+    const read = (id: string) => prisma.customerNotification.findUniqueOrThrow({ where: { id } });
+    expect(await read(retry.id)).toMatchObject({ status: 'SENT', attempts: 12 });
+    expect(await read(active.id)).toMatchObject({ status: 'SENDING', attempts: 11 });
+    for (const row of [exhausted, pending]) expect(await read(row.id)).toMatchObject({ status: 'FAILED', attempts: 12 });
+    expect(env.mailer.sent).toHaveLength(1);
+  });
+
+  it('stops after the twelfth failure and never stores arbitrary error names', async () => {
+    const row = await queue(11);
+    env.mailer.send = async () => { throw Object.assign(new Error(), { name: s.user.email }); };
+    await env.billing.deliverNotificationById(row.id);
+    await tickWith().runOnce();
+    expect(await prisma.customerNotification.findUniqueOrThrow({ where: { id: row.id } }))
+      .toMatchObject({ status: 'FAILED', attempts: 12, lastError: 'Error' });
+  });
+
+  it('does not deliver to an unrelated address', async () => {
+    const row = await queue();
+    await prisma.customerNotification.update({ where: { id: row.id }, data: { recipient: 'other@example.test' } });
+    expect(await env.billing.deliverNotificationById(row.id)).toBe(false);
+    expect(env.mailer.sent).toHaveLength(0);
+  });
+
+  it('allows one SMTP send for concurrent claims', async () => {
+    const row = await queue();
+    await Promise.all(Array.from({ length: 8 }, () => env.billing.deliverNotificationById(row.id)));
+    expect(env.mailer.sent).toHaveLength(1);
+    expect(await prisma.customerNotification.findUniqueOrThrow({ where: { id: row.id } }))
+      .toMatchObject({ status: 'SENT', attempts: 1 });
+  });
+
+  it('retries the database write alone after SMTP acceptance', async () => {
+    const row = await queue();
+    // Prisma model delegates are proxies. Intercept one write on a scoped client, never mutate the shared delegate.
+    let confirmations = 0;
+    const scoped = prisma.$extends({ query: { customerNotification: {
+      async updateMany({ args, query }) {
+        if (args.data.status === 'SENT' && ++confirmations === 1) throw new Error('write unavailable');
+        return query(args);
+      },
+    } } });
+    env = makeBilling(scoped as unknown as typeof prisma);
+    expect(await env.billing.deliverNotificationById(row.id)).toBe(true);
+    expect(confirmations).toBe(2);
+    await tickWith().runOnce();
+    expect(env.mailer.sent).toHaveLength(1);
+    expect(await prisma.customerNotification.findUniqueOrThrow({ where: { id: row.id } }))
+      .toMatchObject({ status: 'SENT', attempts: 1 });
+  });
+
+  it('does not let an old sender finalize a newer claim', async () => {
+    const row = await queue();
+    const send = env.mailer.send.bind(env.mailer);
+    env.mailer.send = async (mail) => {
+      await prisma.customerNotification.update({ where: { id: row.id }, data: { attempts: 2 } });
+      await send(mail);
+    };
+    expect(await env.billing.deliverNotificationById(row.id)).toBe(false);
+    expect(await prisma.customerNotification.findUniqueOrThrow({ where: { id: row.id } }))
+      .toMatchObject({ status: 'SENDING', attempts: 2, sentAt: null });
+  });
+
+  it('blocks foreign subscription references in queued and direct mail', async () => {
+    const other = await prisma.tenant.create({ data: { name: 'Other' } });
+    const sub = await prisma.subscription.create({
+      data: { tenantId: other.id, planId: s.plan.id, intendedName: 'private', status: 'ACTIVE' },
+    });
+    const row = await queue();
+    await prisma.customerNotification.update({ where: { id: row.id }, data: { subscriptionId: sub.id } });
+    expect(await env.billing.deliverNotificationById(row.id)).toBe(false);
+    expect(await env.billing.sendEmail(s.tenant.id, 'payment_received', { subscriptionId: sub.id, periodEnd: null })).toBe(false);
+    expect(env.mailer.sent).toHaveLength(0);
+  });
+
   it('instance activation sends one escaped Indonesian welcome with trial deadline, offer and instance link', async () => {
     env = makeBilling(prisma, { activationEmail: true, maxInstances: 5 });
     const free = await makeFreePlan();
@@ -133,7 +221,12 @@ describe('customer notification reliability', () => {
     const { payment } = await env.billing.upgrade({
       tenantId: s.tenant.id, email: s.user.email, instanceId: instance.id, planId: s.plan.id, idempotencyKey: randomUUID(),
     });
-    await pay(await orderIdOf(payment.id));
+    const orderId = await orderIdOf(payment.id);
+    const result = await env.billing.handleSumoPodWebhook({ token: WEBHOOK_TOKEN }, webhookBody({ orderId }));
+    if (!result.accepted) throw new Error('Expected accepted upgrade payment');
+    expect(await env.billing.deliverNotificationByKey(`payment:${payment.id}`)).toBe(false);
+    expect(env.mailer.sent).toHaveLength(0);
+    await result.postActions();
     expect(env.mailer.sent).toHaveLength(1);
     const mail = env.mailer.sent[0]!;
     expect(mail.subject).toBe('Upgrade paket berhasil - Nibie Cloud');
@@ -182,6 +275,19 @@ describe('customer notification reliability', () => {
     expect(env.mailer.sent[0]!.html).toContain(`href="https://cloud.example.test/dashboard/instances/${sub.instanceId}/billing"`);
   });
 
+  it('does not backfill historical deletions without a retention event', async () => {
+    const { payment } = await env.billing.checkout({
+      tenantId: s.tenant.id, email: s.user.email, planId: s.plan.id, name: 'Old agent', idempotencyKey: randomUUID(),
+    });
+    await pay(await orderIdOf(payment.id));
+    const sub = await prisma.subscription.findFirstOrThrow();
+    await prisma.subscription.update({ where: { id: sub.id }, data: { status: 'ENDED' } });
+    await prisma.instance.update({ where: { id: sub.instanceId! }, data: { status: 'DELETED', deletedAt: env.clock.now } });
+    env.mailer.sent.length = 0;
+    await tickWith().runOnce();
+    expect(env.mailer.sent).toHaveLength(0);
+  });
+
   it('paid deletion notice waits for the instance to be DELETED and is retried after an SMTP failure', async () => {
     env = makeBilling(prisma, { maxInstances: 3 });
     const { payment } = await env.billing.checkout({
@@ -213,6 +319,8 @@ describe('customer notification reliability', () => {
     expect(env.mailer.sent.filter((m) => m.subject === 'Instance dihapus - Nibie Cloud')).toHaveLength(0);
     await tick.runOnce();
     expect(env.mailer.sent.filter((m) => m.subject === 'Instance dihapus - Nibie Cloud')).toHaveLength(1);
+    expect(env.mailer.sent.find((m) => m.subject === 'Instance dihapus - Nibie Cloud')?.html)
+      .not.toContain(`/dashboard/instances/${inst.id}/billing`);
     expect(await prisma.billingNotice.count({ where: { subscriptionId: sub.id, kind: 'deleted' } })).toBe(1);
     await tick.runOnce();
     expect(env.mailer.sent.filter((m) => m.subject === 'Instance dihapus - Nibie Cloud')).toHaveLength(1);

@@ -193,7 +193,9 @@ describe('BillingTick', () => {
     const { subscription } = await other.billing.checkout({ tenantId: s.other.id, email: 'x@example.test', planId: s.plan.id, name: 'later', idempotencyKey: randomUUID() });
     // Rows are stamped by the database clock; pin the creation time to the injected one.
     await prisma.subscription.update({ where: { id: subscription.id }, data: { createdAt: env.clock.now } });
-    const sum = await at(0.1);
+    // QRIS invoices stay payable for six hours. Check both sides of the actual boundary.
+    expect((await at(0.25 - 1 / 86400)).expiredPayments).toBe(0);
+    const sum = await at(0.25 + 1 / 86400);
     expect(sum.expiredPayments).toBe(1);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id } })).status).toBe('PENDING_PAYMENT');
     const later = await at(8);

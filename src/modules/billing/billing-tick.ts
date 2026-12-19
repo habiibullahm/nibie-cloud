@@ -4,7 +4,7 @@ import type { Logger } from '../../shared/logger.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
 import type { TrialTick } from '../instances/trial-tick.js';
 import { recordEvent } from '../instances/instance-repo.js';
-import type { BillingService } from './billing-service.js';
+import { MAX_NOTIFICATION_ATTEMPTS, type BillingService } from './billing-service.js';
 import { dueNotice, nextTransition, type NoticeKind } from './lifecycle.js';
 import type { Mailer } from './mailer.js';
 import type { RouterProvisioner } from '../nibierouter/router-provisioner.js';
@@ -131,9 +131,9 @@ export class BillingTick {
       await this.tryInstance(() => this.d.commands.delete(sub.tenantId, sub.instance!.id), sub.id, 'delete');
     }
     // The final "deleted" notice goes out only after the instance really is DELETED, and is retried by later ticks.
-    await this.sendDeletedNotices(now, sum);
+    await this.sendDeletedNotices(now, sum).catch((e) => this.d.logger.error({ errName: (e as Error).name }, 'sendDeletedNotices failed'));
     // Retry queued receipts/welcome mails (e.g. after an SMTP outage or a crash between commit and post-actions).
-    await this.deliverNotifications(now, sum);
+    await this.deliverNotifications(now, sum).catch((e) => this.d.logger.error({ errName: (e as Error).name }, 'deliverNotifications failed'));
     // Free trials: reminders, the stop at the end and the deletion after the retention. Separate from the pass above so a
     // failure here never holds back billing, and the other way round.
     if (this.d.trial) {
@@ -207,7 +207,15 @@ export class BillingTick {
         sum.suspended += 1;
         if (sub.instanceId) await recordEvent(prisma, sub.instanceId, 'billing.suspended', 'Instance stopped: the subscription was not renewed');
       } else {
-        const cas = await prisma.subscription.updateMany({ where: { id: sub.id, status: from }, data: { status: 'ENDED' } });
+        const { id, instanceId } = sub;
+        const cas = await prisma.$transaction(async (tx) => {
+          const result = await tx.subscription.updateMany({ where: { id, status: from }, data: { status: 'ENDED' } });
+          // Only new transitions opt into deletion mail. Historical retention events are not an outbox.
+          if (result.count && instanceId) await tx.instanceEvent.create({
+            data: { instanceId, type: 'billing.deletion_notice_due', message: 'Notify after retention deletion completes' },
+          });
+          return result;
+        });
         if (cas.count === 0) return;
         sum.ended += 1;
         if (sub.instanceId) await recordEvent(prisma, sub.instanceId, 'billing.retention_elapsed', 'Instance deleted: the 30-day retention after suspension ended');
@@ -248,7 +256,7 @@ export class BillingTick {
       where: {
         status: 'ENDED',
         instanceId: { not: null },
-        instance: { status: 'DELETED', events: { some: { type: 'billing.retention_elapsed' } } },
+        instance: { status: 'DELETED', events: { some: { type: 'billing.deletion_notice_due' } } },
         notices: { none: { kind: 'deleted' } },
       },
       select: { id: true, tenantId: true, currentPeriodEnd: true, retentionEndsAt: true, createdAt: true },
@@ -269,13 +277,19 @@ export class BillingTick {
 
   /** Delivers pending customer notifications, recovering rows left SENDING by a crashed process. */
   private async deliverNotifications(now: Date, sum: TickSummary): Promise<void> {
-    if (!this.d.mailer.enabled) return;
+    const cutoff = new Date(now.getTime() - STALE_NOTIFICATION_MS);
+    const stale = { status: 'SENDING', OR: [{ lastAttemptAt: { lte: cutoff } }, { lastAttemptAt: null, updatedAt: { lte: cutoff } }] };
     await this.d.prisma.customerNotification.updateMany({
-      where: { status: 'SENDING', lastAttemptAt: { lt: new Date(now.getTime() - STALE_NOTIFICATION_MS) } },
+      where: { OR: [stale, { status: 'PENDING' }], attempts: { gte: MAX_NOTIFICATION_ATTEMPTS } },
+      data: { status: 'FAILED', lastError: 'attempts_exhausted' },
+    });
+    await this.d.prisma.customerNotification.updateMany({
+      where: { ...stale, attempts: { lt: MAX_NOTIFICATION_ATTEMPTS } },
       data: { status: 'PENDING', lastError: 'stale_claim' },
     }).catch((e) => this.d.logger.warn({ errName: (e as Error).name }, 'stale notification recovery failed'));
+    if (!this.d.mailer.enabled) return;
     const pending = await this.d.prisma.customerNotification.findMany({
-      where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: NOTIFICATION_BATCH, select: { id: true },
+      where: { status: 'PENDING', attempts: { lt: MAX_NOTIFICATION_ATTEMPTS } }, orderBy: { createdAt: 'asc' }, take: NOTIFICATION_BATCH, select: { id: true },
     });
     let index = 0;
     const worker = async (): Promise<void> => {

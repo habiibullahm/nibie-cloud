@@ -827,3 +827,10 @@ model SupportTicketMessage {
 
   @@index([ticketId, createdAt])
 }
+
+model EmailTemplate {
+  kind      String   @id
+  subject   String
+  html      String
+  updatedAt DateTime @updatedAt
+}

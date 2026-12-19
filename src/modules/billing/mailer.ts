@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import nodemailer from 'nodemailer';
 import type { Config } from '../../config/env.js';
 import type { Logger } from '../../shared/logger.js';
@@ -30,6 +31,8 @@ type Transport = { sendMail(message: { from: { name: string; address: string }; 
 
 export interface TransportFactoryInput { host: string; port: number; secure: boolean; auth: { user: string; pass: string } }
 
+const recipientSchema = z.email();
+
 const defaultFactory = (o: TransportFactoryInput): Transport =>
   nodemailer.createTransport({ ...o, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 });
 
@@ -47,15 +50,20 @@ export function createMailer(mail: Config['mail'], logger: Logger, transportFact
     enabled: true,
     async send(m) {
       const { onAccepted, ...content } = m;
+      // Reject address lists before handing the envelope to Nodemailer.
+      if (!recipientSchema.safeParse(content.to).success) throw new MailSendError();
       let info: unknown;
       try {
         info = await transport.sendMail({ from: { name: MAIL_FROM_NAME, address: mail.from }, to: content.to, subject: content.subject, text: content.text, ...(content.html ? { html: content.html } : {}), ...(content.replyTo ? { replyTo: content.replyTo } : {}) });
-      } catch (e) {
-        logger.warn({ errName: (e as Error).name }, 'email send failed');
+      } catch {
+        logger.warn('email send failed');
         throw new MailSendError();
       }
       const result = (info ?? {}) as { accepted?: unknown[]; rejected?: unknown[]; messageId?: unknown };
-      if ((Array.isArray(result.accepted) && result.accepted.length === 0) || (Array.isArray(result.rejected) && result.rejected.length > 0)) {
+      const accepted = result.accepted;
+      const confirmed = Array.isArray(accepted) && accepted.length === 1 && typeof accepted[0] === 'string'
+        && accepted[0].toLowerCase() === content.to.toLowerCase();
+      if (((transportFactory === defaultFactory || accepted !== undefined) && !confirmed) || (Array.isArray(result.rejected) && result.rejected.length > 0)) {
         logger.warn({ rejected: Array.isArray(result.rejected) ? result.rejected.length : 0 }, 'email rejected by SMTP');
         throw new MailSendError();
       }

@@ -7,10 +7,11 @@ import { isUuid } from '../../shared/uuid.js';
 import type { InstanceCommands } from '../instances/instance-commands.js';
 import { heldCapacity, isEndedTrial } from '../instances/free-trial.js';
 import { validateName } from '../instances/instance-service.js';
-import { renderEmail, type EmailKind, type EmailContext, type TrialOffer } from './email-templates.js';
+import { renderManagedEmail } from './managed-email.js';
+import { type EmailKind, type EmailContext, type TrialOffer } from './email-templates.js';
 import { cheapestOffer } from '../instances/trial-tick.js';
 import { periodAfterPayment } from './lifecycle.js';
-import type { Mailer } from './mailer.js';
+import { MailSendError, type Mailer } from './mailer.js';
 import { canChangePlan, quotePlanChange, type PlanTerms } from './plan-change.js';
 import { hasStock, stockLeft, totalLoad } from '../instances/capacity.js';
 import type { NodeScheduler } from '../instances/node-scheduler.js';
@@ -119,7 +120,7 @@ const none = async (): Promise<void> => undefined;
 /** Auto-renew charges the wallet at most this long before the paid period ends. */
 const AUTO_RENEW_WINDOW_MS = 86_400_000;
 /** Failed outbox attempts stop after this many tries (the row stays visible as FAILED for an operator). */
-const MAX_NOTIFICATION_ATTEMPTS = 12;
+export const MAX_NOTIFICATION_ATTEMPTS = 12;
 
 const newOrderId = (): string => `nc-${randomUUID().replaceAll('-', '')}`;
 
@@ -718,6 +719,7 @@ export class BillingService {
             recipient,
             context: {
               instanceName: sub.intendedName,
+              planId: targetPlan.id,
               planName: targetPlan?.name ?? sub.plan.name,
               periodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
               amountIdr: payment.amountIdr,
@@ -773,6 +775,7 @@ export class BillingService {
           recipient,
           context: {
             instanceName: sub.intendedName,
+            planId: sub.planId,
             planName: sub.plan.name,
             periodEnd: end.toISOString(),
             amountIdr: payment.amountIdr,
@@ -1067,43 +1070,61 @@ export class BillingService {
     if (!row) return false;
     if (row.status === 'SENT') return true;
     if (row.status !== 'PENDING') return false;
+    if (row.attempts >= MAX_NOTIFICATION_ATTEMPTS) {
+      await this.d.prisma.customerNotification.updateMany({
+        where: { id, status: 'PENDING', attempts: row.attempts },
+        data: { status: 'FAILED', lastError: 'attempts_exhausted' },
+      });
+      return false;
+    }
     if (!this.d.mailer.enabled) {
       this.d.logger.warn({ kind: row.kind, notificationId: row.id }, 'mail is not configured; customer notification deferred');
       return false;
     }
     const now = new Date(this.now());
     const claimed = await this.d.prisma.customerNotification.updateMany({
-      where: { id: row.id, status: 'PENDING' },
+      where: { id: row.id, status: 'PENDING', attempts: row.attempts },
       data: { status: 'SENDING', attempts: { increment: 1 }, lastAttemptAt: now },
     });
     if (claimed.count === 0) return false;
+    const attempts = row.attempts + 1;
+    const where = { id, status: 'SENDING', attempts };
+    let messageId: string | null = null;
     try {
+      if (await this.ownerEmail(row.tenantId) !== row.recipient) throw new Error('Notification recipient changed');
       const msg = await this.renderNotification(row);
-      let messageId: string | null = null;
       await this.d.mailer.send({ to: row.recipient, ...msg, onAccepted: (info) => { messageId = info.messageId; } });
-      await this.d.prisma.customerNotification.update({
-        where: { id: row.id },
-        data: { status: 'SENT', sentAt: new Date(this.now()), messageId, lastError: null },
-      });
-      return true;
     } catch (e) {
-      const attempts = row.attempts + 1;
       const failed = attempts >= MAX_NOTIFICATION_ATTEMPTS;
       await this.d.prisma.customerNotification.updateMany({
-        where: { id: row.id, status: 'SENDING' },
+        where,
         data: { status: failed ? 'FAILED' : 'PENDING', lastError: this.notificationError(e) },
       }).catch(() => undefined);
       this.d.logger.warn(
-        { kind: row.kind, notificationId: row.id, attempt: attempts, failed, errName: (e as Error).name },
+        { kind: row.kind, notificationId: row.id, attempt: attempts, failed, errName: this.notificationError(e) },
         'customer notification not sent',
       );
       return false;
     }
+    // SMTP has accepted the message. Retry only the fenced database write.
+    const data = { status: 'SENT', sentAt: new Date(this.now()), messageId, lastError: null };
+    for (let retry = 0; retry < 2; retry++) {
+      try {
+        const result = await this.d.prisma.customerNotification.updateMany({ where, data });
+        if (result.count === 1) return true;
+        break;
+      } catch {
+        this.d.logger.error({ notificationId: id, attempts }, 'SMTP accepted but notification finalization failed');
+      }
+    }
+    await this.d.prisma.customerNotification.updateMany({
+      where, data: { ...data, status: 'FAILED', lastError: 'accepted_unconfirmed' },
+    }).catch(() => this.d.logger.error({ notificationId: id, attempts }, 'SMTP acceptance requires manual reconciliation'));
+    return false;
   }
 
   private notificationError(e: unknown): string {
-    const name = e instanceof Error ? e.name : 'Error';
-    return name.slice(0, 60);
+    return e instanceof MailSendError ? 'MailSendError' : 'Error';
   }
 
   private async renderNotification(row: {
@@ -1122,11 +1143,23 @@ export class BillingService {
       return Number.isNaN(d.getTime()) ? null : d;
     };
     const sub = row.subscriptionId
-      ? await this.d.prisma.subscription.findUnique({ where: { id: row.subscriptionId }, select: { intendedName: true, instanceId: true } })
+      ? await this.d.prisma.subscription.findUnique({ where: { id: row.subscriptionId, tenantId: row.tenantId }, select: { intendedName: true, instanceId: true, planId: true, status: true } })
       : null;
-    const inst = row.instanceId
-      ? await this.d.prisma.instance.findUnique({ where: { id: row.instanceId }, select: { name: true } })
+    const instanceId = row.instanceId ?? sub?.instanceId;
+    const inst = instanceId
+      ? await this.d.prisma.instance.findUnique({
+        where: { id: instanceId, tenantId: row.tenantId },
+        select: { name: true, planId: true, trialEndsAt: true, status: true },
+      })
       : null;
+    if ((row.subscriptionId && !sub) || (instanceId && !inst) || (sub && row.instanceId && sub.instanceId !== row.instanceId)) {
+      throw new Error('Invalid notification reference');
+    }
+    if (row.kind === 'upgrade_completed' && (!sub || !inst || !['ACTIVE', 'GRACE'].includes(sub.status)
+      || inst.planId !== sub.planId || (stored.planId !== undefined && stored.planId !== inst.planId)
+      || inst.trialEndsAt !== null || ['DELETING', 'DELETED'].includes(inst.status))) {
+      throw new Error('Upgrade not applied');
+    }
     const instanceName = typeof stored.instanceName === 'string' ? stored.instanceName : sub?.intendedName ?? inst?.name ?? '';
     const dashboardPath = typeof stored.dashboardPath === 'string'
       ? stored.dashboardPath
@@ -1153,7 +1186,7 @@ export class BillingService {
       ...(typeof stored.balanceIdr === 'number' ? { balanceIdr: stored.balanceIdr } : {}),
       dashboardUrl: `${this.d.dashboardOrigin}${dashboardPath}`,
     };
-    return renderEmail(row.kind as EmailKind, ctx);
+    return renderManagedEmail(this.d.prisma, row.kind as EmailKind, ctx, row.recipient);
   }
 
   /** Sends one email; failure is logged and returned as false, never thrown into a payment path. */
@@ -1180,13 +1213,15 @@ export class BillingService {
       const to = await this.ownerEmail(tenantId);
       if (!to) return false;
       const sub = ctx.subscriptionId
-        ? await this.d.prisma.subscription.findUnique({ where: { id: ctx.subscriptionId }, select: { intendedName: true, instanceId: true } })
+        ? await this.d.prisma.subscription.findUnique({ where: { id: ctx.subscriptionId, tenantId }, select: { intendedName: true, instanceId: true } })
         : null;
-      const inst = !sub && ctx.instanceId
-        ? await this.d.prisma.instance.findFirst({ where: { id: ctx.instanceId, tenantId }, select: { name: true } })
+      const instanceId = ctx.instanceId ?? sub?.instanceId;
+      const inst = instanceId
+        ? await this.d.prisma.instance.findFirst({ where: { id: instanceId, tenantId }, select: { name: true } })
         : null;
-      const defaultPath = sub?.instanceId ? `/dashboard/instances/${sub.instanceId}/billing` : '/dashboard/instances';
-      const msg = renderEmail(kind, {
+      if ((ctx.subscriptionId && !sub) || (instanceId && !inst) || (sub && ctx.instanceId && sub.instanceId !== ctx.instanceId)) return false;
+      const defaultPath = kind !== 'deleted' && sub?.instanceId ? `/dashboard/instances/${sub.instanceId}/billing` : '/dashboard/instances';
+      const msg = await renderManagedEmail(this.d.prisma, kind, {
         instanceName: sub?.intendedName ?? inst?.name ?? '', periodEnd: ctx.periodEnd, graceEndsAt: ctx.graceEndsAt, retentionEndsAt: ctx.retentionEndsAt,
         ...(ctx.planName !== undefined ? { planName: ctx.planName } : {}),
         ...(ctx.trialEndsAt !== undefined ? { trialEndsAt: ctx.trialEndsAt } : {}),
@@ -1195,11 +1230,11 @@ export class BillingService {
         ...(ctx.amountIdr !== undefined ? { amountIdr: ctx.amountIdr } : {}),
         ...(ctx.balanceIdr !== undefined ? { balanceIdr: ctx.balanceIdr } : {}),
         dashboardUrl: `${this.d.dashboardOrigin}${ctx.dashboardPath ?? defaultPath}`,
-      });
+      }, to);
       await this.d.mailer.send({ to, ...msg });
       return true;
     } catch (e) {
-      this.d.logger.warn({ kind, errName: (e as Error).name }, 'billing email not sent');
+      this.d.logger.warn({ kind, errName: this.notificationError(e) }, 'billing email not sent');
       return false;
     }
   }

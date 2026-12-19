@@ -36,8 +36,8 @@ export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 const dateFmt = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long', timeStyle: 'short' });
-const fmtDate = (d: Date | null | undefined): string => (d ? `${dateFmt.format(d)} WIB` : '-');
-const fmtIdr = (n: number): string => `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
+export const fmtDate = (d: Date | null | undefined): string => (d ? `${dateFmt.format(d)} WIB` : '-');
+export const fmtIdr = (n: number): string => `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
 
 /** One line about the price of continuing, or none when no offer is known. */
 function offerLines(offer: TrialOffer | null | undefined): string[] {
@@ -51,7 +51,7 @@ function offerLines(offer: TrialOffer | null | undefined): string[] {
 
 interface Copy { subject: string; heading: string; tag: string; paragraphs: string[]; button: string | null }
 
-function copyFor(kind: EmailKind, c: EmailContext): Copy {
+export function copyFor(kind: EmailKind, c: EmailContext): Copy {
   const name = c.instanceName;
   const end = fmtDate(c.periodEnd);
   switch (kind) {
@@ -386,14 +386,28 @@ export function renderTicketReply(ctx: TicketReplyContext): RenderedEmail {
   }, ctx.url);
 }
 
-function layout(c: Copy, buttonUrl: string): RenderedEmail {
-  const font = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
+const font = "font-family:'Segoe UI',Arial,Helvetica,sans-serif;";
+
+function messageContent(c: Copy, buttonUrl: string) {
   const paras = c.paragraphs
     .map((p) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#4b5563;${font}">${escapeHtml(p)}</p>`)
     .join('\n');
   const button = c.button
     ? `<p style="margin:8px 0 24px;"><a href="${escapeHtml(buttonUrl)}" style="display:inline-block;background:#111827;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:13px 22px;border-radius:10px;${font}">${escapeHtml(c.button)}</a></p>`
     : '';
+  return {
+    html: paras + '\n' + button,
+    text: [...c.paragraphs, ...(c.button ? ['', `${c.button}: ${buttonUrl}`] : [])].join('\n'),
+  };
+}
+
+export function protectedContent(kind: EmailKind, ctx: EmailContext) {
+  const content = messageContent(copyFor(kind, ctx), ctx.dashboardUrl);
+  return { ...content, html: `<div style="background:#ffffff;padding:16px;text-align:left;">${content.html}</div>` };
+}
+
+function layout(c: Copy, buttonUrl: string): RenderedEmail {
+  const content = messageContent(c, buttonUrl);
   const html = `<div style="margin:0;padding:24px 12px;background:#f3f4f6;${font}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;border-collapse:collapse;">
 <tr><td style="background:#0d0e12;border-radius:16px 16px 0 0;padding:20px 24px;">
@@ -403,9 +417,8 @@ function layout(c: Copy, buttonUrl: string): RenderedEmail {
 </tr></table></td></tr>
 <tr><td style="background:#ffffff;border-radius:0 0 16px 16px;padding:28px 24px;">
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827;${font}">${escapeHtml(c.heading)}</h1>
-${paras}
-${button}<p style="margin:0;font-size:12px;color:#6b7280;${font}">Nibie Cloud &middot; https://cloud.nibie.app</p>
+${content.html}<p style="margin:0;font-size:12px;color:#6b7280;${font}">Nibie Cloud &middot; https://cloud.nibie.app</p>
 </td></tr></table></div>`;
-  const text = [c.heading, '', ...c.paragraphs, ...(c.button ? ['', `${c.button}: ${buttonUrl}`] : []), '', 'Nibie Cloud - https://cloud.nibie.app'].join('\n');
+  const text = [c.heading, '', content.text, '', 'Nibie Cloud - https://cloud.nibie.app'].join('\n');
   return { subject: c.subject, text, html };
 }
