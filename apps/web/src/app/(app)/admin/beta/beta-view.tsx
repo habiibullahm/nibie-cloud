@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 import {
@@ -47,15 +48,15 @@ export function AdminBetaView() {
     setFormError(problem)
     if (problem) return
     confirm({
-      title: "Kirim undangan beta?",
-      description: `${email.trim()} akan mendapat akses beta dan undangan lewat email.`,
+      title: "Kirim undangan akses khusus?",
+      description: `Undangan untuk ${email.trim()} akan disimpan dan dikirim lewat email. Pendaftaran tetap terbuka untuk umum.`,
       label: "Kirim undangan",
       run: () => add.mutate(
         { email: email.trim(), ...(note.trim() ? { note: note.trim() } : {}), reason: reason.trim() },
         {
           onSuccess: (invite) => {
-            if (invite.emailSent) toast.success(`${invite.email} sekarang diundang. Email undangan terkirim.`)
-            else toast.warning(`${invite.email} sekarang diundang, tapi email undangan tidak terkirim. Kabari orangnya lewat jalur lain.`)
+            if (invite.emailSent) toast.success(`${invite.email} diundang. Email undangan terkirim.`)
+            else toast.warning(`${invite.email} tercatat diundang, tapi email undangan tidak terkirim. Kabari orangnya lewat jalur lain.`)
             setEmail("")
             setNote("")
             setReason("")
@@ -93,26 +94,16 @@ export function AdminBetaView() {
   return (
     <div className="grid gap-6">
       <PageHeader
-        title="Undangan beta"
-        description="Akun yang boleh membuat instance walau slot beta gratis tidak dibuka. Undangan di sini berlaku langsung, tanpa restart backend. Perubahan tercatat di Audit bersama alasannya."
+        eyebrow={<Link className="underline" href="/admin/pengaturan">Kembali ke Pengaturan</Link>}
+        title="Akses khusus"
+        description="Kirim undangan pendaftaran dan kelola riwayatnya. Pendaftaran tetap terbuka untuk umum; undangan ini tidak melewati kapasitas server, kuota uji coba gratis, atau aturan pembayaran. Setiap perubahan tercatat di Audit bersama alasannya."
       />
-
-      {data && data.freeBetaSlots === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Beta gratis hanya lewat undangan</CardTitle>
-            <CardDescription>
-              FREE_BETA_SLOTS di backend bernilai 0, jadi hanya email yang diundang yang bisa membuat instance.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      ) : null}
 
       <Card>
         <CardHeader>
           <CardTitle>Tambah undangan</CardTitle>
           <CardDescription>
-            Undangan berlaku {DEFAULT_INVITE_EXPIRY_DAYS} hari. Orangnya tetap harus mendaftar dan mengonfirmasi email yang sama di dashboard.
+            Undangan berlaku {DEFAULT_INVITE_EXPIRY_DAYS} hari. Penerima tetap harus mendaftar dan mengonfirmasi alamat email yang sama di dashboard.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -153,9 +144,9 @@ export function AdminBetaView() {
       {data ? (
         <Card>
           <CardHeader>
-            <CardTitle>Dari server</CardTitle>
+            <CardTitle>Akses dari konfigurasi server</CardTitle>
             <CardDescription>
-              Daftar BETA_ALLOWED_EMAILS di host ({data.fromEnv.length}). Hanya bisa diubah di file env server, lalu backend dibuat ulang.
+              Daftar BETA_ALLOWED_EMAILS di host ({data.fromEnv.length}). Hanya bisa diubah di environment server.
             </CardDescription>
           </CardHeader>
           {data.fromEnv.length > 0 ? (
@@ -173,11 +164,11 @@ export function AdminBetaView() {
       ) : null}
 
       <AdminTable
-        what="undangan beta"
+        what="akses khusus"
         rows={data?.invites ?? []}
         queries={[invites]}
-        empty="Belum ada undangan di database."
-        caption="Undangan beta di database, terbaru dulu"
+        empty="Belum ada undangan akses khusus."
+        caption="Undangan akses khusus, terbaru dulu"
         head={
           <>
             <TableHead scope="col">Email</TableHead>
@@ -222,7 +213,7 @@ export function AdminBetaView() {
           <AlertDialogHeader>
             <AlertDialogTitle>Cabut undangan?</AlertDialogTitle>
             <AlertDialogDescription>
-              {target?.email} tidak bisa membuat instance baru lagi. Instance yang sudah ada tetap berjalan.
+              Undangan untuk {target?.email} akan dicabut. Akses dari konfigurasi server dan instance yang sudah berjalan tidak terpengaruh.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-2">

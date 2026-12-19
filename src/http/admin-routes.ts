@@ -58,14 +58,16 @@ export function mutating(method: string): boolean {
 
 /**
  * The two authorization rules that are not "is this token valid": the email must be on the allowlist, and every admin
- * route, reads included, needs a second factor (`aal2`). Pure so both can be tested without a route.
+ * route, reads included, needs a second factor unless the isolated local QA profile is enabled. Pure so both can be
+ * tested without a route.
  */
-export function assertAdminAllowed(claims: AuthClaims, _method: string, allowed: Set<string>): void {
+export function assertAdminAllowed(claims: AuthClaims, _method: string, allowed: Set<string>, localQaPasswordOnly = false): void {
   // One message for "not an admin": the caller learns nothing about who is.
   if (!allowed.has(claims.email.toLowerCase())) throw new ForbiddenError('Forbidden');
   // The panel shows every customer's data, so a stolen password alone must not open it. Only an admin on the allowlist
   // ever sees this code, which tells the dashboard to ask for the authenticator code.
-  if (claims.aal !== 'aal2') {
+  const localQa = localQaPasswordOnly && claims.email.toLowerCase() === 'admin@example.test';
+  if (claims.aal !== 'aal2' && !localQa) {
     throw new ForbiddenError('Two-factor authentication is required for the admin panel', 'mfa_required');
   }
 }
@@ -177,7 +179,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         // Creating the key needed aal2, so the key stands for that session. The allowlist is checked again on every
         // request, so removing the creator from ADMIN_EMAILS stops their keys too.
         const claims: AuthClaims = { userId: key.createdByUserId, email: key.createdByEmail, aal: 'aal2' };
-        assertAdminAllowed(claims, req.method, allowed);
+        assertAdminAllowed(claims, req.method, allowed, config.localQaPasswordOnly);
         req.admin = claims;
         req.adminKey = { id: key.id, prefix: key.prefix };
         return;
@@ -190,9 +192,9 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         if (e instanceof AuthUnavailableError) req.log.error('admin token verification unavailable: key set could not be loaded');
         throw e;
       }
-      // The allowlist and the aal2 rule are the whole protection; one shared helper, one message.
+      // Preserve the verified assurance level for the audit log and dashboard, including local QA.
       try {
-        assertAdminAllowed(claims, req.method, allowed);
+        assertAdminAllowed(claims, req.method, allowed, config.localQaPasswordOnly);
       } catch (e) {
         // An allowlisted admin at aal1 is the normal MFA prompt. Anyone else signed in here is unusual: record it.
         if (e instanceof ForbiddenError && e.code !== 'mfa_required') await noteDenied(req, claims);
@@ -689,8 +691,8 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
     });
 
     /**
-     * Beta invites. An account is invited when its email is in `BETA_ALLOWED_EMAILS` (read only, set on the host) or has an
-     * active row here. Revoked rows stay for the history. A change applies to the next request, with no restart.
+     * Special access invites. The legacy env list is read only; database rows and the env list are kept for history and
+     * invitation emails. Revoked rows stay for the history. A change applies to the next request, with no restart.
      */
     api.get('/beta-invites', async () => {
       const rows = await listInvites(prisma, { includeRevoked: true });

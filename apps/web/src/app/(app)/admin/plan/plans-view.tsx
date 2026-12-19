@@ -127,7 +127,7 @@ export function AdminPlansView() {
         <CardHeader>
           <CardTitle>Harga dan spesifikasi belum bisa diubah di sini</CardTitle>
           <CardDescription>
-            Harga dan spesifikasi plan masih diubah lewat SQL oleh operator. Slot plan gratis diatur oleh FREE_BETA_SLOTS di server.
+            Harga dan spesifikasi plan masih diubah lewat SQL oleh operator. Kapasitas Starter Free mengikuti kapasitas server.
           </CardDescription>
         </CardHeader>
       </Card>

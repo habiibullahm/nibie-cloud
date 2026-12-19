@@ -21,7 +21,6 @@ const ADMIN_NAV = [
   { href: "/admin/instance", label: "Instance" },
   { href: "/admin/langganan", label: "Langganan" },
   { href: "/admin/daftar-tunggu", label: "Daftar tunggu" },
-  { href: "/admin/beta", label: "Undangan beta" },
   { href: "/admin/plan", label: "Plan" },
   { href: "/admin/node", label: "Node" },
   { href: "/admin/job", label: "Job gagal" },
@@ -36,12 +35,13 @@ function AdminNav() {
     <nav aria-label="Navigasi admin" className="-mx-4 overflow-x-auto border-b px-4 pb-4 sm:mx-0 sm:px-0">
       <div className="flex min-w-max gap-2">
       {ADMIN_NAV.map(({ href, label, exact }) => {
-        const active = exact ? pathname === href : pathname.startsWith(href)
+        const specialAccess = href === "/admin/pengaturan" && pathname === "/admin/beta"
+        const active = specialAccess || (exact ? pathname === href : pathname.startsWith(href))
         return (
           <Link
             key={href}
             href={href}
-            aria-current={active ? "page" : undefined}
+            aria-current={specialAccess ? "location" : active ? "page" : undefined}
             className={cn(
               "type-label hit-area relative rounded-sm border px-3 py-1.5 whitespace-nowrap no-underline transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               active ? "border-foreground bg-card text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -123,7 +123,7 @@ function AdminPanel({ children }: { children: React.ReactNode }) {
       <div className="flex flex-col gap-1">
         <p className="type-label text-muted-foreground">Panel admin</p>
         <p className="type-mono text-muted-foreground">
-          {admin.email} · 2FA aktif
+          {admin.email} · {admin.aal === "aal2" ? "2FA aktif" : "Lokal · tanpa 2FA"}
         </p>
       </div>
       <AdminNav />

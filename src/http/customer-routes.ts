@@ -225,6 +225,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     // free instance. Until SUMOPOD_ENV is production, checkout stays closed except for admins testing the flow.
     const sandboxOnly = config.nodeEnv === 'production' && config.billing?.sumopod.env === 'sandbox';
     const payGate = async (email: string): Promise<void> => {
+      if (config.localPreviewBilling) throw new ForbiddenError('Local billing preview only', 'billing_not_open');
       if ((sandboxOnly || !config.paidCheckoutOpen) && !admins.has(email.toLowerCase())) throw new ForbiddenError('Payments are not open yet', 'billing_not_open');
     };
     if (deps.billing) {

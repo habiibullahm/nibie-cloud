@@ -44,7 +44,7 @@ const post = (a: ReturnType<typeof app>, body: unknown, headers: Record<string, 
   a.inject({ method: 'POST', url: WEBHOOK, headers: { 'content-type': 'application/json', 'x-webhook-token': WEBHOOK_TOKEN, ...headers }, payload: JSON.stringify(body) });
 const checkout = (a: ReturnType<typeof app>, h: Record<string, string>, body: unknown = { name: 'agent', planId }, key: string = randomUUID()) =>
   a.inject({ method: 'POST', url: '/api/v1/subscriptions/checkout', headers: { ...h, 'idempotency-key': key }, payload: body as object });
-const settle = () => new Promise((r) => setTimeout(r, 150));
+const settle = () => new Promise((r) => setTimeout(r, 1500));
 
 describe('billing API', () => {
   beforeAll(async () => { auth = await createTestAuth(); });

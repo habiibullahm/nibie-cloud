@@ -579,7 +579,6 @@ export const ID: Record<string, string> = {
   "Continue with {plan}": "Lanjutkan dengan {plan}",
   "Starter Free instance": "Instance Starter Free",
   "This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.": "Instance ini memakai Starter Free. Upgrade ke paket berbayar agar tetap berjalan setelah uji coba gratis, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan koneksimu.",
-  "This instance is on the free beta. Upgrade to a paid plan to keep it running after the beta, with everything it already has: your agent, its memory and your Telegram bot.": "Instance ini memakai Starter Free. Upgrade ke paket berbayar agar tetap berjalan setelah uji coba gratis, lengkap dengan semua yang sudah ada: agent kamu, memorinya, dan bot Telegram kamu.",
   "Upgrade to {plan} is waiting for payment": "Upgrade ke {plan} menunggu pembayaran",
   "Finish the payment to apply the new plan. This page updates by itself once it is paid.": "Selesaikan pembayaran untuk menerapkan paket baru. Halaman ini diperbarui sendiri setelah dibayar.",
   "Finish the payment before {until} to apply the new plan. This page updates by itself once it is paid.": "Selesaikan pembayaran sebelum {until} untuk menerapkan paket baru. Halaman ini diperbarui sendiri setelah dibayar.",

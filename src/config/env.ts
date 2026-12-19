@@ -83,6 +83,8 @@ const schema = z.object({
   HERMES_DNS_RESOLVERS: dnsResolvers,
   /** `https://<project-ref>.supabase.co`. Unset disables the customer API. */
   SUPABASE_URL: supabaseUrl,
+  LOCAL_QA_PASSWORD_ONLY: z.enum(['true', 'false']).default('false'),
+  LOCAL_PREVIEW_BILLING: z.enum(['true', 'false']).default('false'),
   /** Exact browser origin of the dashboard (no path). Unset sends no CORS headers. */
   DASHBOARD_ORIGIN: dashboardOrigin,
   /**
@@ -198,6 +200,18 @@ const schema = z.object({
   OPS_TELEGRAM_BOT_TOKEN: z.preprocess(emptyToUndefined, z.string().regex(/^\d{6,}:[A-Za-z0-9_-]{30,}$/).optional()),
   OPS_TELEGRAM_CHAT_ID: z.preprocess(emptyToUndefined, z.string().regex(/^-?\d{1,20}$/).optional()),
 }).superRefine((e, ctx) => {
+  const localFlags = (['LOCAL_QA_PASSWORD_ONLY', 'LOCAL_PREVIEW_BILLING'] as const).filter(key => e[key] === 'true');
+  if (localFlags.length && (
+    e.NODE_ENV !== 'development' || e.ADMIN_EMAILS !== 'admin@example.test' ||
+    e.SUPABASE_URL !== 'http://127.0.0.1:55321' || e.DASHBOARD_ORIGIN !== 'http://127.0.0.1:3100' ||
+    e.DATABASE_URL !== 'postgresql://hermes:hermes_dev_only@127.0.0.1:55433/hermes' ||
+    e.REDIS_URL !== 'redis://:hermes_dev_only@127.0.0.1:56380' || e.HERMES_IMAGE !== 'hermes-stub:0.2.0'
+  )) {
+    for (const key of localFlags) ctx.addIssue({ code: 'custom', path: [key], message: 'Only supported by the local QA stack' });
+  }
+  if (e.LOCAL_PREVIEW_BILLING === 'true' && (e.SUMOPOD_API_KEY || e.PAID_CHECKOUT_OPEN === 'true')) {
+    ctx.addIssue({ code: 'custom', path: ['LOCAL_PREVIEW_BILLING'], message: 'Preview requires checkout closed and no payment provider' });
+  }
   // A half-filled alert channel would only fail when the first alert is due.
   if ((e.OPS_TELEGRAM_BOT_TOKEN === undefined) !== (e.OPS_TELEGRAM_CHAT_ID === undefined)) {
     ctx.addIssue({ code: 'custom', path: ['OPS_TELEGRAM_BOT_TOKEN'], message: 'OPS_TELEGRAM_BOT_TOKEN and OPS_TELEGRAM_CHAT_ID are set together or not at all' });
@@ -342,6 +356,10 @@ export interface Config {
   corsExtraOrigins?: string[];
   /** Lowercased, trimmed. Empty means nobody may provision (fail closed). */
   betaAllowedEmails: string[];
+  /** Local QA only: password-only admin session for the single synthetic admin account. */
+  localQaPasswordOnly?: boolean;
+  /** Local QA only: expose seeded billing history without a gateway or scheduler. */
+  localPreviewBilling?: boolean;
   /** Lowercased, trimmed. Empty means nobody may use the admin API (fail closed). */
   adminEmails: string[];
   maxInstancesPerTenant: number;
@@ -394,6 +412,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
   const paidNodeRegions = e.PAID_NODE_REGIONS ? splitList(e.PAID_NODE_REGIONS) : [];
   return {
     nodeEnv: e.NODE_ENV,
+    localQaPasswordOnly: e.LOCAL_QA_PASSWORD_ONLY === 'true',
+    localPreviewBilling: e.LOCAL_PREVIEW_BILLING === 'true',
     databaseUrl: e.DATABASE_URL,
     hermesImage: e.HERMES_IMAGE,
     port: e.PORT,

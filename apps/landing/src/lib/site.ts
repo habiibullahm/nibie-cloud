@@ -97,7 +97,7 @@ export const ACCESS_REQUEST_BODY = [
   "Agent Hermes mau dipakai untuk apa:",
 ].join("\n")
 
-/** Where "Minta akses beta" goes: a pre-filled email when configured, otherwise the Kontak page. */
+/** Where "Minta akses khusus" goes: a pre-filled email when configured, otherwise the Kontak page. */
 export function betaAccessHref(subject: string, email: string | null = contactEmail()): string {
   if (!email) return "/kontak"
   return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(ACCESS_REQUEST_BODY)}`
