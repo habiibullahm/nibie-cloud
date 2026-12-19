@@ -1,5 +1,71 @@
 # Current State — Hermes Cloud
 
+## 2026-12-20 · PR #173 release preparation and controlled rollout gate (branch `feat/managed-image-upgrade`; not merged/deployed)
+
+This entry supersedes the earlier PR #173 verification record below for timeout defaults, staging final
+checks, rollout concurrency, node/agent eligibility and deployment/canary preparation.
+
+- **Gate status.** PR #173 is still a draft; **no merge, no production deploy, no migration, no env change and
+  no customer container change were made.** Founder approval is required before Gate 1 (backend-only deploy
+  with `HERMES_STABLE_IMAGE` unset) and a separate explicit decision is required for Gate 2 (setting
+  `HERMES_STABLE_IMAGE=v1.0.7` for the canary; this also switches new provisioning to v1.0.7, so it is not
+  activated before canary acceptance). Production state at inspection:
+- **Read-only production inspection (2026-12-20 01:23 WIB / 2026-12-19T18:23Z).** `jkt-1` backend
+  `hermes-cloud-backend:da2b3e2` running/healthy; `HERMES_STABLE_IMAGE` and `HERMES_STABLE_IMAGE_LABEL` are
+  unset, `HERMES_IMAGE` and the single `MOBILE_ACCESS_IMAGES` entry are the v0.23.1 digest
+  `276d44685c65…bda08`, `HERMES_RUNTIME=runsc`, `HERMES_DISK_QUOTA=enforce`, `HERMES_EGRESS_POLICY=enforce`.
+  42 live instances (30 `ACTIVE`, 12 `STOPPED`) plus 19 `DELETED`; 42 tenant containers all on the old image;
+  plans 41 `beta-starter` 3072 MiB + 1 `hosting` 10240 MiB; 40 migrations and no `ImageUpgrade` table.
+  Nodes `jkt-1` local/schedulable and `jkt-2` `agentManaged`/unschedulable (offline). Host: 4 vCPU, 15,485 MiB
+  RAM total / 9,877 used / **5,608 available**, root 217G/55G used/154G available, XFS volumes 163,776 MiB
+  total / 4,721 used / 4,724 peak (free after peak 159,052 MiB; all-42 backup reservation 136,192 MiB ->
+  margin **22,860 MiB ≈14.4%**), `hermes-egress.service` and `hermes-pull-deploy.timer` active.
+- **Release controls implemented on branch.** Upgrade-specific target readiness timeout raised to **600 s**
+  (`ImageUpgradeService`), rollback/recovery verification stays bounded at **360 s**, and `InstanceService` /
+  `Reconciler` keep their **360 s** global defaults; upgrade operation lease backstop is 25 minutes. Initial
+  rollout concurrency is enforced in code at `IMAGE_UPGRADE_MAX_ACTIVE` (default **2** active
+  upgrade/rollback rows, serialized under advisory lock `image-upgrade-concurrency`, excess requests answer
+  `409 image_upgrade_concurrency_limit`). Offline runtime nodes and outdated agents (`agent_outdated`, rejected
+  by `AGENT_VERSION=2` handshake) are excluded from upgrade eligibility (`upgradeEligible=false` with
+  `upgradeBlockedReason`), excluded from admin selection, and fail closed on requests with `runtime_unavailable`.
+  Admin UI shows eligibility/blocked reasons and error mapping; runbook prepares Gate 1 backend-only deployment
+  (`HERMES_STABLE_IMAGE` unset, `IMAGE_UPGRADE_MAX_ACTIVE=2`) and the full production canary checklist
+  (Webapp, gateway, real BYOK, Telegram, Nous auth, egress policy, persistence, backup verification, manual
+  rollback).
+- **Official-image staging final checks (`--final-only`, real v0.23.1 -> v1.0.7 digests).** Completed on
+  fresh isolated PostgreSQL 16 + Docker Desktop with official digests `276d4468…bda08` -> `23c880e…3c68f`
+  and synthetic BYOK mock (no customer credentials/data): **11/11 checks passed, 0 failed**
+  (`C:\Users\muhammad.habiibullah\AppData\Local\Temp\opencode\staging-final-checks.log`).
+  STOPPED-instance Webapp check: v0.23.1 provisioned/stopped, upgrade to v1.0.7 completed in ~196 s
+  (`18:42:30.812Z` -> `18:45:46.280Z`), the v1.0.7 Webapp listener answered loopback `GET /api/status`
+  with `auth_required: true` and `auth_providers: ["nous"]` during the upgrade health check, the container
+  stayed stopped (`exited`) on the new digest, port `9120/tcp` was exposed and bound to
+  `127.0.0.1:25123`, and `config.yaml` retained the webapp block/port `9120`. Fresh v1.0.7 provisioning
+  using the unchanged `InstanceService` default 360 s health timeout reached `ACTIVE` in **70,959 ms** on
+  the actual v1.0.7 digest, reported version `1.0.7`, and a fresh synthetic BYOK/mock chat completion
+  succeeded. Combined with the earlier full acceptance run's 41/41 persisted checks (upgrade, rollback,
+  backup/readiness recovery, interrupted reconciliation), both previously unfinished real-image checks are
+  now verified.
+- **Regression and migration compatibility.** Backend `pnpm build` passed after release-control edits; Linux/WSL
+  full backend unit suite **64 files / 688 tests passed** (no skips; includes new eligibility/config tests).
+  Migration compatibility re-checked on fresh PostgreSQL 16 with the 40 pre-PR migrations + an existing ACTIVE
+  `Instance` row, then `20261219110000_image_upgrades`: row intact (ACTIVE/old image), `UPGRADING` enum
+  present, RLS enabled, historic `COMPLETED` row allowed, one active `PENDING` row allowed, duplicate active
+  `PENDING` rejected by `ImageUpgrade_one_active_per_instance`. Current-tree targeted integration **5 files /
+  49 tests passed**: image-upgrade **19/19** (17 prior + rollout concurrency cap + offline/outdated agent
+  eligibility), free-first 3/3, admin-api-keys 7/7, admin-api and multi-node-fleet; `image-upgrade-docker.test.ts`
+  1/1 and the full 73-file integration regression passed on the merged tree before release-control edits.
+  Dashboard `pnpm typecheck`, `pnpm lint`, **324/324 tests**; landing **91/91** (unchanged) and e2e typecheck
+  passed. Remote CI for the pushed head is pending; results recorded in the final docs update. PR head:
+  this commit on `feat/managed-image-upgrade`.
+- **Remaining blockers before merge/production.** Founder approval for Gate 1 and Gate 2; Gate 2 stable-image
+  activation also changes new provisioning (separate provisioning-image override is not implemented; requires
+  explicit founder decision); real production canary checks (production egress policy with v1.0.7 first-start
+  plugin setup, dedicated Telegram/Nous/BYOK/NibieRouter credentials and founder browser participation) are
+  prepared but **not run**; `jkt-2` remains offline and remote agents require the updated backend image;
+  single founder-owned canary first is a rollout gate (operator must request only that instance; no batch or
+  customer upgrade). Do not merge, deploy, activate or upgrade production without founder approval.
+
 ## 2026-12-19 · PR #174 merged, deployed and Free-first flags activated (production verified, founder-approved)
 
 - **Approval / merge.** Founder approval granted. PR #174 head `4fb91ba` was ready and merged as merge commit `da2b3e296654459cedf52e8eac4749a685cba054` at 2026-12-19T16:10:24Z (`main`). Main push CI run `50509290405` (backend, web, landing, docs) and e2e run `50509290320` (T0 and T1 passed; T2 skipped on push) all succeeded. No PR #173 files, capacity, quotas or Hermes image config were touched.

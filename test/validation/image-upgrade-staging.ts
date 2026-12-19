@@ -5,7 +5,8 @@
  *   - Docker daemon with the official v0.23.1 (256d4468.../276d4468...) and v1.0.7 (23c880e...) digests pulled
  *   - DATABASE_URL pointing to an isolated, freshly migrated staging database (never production!)
  *
- * Run: DATABASE_URL=... pnpm tsx test/validation/image-upgrade-staging.ts
+ * Run: DATABASE_URL=... pnpm tsx test/validation/image-upgrade-staging.ts [--final-only]
+ * `--final-only` runs only the two final real-image checks: STOPPED-instance Webapp listener and fresh v1.0.7 provisioning.
  * Never uses customer credentials or customer data. All created Docker resources are removed in finally.
  */
 import { execFileSync } from 'node:child_process';
@@ -16,7 +17,8 @@ import { join } from 'node:path';
 import Docker from 'dockerode';
 import { createPrisma } from '../../src/db/client.js';
 import { InstanceService } from '../../src/modules/instances/instance-service.js';
-import { ImageUpgradeService } from '../../src/modules/instances/image-upgrade-service.js';
+import { ImageUpgradeService, type ImageUpgradeServiceDeps } from '../../src/modules/instances/image-upgrade-service.js';
+import { createWebappProber } from '../../src/modules/mobile-access/webapp-probe.js';
 import { ImageUpgradeCommands } from '../../src/modules/instances/image-upgrade-commands.js';
 import { Reconciler } from '../../src/modules/instances/reconciler.js';
 import { DockerRuntimeManager } from '../../src/modules/runtime/docker-runtime-manager.js';
@@ -41,6 +43,7 @@ const ENV_MARKER = 'STAGE-ENV-001';
 const MOCK_CONTAINER = 'hermes-staging-mock-llm';
 const MOCK_PORT = 39999;
 
+const finalOnly = process.argv.includes('--final-only');
 const prisma = createPrisma(process.env.DATABASE_URL ?? 'postgresql://hermes:hermes_dev_only@127.0.0.1:5433/hermes_stage');
 const logger = createLogger({ level: 'silent' });
 const docker = new Docker();
@@ -131,6 +134,18 @@ async function apiChat(instanceId: string, content: string): Promise<{ content: 
   if (!res.ok) throw new Error(`chat ${res.status}: ${raw.slice(0, 300)}`);
   const parsed = JSON.parse(raw) as { choices?: Array<{ message?: { content?: string } }> };
   return { content: parsed.choices?.[0]?.message?.content ?? '', raw };
+}
+
+async function waitForWebappProbe(port: number, timeoutMs = 60_000): Promise<Awaited<ReturnType<ReturnType<typeof createWebappProber>>>> {
+  const probe = createWebappProber(2000);
+  const end = Date.now() + timeoutMs;
+  let last: Awaited<ReturnType<typeof probe>> = { ok: false, reason: 'webapp_unreachable' };
+  for (;;) {
+    last = await probe(port);
+    if (last.ok) return last;
+    if (Date.now() > end) return last;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 
 function sqliteReport(instanceId: string, search: string): Record<string, { integrity: string[]; tables: number; rows: number; markerRows: number; error?: string }> {
@@ -274,10 +289,15 @@ async function main(): Promise<void> {
     prisma, runtime, image: OLD_IMAGE, production: false, logger, masterKey: MASTER_KEY,
     diskQuota: 'off', egressPolicy: 'off', runtimeConfig, pollIntervalMs: 1000,
   });
-  const upgrades = (rt: RuntimeManager = runtime, healthTimeoutMs = 360_000) => new ImageUpgradeService({
+  const upgrades = (
+    rt: RuntimeManager = runtime,
+    healthTimeoutMs = 600_000,
+    verifyFunctional?: ImageUpgradeServiceDeps['verifyFunctional'],
+  ) => new ImageUpgradeService({
     prisma, runtime: rt, logger, approvedImage: NEW_IMAGE, approvedImageLabel: 'v1.0.7', production: false,
     masterKey: MASTER_KEY, diskQuota: 'off', egressPolicy: 'off', runtimeConfig, mobileAccessImages: [OLD_IMAGE, NEW_IMAGE],
     capacityCheck: async () => ({ ok: true }), pollIntervalMs: 1000, healthTimeoutMs,
+    ...(verifyFunctional ? { verifyFunctional } : {}),
   });
   const newId = () => randomUUID();
 
@@ -286,6 +306,65 @@ async function main(): Promise<void> {
     const selfProbe = run('docker', ['exec', MOCK_CONTAINER, '/opt/hermes/.venv/bin/python', '-c',
       `import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:${MOCK_PORT}/v1/models', timeout=5).status)`]);
     check('staging mock LLM container answers its model endpoint', selfProbe === '200', { probe: selfProbe });
+
+    if (finalOnly) {
+      const newImgId = imageIdOf(NEW_IMAGE);
+
+      // 10. STOPPED-instance Webapp listener: provision v0.23.1 with Webapp config, stop it, upgrade to v1.0.7
+      // with the 600 s upgrade timeout, and probe the Webapp listener while the health check runs.
+      webappEnabled = true;
+      const stopped = await instanceService.provision({ tenantId: tenant.id, planId: plan.id, name: 'staging-webapp', idempotencyKey: newId() });
+      created.push(stopped.id);
+      check('v0.23.1 Webapp test instance is ACTIVE before stop', stopped.status === 'ACTIVE', { status: stopped.status, reason: stopped.statusReason });
+      await instanceService.stop(tenant.id, stopped.id);
+      check('Webapp test instance is STOPPED before upgrade', (await prisma.instance.findUniqueOrThrow({ where: { id: stopped.id } })).status === 'STOPPED');
+      const webappProbe: { result: Awaited<ReturnType<typeof waitForWebappProbe>> | null } = { result: null };
+      const webappSvc = upgrades(runtime, 600_000, async () => {
+        const probe = await waitForWebappProbe(webappPort, 60_000);
+        webappProbe.result = probe;
+        if (!probe.ok) throw new Error(`Webapp listener probe failed: ${probe.reason}`);
+      });
+      const webappUp = await new ImageUpgradeCommands({ service: webappSvc, queue: null, logger }).request({
+        instanceId: stopped.id, actorEmail: 'staging-operator@example.test', reason: 'staging webapp v1.0.7 config',
+      });
+      check('v1.0.7 upgrade with Webapp config completes on a STOPPED instance', webappUp.upgrade.status === 'COMPLETED', { upgrade: webappUp.upgrade });
+      check('v1.0.7 Webapp listener answers /api/status with auth_required and nous during upgrade health check', webappProbe.result?.ok === true, webappProbe.result);
+      const webappStatus = containerImage(stopped.id);
+      check('v1.0.7 Webapp config keeps container stopped on the new digest', webappStatus.imageId === newImgId && webappStatus.status !== 'running', webappStatus);
+      try {
+        const inspect = JSON.parse(run('docker', ['inspect', containerName(stopped.id)]))[0] as {
+          Config: { ExposedPorts?: Record<string, unknown> };
+          HostConfig: { PortBindings?: Record<string, Array<{ HostIp?: string; HostPort?: string }>> };
+        };
+        const binding = inspect.HostConfig.PortBindings?.['9120/tcp']?.[0];
+        check('v1.0.7 Webapp listener port 9120 is configured and published on host loopback 25123',
+          Boolean(inspect.Config.ExposedPorts?.['9120/tcp']) && binding?.HostIp === '127.0.0.1' && binding?.HostPort === String(webappPort),
+          { exposed: inspect.Config.ExposedPorts ?? {}, binding: binding ?? null });
+      } catch (e) {
+        check('v1.0.7 Webapp listener port 9120 is configured and published on host loopback 25123', false, String(e).slice(0, 200));
+      }
+      check('v1.0.7 Webapp config is persisted in config.yaml on the STOPPED instance volume',
+        volumeFileContains(stopped.id, 'config.yaml', 'webapp:') && volumeFileContains(stopped.id, 'config.yaml', 'port: 9120'));
+
+      // 11. Fresh provisioning with the approved v1.0.7 digest (post-activation new-instance path) using the
+      // production default InstanceService health timeout (360 s; global timeout intentionally unchanged).
+      webappEnabled = false;
+      const freshService = new InstanceService({
+        prisma, runtime, image: NEW_IMAGE, production: false, logger, masterKey: MASTER_KEY,
+        diskQuota: 'off', egressPolicy: 'off', runtimeConfig, pollIntervalMs: 1000,
+      });
+      const freshStartedAt = Date.now();
+      const fresh = await freshService.provision({ tenantId: tenant.id, planId: plan.id, name: 'staging-fresh-v1.0.7', idempotencyKey: newId() });
+      created.push(fresh.id);
+      check('fresh v1.0.7 provisioning reaches ACTIVE with the default health timeout', fresh.status === 'ACTIVE',
+        { status: fresh.status, reason: fresh.statusReason, elapsedMs: Date.now() - freshStartedAt });
+      const freshRow = await prisma.instance.findUniqueOrThrow({ where: { id: fresh.id } });
+      check('fresh v1.0.7 instance stores the approved image and runs 1.0.7',
+        freshRow.image === NEW_IMAGE && containerImage(fresh.id).imageId === newImgId && (await apiHealth(fresh.id)).version === '1.0.7',
+        { image: freshRow.image, imageId: containerImage(fresh.id).imageId });
+      check('fresh v1.0.7 BYOK/mock inference works', (await apiChat(fresh.id, 'Fresh v1.0.7 instance check')).content.includes('STAGING_BYOK_OK'));
+      return;
+    }
 
     // 1. Provision an ACTIVE instance on the old official v0.23.1 image.
     const active = await instanceService.provision({ tenantId: tenant.id, planId: plan.id, name: 'staging-active', idempotencyKey: newId() });
@@ -431,16 +510,29 @@ async function main(): Promise<void> {
 
     // 10. Optional v1.0.7 Webapp listener smoke (no Nous credentials: only fail-closed/auth-gate checks).
     webappEnabled = true;
+    const webappProbe: { result: Awaited<ReturnType<typeof waitForWebappProbe>> | null } = { result: null };
+    const webappSvc = upgrades(runtime, 600_000, async () => {
+      const probe = await waitForWebappProbe(webappPort, 60_000);
+      webappProbe.result = probe;
+      if (!probe.ok) throw new Error(`Webapp listener probe failed: ${probe.reason}`);
+    });
     // stopped instance is v0.23.1; apply webapp-enabled config by recreating through the next managed upgrade
-    const webappUp = await new ImageUpgradeCommands({ service: recSvc, queue: null, logger }).request({ instanceId: stopped.id, actorEmail: 'staging-operator@example.test', reason: 'staging webapp v1.0.7 config' });
+    const webappUp = await new ImageUpgradeCommands({ service: webappSvc, queue: null, logger }).request({ instanceId: stopped.id, actorEmail: 'staging-operator@example.test', reason: 'staging webapp v1.0.7 config' });
     check('v1.0.7 upgrade with Webapp config completes on a STOPPED instance', webappUp.upgrade.status === 'COMPLETED', { upgrade: webappUp.upgrade });
+    check('v1.0.7 Webapp listener answers /api/status with auth_required and nous during upgrade health check', webappProbe.result?.ok === true, webappProbe.result);
     const webappStatus = containerImage(stopped.id);
     check('v1.0.7 Webapp config keeps container stopped and on the new digest', webappStatus.imageId === newImgId && webappStatus.status !== 'running');
     try {
-      const inspect = JSON.parse(run('docker', ['inspect', containerName(stopped.id)]))[0] as { Config: { ExposedPorts?: Record<string, unknown> } };
-      check('v1.0.7 Webapp listener port 9120 is configured', Boolean(inspect.Config.ExposedPorts?.['9120/tcp']), inspect.Config.ExposedPorts ?? {});
+      const inspect = JSON.parse(run('docker', ['inspect', containerName(stopped.id)]))[0] as {
+        Config: { ExposedPorts?: Record<string, unknown> };
+        HostConfig: { PortBindings?: Record<string, Array<{ HostIp?: string; HostPort?: string }>> };
+      };
+      const binding = inspect.HostConfig.PortBindings?.['9120/tcp']?.[0];
+      check('v1.0.7 Webapp listener port 9120 is configured and published on host loopback 25123',
+        Boolean(inspect.Config.ExposedPorts?.['9120/tcp']) && binding?.HostIp === '127.0.0.1' && binding?.HostPort === String(webappPort),
+        { exposed: inspect.Config.ExposedPorts ?? {}, binding: binding ?? null });
     } catch (e) {
-      check('v1.0.7 Webapp listener port 9120 is configured', false, String(e).slice(0, 200));
+      check('v1.0.7 Webapp listener port 9120 is configured and published on host loopback 25123', false, String(e).slice(0, 200));
     }
 
     // 11. Fresh provisioning with the approved v1.0.7 digest (the post-activation new-instance path)
@@ -450,9 +542,10 @@ async function main(): Promise<void> {
       prisma, runtime, image: NEW_IMAGE, production: false, logger, masterKey: MASTER_KEY,
       diskQuota: 'off', egressPolicy: 'off', runtimeConfig, pollIntervalMs: 1000,
     });
+    const freshStartedAt = Date.now();
     const fresh = await freshService.provision({ tenantId: tenant.id, planId: plan.id, name: 'staging-fresh-v1.0.7', idempotencyKey: newId() });
     created.push(fresh.id);
-    check('fresh v1.0.7 provisioning reaches ACTIVE with the default health timeout', fresh.status === 'ACTIVE', { status: fresh.status, reason: fresh.statusReason });
+    check('fresh v1.0.7 provisioning reaches ACTIVE with the default health timeout', fresh.status === 'ACTIVE', { status: fresh.status, reason: fresh.statusReason, elapsedMs: Date.now() - freshStartedAt });
     const freshRow = await prisma.instance.findUniqueOrThrow({ where: { id: fresh.id } });
     check('fresh v1.0.7 instance stores the approved image and runs 1.0.7', freshRow.image === NEW_IMAGE && containerImage(fresh.id).imageId === newImgId && (await apiHealth(fresh.id)).version === '1.0.7', { image: freshRow.image, imageId: containerImage(fresh.id).imageId });
     check('fresh v1.0.7 BYOK/mock inference works', (await apiChat(fresh.id, 'Fresh v1.0.7 instance check')).content.includes('STAGING_BYOK_OK'));

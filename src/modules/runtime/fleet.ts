@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import { RuntimeUnavailableError } from '../../shared/errors.js';
+import { RuntimeAgentOutdatedError, RuntimeUnavailableError } from '../../shared/errors.js';
 import { readHostUsage, type HostUsage } from '../admin/host-usage.js';
 import { readBackupMetadata } from '../instances/backup-metadata.js';
 import { storageAdmissionBudget, validStorageMeasurement } from '../instances/capacity.js';
@@ -34,6 +34,7 @@ type Entry = {
   ready: () => Promise<HostUsage | null>;
   lastSeenAt: number;
   host: HostUsage | null;
+  unavailableReason: 'node_offline' | 'agent_outdated' | null;
 };
 export type NodeCapacity = Pick<ResourceLimits, 'cpuMillis' | 'memoryMb' | 'storageMb'>;
 export type PlacementNode = NodeCapacity & {
@@ -79,7 +80,7 @@ export class RuntimeFleet implements RuntimeManager {
       });
       if (row.region !== cfg.region) throw new Error('Runtime node region differs from the database');
       entries.set(row.id, {
-        id: row.id, config: cfg, client, runtime: client ?? o.local, lastSeenAt: 0, host: null,
+        id: row.id, config: cfg, client, runtime: client ?? o.local, lastSeenAt: 0, host: null, unavailableReason: null,
         ready: client ? () => client.ready() : async () => {
           await Promise.race([
             o.ping(),
@@ -104,7 +105,11 @@ export class RuntimeFleet implements RuntimeManager {
         try {
           entry.host = await entry.ready();
           entry.lastSeenAt = Date.now();
-        } catch { entry.lastSeenAt = 0; }
+          entry.unavailableReason = null;
+        } catch (e) {
+          entry.lastSeenAt = 0;
+          entry.unavailableReason = e instanceof RuntimeAgentOutdatedError ? 'agent_outdated' : 'node_offline';
+        }
       }));
       const remote = [...this.entries.values()].filter((entry) => entry.client && this.online(entry));
       if (remote.length) {
@@ -140,9 +145,14 @@ export class RuntimeFleet implements RuntimeManager {
     }
     return nodes;
   }
-  nodeStatus(id: string) {
+  nodeStatus(id: string): { online: boolean; host: HostUsage | null; reason: 'node_offline' | 'agent_outdated' | null } {
     const entry = this.entries.get(id);
-    return { online: entry ? this.online(entry) : false, host: entry?.host ?? null };
+    const online = entry ? this.online(entry) : false;
+    return {
+      online,
+      host: entry?.host ?? null,
+      reason: online ? null : (entry?.unavailableReason ?? 'node_offline'),
+    };
   }
   runtimeForNode(id: string): RuntimeManager {
     const entry = this.entries.get(id);

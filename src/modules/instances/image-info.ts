@@ -23,12 +23,29 @@ export interface ImageInfo {
   webMobileSupported: boolean;
   /** Whether the approved stable image is in MOBILE_ACCESS_IMAGES. */
   stableWebMobileSupported: boolean;
+  /** Whether an operator can request an upgrade now (not current/busy and the runtime node/agent is eligible). */
+  upgradeEligible: boolean;
+  /** Machine-readable reason when upgradeEligible is false; null otherwise. */
+  upgradeBlockedReason: string | null;
 }
 
 export interface ImageInfoConfig {
   stableImage: string;
   stableLabel: string;
   mobileAccessImages: readonly string[];
+  /** Runtime node readiness used to exclude offline nodes and outdated runtime agents from upgrade eligibility. */
+  nodeEligibility?: (nodeId: string) => { eligible: boolean; reason: string | null };
+}
+
+/** Maps a fleet node status to upgrade eligibility; offline nodes and outdated agents are never eligible. */
+export function nodeUpgradeEligibilityFor(
+  nodeStatus: (nodeId: string) => { online: boolean; reason?: 'node_offline' | 'agent_outdated' | null } | undefined,
+  nodeId: string,
+): { eligible: boolean; reason: string | null } {
+  const status = nodeStatus(nodeId);
+  if (!status) return { eligible: false, reason: 'node_offline' };
+  if (status.online) return { eligible: true, reason: null };
+  return { eligible: false, reason: status.reason === 'agent_outdated' ? 'runtime_agent_outdated' : 'node_offline' };
 }
 
 /** A short, public label for an image reference; never exposes a full credential or host path. */
@@ -44,7 +61,7 @@ export function isImageUpgradeActive(status: ImageUpgradeStatus | null | undefin
 }
 
 export function imageInfoFor(
-  instance: Pick<Instance, 'image'>,
+  instance: Pick<Instance, 'image' | 'nodeId'>,
   latest: Pick<ImageUpgrade, 'id' | 'status' | 'toImage' | 'fromImage' | 'errorCode'> | null | undefined,
   cfg: ImageInfoConfig,
 ): ImageInfo {
@@ -71,6 +88,19 @@ export function imageInfoFor(
   } else {
     status = 'update_available';
   }
+  const node = cfg.nodeEligibility?.(instance.nodeId);
+  let upgradeEligible = true;
+  let upgradeBlockedReason: string | null = null;
+  if (status === 'up_to_date') {
+    upgradeEligible = false;
+    upgradeBlockedReason = 'image_up_to_date';
+  } else if (status === 'updating') {
+    upgradeEligible = false;
+    upgradeBlockedReason = 'upgrade_in_progress';
+  } else if (node && !node.eligible) {
+    upgradeEligible = false;
+    upgradeBlockedReason = node.reason ?? 'node_offline';
+  }
   return {
     currentImage: instance.image,
     currentLabel: imageLabel(instance.image, cfg.stableImage, cfg.stableLabel),
@@ -82,13 +112,15 @@ export function imageInfoFor(
     errorCode,
     webMobileSupported: supported.has(instance.image),
     stableWebMobileSupported: supported.has(cfg.stableImage),
+    upgradeEligible,
+    upgradeBlockedReason,
   };
 }
 
 /** Loads the newest upgrade row per instance (and the newest active row when present) for list views. */
 export async function loadImageInfos(
   prisma: PrismaClient,
-  instances: Array<Pick<Instance, 'id' | 'image'>>,
+  instances: Array<Pick<Instance, 'id' | 'image' | 'nodeId'>>,
   cfg: ImageInfoConfig,
 ): Promise<Map<string, ImageInfo>> {
   const result = new Map<string, ImageInfo>();

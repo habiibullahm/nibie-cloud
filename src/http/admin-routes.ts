@@ -16,7 +16,7 @@ import { hasStock, totalLoad } from '../modules/instances/capacity.js';
 import type { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
 import type { ImageUpgradeService } from '../modules/instances/image-upgrade-service.js';
-import { imageInfoFor, loadImageInfos, type ImageInfoConfig } from '../modules/instances/image-info.js';
+import { imageInfoFor, loadImageInfos, nodeUpgradeEligibilityFor, type ImageInfoConfig } from '../modules/instances/image-info.js';
 import { trialDataUntil } from '../modules/instances/free-trial.js';
 import { inviteWaitlistEntry } from '../modules/waitlist/waitlist-inviter.js';
 import { readHostUsage } from '../modules/admin/host-usage.js';
@@ -149,6 +149,9 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
     stableImage: config.stableImage ?? config.hermesImage,
     stableLabel: config.stableImageLabel ?? config.hermesImage,
     mobileAccessImages: config.mobileAccess?.images ?? [],
+    ...(deps.admin.fleet
+      ? { nodeEligibility: (nodeId: string) => nodeUpgradeEligibilityFor((id) => deps.admin.fleet!.nodeStatus(id), nodeId) }
+      : {}),
   };
 
   // Cache sign-ins to skip repeat database lookups. Throttle denial audits per account in this process.
@@ -535,7 +538,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         ...(cursor ? { cursor: { id: uuid.parse(cursor) }, skip: 1 } : {}),
         select: {
           id: true, name: true, status: true, statusReason: true, createdAt: true, updatedAt: true,
-          image: true, diskUsedBytes: true, diskLevel: true, recoveryAttempts: true, trialEndsAt: true,
+          image: true, nodeId: true, diskUsedBytes: true, diskLevel: true, recoveryAttempts: true, trialEndsAt: true,
           trialNotices: { orderBy: { sentAt: 'asc' }, select: { kind: true, sentAt: true } },
           tenant: { select: { id: true, members: { select: { user: { select: { email: true } } } } } },
           plan: { select: { slug: true } },
@@ -543,7 +546,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       const page = rows.slice(0, limit);
-      const infos = await loadImageInfos(prisma, page.map((i) => ({ id: i.id, image: i.image })), imageConfig);
+      const infos = await loadImageInfos(prisma, page.map((i) => ({ id: i.id, image: i.image, nodeId: i.nodeId })), imageConfig);
       return {
         instances: page.map((i) => ({
           id: i.id, name: i.name, status: i.status, statusReason: i.statusReason,
@@ -562,7 +565,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       const instance = await prisma.instance.findFirst({
         where: { id, deletedAt: null },
         select: {
-          id: true, name: true, status: true, statusReason: true, image: true, hostPort: true,
+          id: true, name: true, status: true, statusReason: true, image: true, nodeId: true, hostPort: true,
           createdAt: true, updatedAt: true, lastHealthAt: true, diskUsedBytes: true, diskLevel: true,
           consecutiveFailures: true, recoveryAttempts: true, nextRecoveryAt: true,
           configRevision: true, appliedRevision: true, trialEndsAt: true,

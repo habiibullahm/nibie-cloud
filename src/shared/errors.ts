@@ -47,6 +47,13 @@ export class RuntimeUnavailableError extends AppError {
   }
 }
 
+/** The runtime agent answered the ready handshake with an unsupported protocol version. */
+export class RuntimeAgentOutdatedError extends RuntimeUnavailableError {
+  constructor() {
+    super('Runtime agent is outdated');
+  }
+}
+
 /** An existing tenant volume has no disk quota while quotas are enforced; it must never run unbounded. */
 export class VolumeQuotaMissingError extends AppError {
   constructor(message = 'Tenant volume has no disk quota') {

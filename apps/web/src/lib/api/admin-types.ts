@@ -73,6 +73,10 @@ export interface AdminImageInfo {
   errorCode: string | null
   webMobileSupported: boolean
   stableWebMobileSupported: boolean
+  /** Whether an operator can request an upgrade now; absent on an older backend. */
+  upgradeEligible?: boolean
+  /** Machine-readable reason when upgradeEligible is false; absent on an older backend. */
+  upgradeBlockedReason?: string | null
 }
 
 export interface AdminImageUpgrade {

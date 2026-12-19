@@ -13,6 +13,10 @@ import { newLease, startHeartbeat, type Lease } from './lease.js';
 import { markApplied, runtimeSpec } from './runtime-apply.js';
 
 const LABEL_MAX = 40;
+const DEFAULT_UPGRADE_HEALTH_TIMEOUT_MS = 600_000;
+const DEFAULT_ROLLBACK_HEALTH_TIMEOUT_MS = 360_000;
+const DEFAULT_MAX_OPERATION_MS = 25 * 60_000;
+const DEFAULT_MAX_ACTIVE_UPGRADES = 2;
 
 export interface ImageUpgradeAudit {
   record(input: {
@@ -39,6 +43,10 @@ export interface ImageUpgradeServiceDeps {
   egressPolicy: EgressPolicyMode;
   runtimeConfig: RuntimeConfigLoader;
   mobileAccessImages?: readonly string[];
+  /** Node/agent eligibility; offline nodes and outdated runtime agents are excluded from upgrades. */
+  nodeEligibility?: (nodeId: string) => { eligible: boolean; reason: string | null };
+  /** Maximum active upgrade/rollback rows across the deployment (default 2 for the initial rollout). */
+  maxActiveUpgrades?: number;
   /**
    * Fail closed when the node cannot hold the temporary pre-upgrade archive. `reservedMb` is the
    * storage already reserved by other active/retained upgrade backups (worst case plan storage each).
@@ -48,7 +56,10 @@ export interface ImageUpgradeServiceDeps {
   verifyFunctional?: (instance: Instance) => Promise<void>;
   now?: () => Date;
   pollIntervalMs?: number;
+  /** Timeout for the new image to become ready (default 600 s; upgrade-specific). */
   healthTimeoutMs?: number;
+  /** Bounded timeout for restoring/starting the previous image during rollback (default 360 s). */
+  rollbackHealthTimeoutMs?: number;
   leaseTtlMs?: number;
   maxOperationMs?: number;
   /** Days a pre-upgrade backup volume is kept after a terminal upgrade; pruned by maintenance. Default 7. */
@@ -103,8 +114,10 @@ function failureCode(e: unknown, phase: 'preflight' | 'backup' | 'recreate' | 'v
 export class ImageUpgradeService {
   private readonly pollIntervalMs: number;
   private readonly healthTimeoutMs: number;
+  private readonly rollbackHealthTimeoutMs: number;
   private readonly leaseTtlMs: number;
   private readonly maxOperationMs: number;
+  private readonly maxActiveUpgrades: number;
   private readonly backupRetentionDays: number;
   private readonly now: () => Date;
 
@@ -112,11 +125,18 @@ export class ImageUpgradeService {
     assertPinnedImage(d.approvedImage, { production: d.production });
     if (!d.approvedImageLabel || d.approvedImageLabel.length > LABEL_MAX) throw new ValidationError('Invalid approved image label');
     this.pollIntervalMs = d.pollIntervalMs ?? 500;
-    // First start of a new Hermes image can take up to ~4 minutes (bundled plugin discovery/updates
-    // observed on the official v1.0.7 image); 120s was too close and aborted healthy upgrades.
-    this.healthTimeoutMs = d.healthTimeoutMs ?? 360_000;
+    // First start of v1.0.7 on a volume was observed up to ~5m50s under local staging load (bundled
+    // plugin discovery/updates). The upgrade-specific target timeout is 600 s; provisioning/reconcile
+    // keep the shorter 360 s budget, and rollback stays bounded at 360 s.
+    this.healthTimeoutMs = d.healthTimeoutMs ?? DEFAULT_UPGRADE_HEALTH_TIMEOUT_MS;
+    this.rollbackHealthTimeoutMs = d.rollbackHealthTimeoutMs ?? DEFAULT_ROLLBACK_HEALTH_TIMEOUT_MS;
+    if (!Number.isInteger(this.healthTimeoutMs) || this.healthTimeoutMs < 1 || !Number.isInteger(this.rollbackHealthTimeoutMs) || this.rollbackHealthTimeoutMs < 1) {
+      throw new ValidationError('Invalid image upgrade health timeout');
+    }
     this.leaseTtlMs = d.leaseTtlMs ?? 60_000;
-    this.maxOperationMs = d.maxOperationMs ?? 15 * 60_000;
+    this.maxOperationMs = d.maxOperationMs ?? DEFAULT_MAX_OPERATION_MS;
+    this.maxActiveUpgrades = d.maxActiveUpgrades ?? DEFAULT_MAX_ACTIVE_UPGRADES;
+    if (!Number.isInteger(this.maxActiveUpgrades) || this.maxActiveUpgrades < 1) throw new ValidationError('Invalid max active image upgrades');
     this.backupRetentionDays = d.backupRetentionDays ?? 7;
     if (!Number.isInteger(this.backupRetentionDays) || this.backupRetentionDays < 1) throw new ValidationError('Invalid backup retention days');
     this.now = d.now ?? (() => new Date());
@@ -131,14 +151,15 @@ export class ImageUpgradeService {
       stableImage: this.d.approvedImage,
       stableLabel: this.d.approvedImageLabel,
       mobileAccessImages: this.d.mobileAccessImages ?? [],
+      ...(this.d.nodeEligibility ? { nodeEligibility: this.d.nodeEligibility } : {}),
     };
   }
 
-  async infos(instances: Array<Pick<Instance, 'id' | 'image'>>): Promise<Map<string, ImageInfo>> {
+  async infos(instances: Array<Pick<Instance, 'id' | 'image' | 'nodeId'>>): Promise<Map<string, ImageInfo>> {
     return loadImageInfos(this.d.prisma, instances, this.imageConfig());
   }
 
-  async info(instance: Pick<Instance, 'id' | 'image'>): Promise<ImageInfo> {
+  async info(instance: Pick<Instance, 'id' | 'image' | 'nodeId'>): Promise<ImageInfo> {
     return (await this.infos([instance])).get(instance.id)!;
   }
 
@@ -201,6 +222,8 @@ export class ImageUpgradeService {
       // storage for every active or retained upgrade backup on the node.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('image-upgrade-capacity'))`;
       await this.assertCapacity(tx, inst, inst.plan);
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('image-upgrade-concurrency'))`;
+      await this.assertConcurrencyLimit(tx);
       const upgrade = await tx.imageUpgrade.create({
         data: {
           instanceId: inst.id, tenantId: inst.tenantId, fromImage: fresh.image, toImage: target,
@@ -256,6 +279,8 @@ export class ImageUpgradeService {
         if (active.id === upgrade.id && active.status === 'ROLLING_BACK') return { upgrade: active, created: false };
         throw new ConflictError('Another Hermes image upgrade is already in progress', 'image_upgrade_in_progress');
       }
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('image-upgrade-concurrency'))`;
+      await this.assertConcurrencyLimit(tx);
       const row = await tx.imageUpgrade.update({ where: { id: upgrade.id }, data: { status: 'ROLLING_BACK', errorCode: null, errorMessage: null } });
       await tx.instanceEvent.create({ data: { instanceId: inst.id, type: 'image.upgrade.rollback_requested', message: `Hermes image rollback requested to ${this.label(upgrade.fromImage)}` } });
       return { upgrade: row, created: true };
@@ -442,7 +467,7 @@ export class ImageUpgradeService {
       try {
         if (fromStatus !== 'STOPPED') {
           await this.d.runtime.start(inst.id);
-          await this.waitHealthy(inst.id);
+          await this.waitHealthy(inst.id, this.rollbackHealthTimeoutMs);
         }
       } catch {
         finalStatus = 'DEGRADED';
@@ -471,7 +496,7 @@ export class ImageUpgradeService {
       try {
         if (fromStatus !== 'STOPPED' && insp.state !== 'running') {
           await this.d.runtime.start(inst.id);
-          await this.waitHealthy(inst.id);
+          await this.waitHealthy(inst.id, this.rollbackHealthTimeoutMs);
         }
         if (fromStatus === 'STOPPED') await this.d.runtime.stop(inst.id).catch(() => undefined);
         await transition(this.d.prisma, {
@@ -578,7 +603,7 @@ export class ImageUpgradeService {
         // Backup failed after the container was stopped: bring the original container back and prove it is healthy
         // before returning the instance to its previous running state.
         await this.d.runtime.start(inst.id);
-        await this.waitHealthy(inst.id);
+        await this.waitHealthy(inst.id, this.rollbackHealthTimeoutMs);
         const insp = await this.d.runtime.inspect(inst.id);
         if (insp.state !== 'running' || (insp.image !== null && insp.image !== upgrade.fromImage)) throw new Error('Recovery verification failed');
       } catch {
@@ -633,7 +658,7 @@ export class ImageUpgradeService {
       await this.d.runtime.assertVolumeQuota(inst.id, this.d.diskQuota);
       await this.d.runtime.assertNetworkPolicy(inst.id, this.d.egressPolicy);
       await this.d.runtime.start(inst.id);
-      await this.waitHealthy(inst.id);
+      await this.waitHealthy(inst.id, this.rollbackHealthTimeoutMs);
       const insp = await this.d.runtime.inspect(inst.id);
       if ((insp.image !== null && insp.image !== upgrade.fromImage) || insp.state !== 'running') throw new Error('Rollback image verification failed');
       if (targetStatus === 'STOPPED') await this.d.runtime.stop(inst.id);
@@ -693,6 +718,15 @@ export class ImageUpgradeService {
     opts: { skipCapacity?: boolean; excludeUpgradeId?: string } = {},
   ): Promise<void> {
     assertPinnedImage(targetImage, { production: this.d.production });
+    const node = this.d.nodeEligibility?.(inst.nodeId);
+    if (node && !node.eligible) {
+      throw new ConflictError(
+        node.reason === 'runtime_agent_outdated'
+          ? 'Runtime agent on the instance node is outdated'
+          : 'Runtime node for this instance is offline',
+        'runtime_unavailable',
+      );
+    }
     const available = await this.d.runtime.imageAvailable(inst.id, targetImage);
     if (!available) throw new AppError('The approved Hermes image is not available on the instance node', 409, 'image_unavailable');
     const mobile = await this.d.prisma.mobileAccess.findUnique({ where: { instanceId: inst.id }, select: { status: true } });
@@ -752,6 +786,16 @@ export class ImageUpgradeService {
     if (!result.ok) throw new AppError('The node cannot hold the temporary pre-upgrade backup', 409, 'capacity_full');
   }
 
+  private async assertConcurrencyLimit(tx: Prisma.TransactionClient): Promise<void> {
+    const active = await tx.imageUpgrade.count({ where: { status: { in: [...ACTIVE_IMAGE_UPGRADE_STATUSES] } } });
+    if (active >= this.maxActiveUpgrades) {
+      throw new ConflictError(
+        `At most ${this.maxActiveUpgrades} Hermes image upgrades can be active at once`,
+        'image_upgrade_concurrency_limit',
+      );
+    }
+  }
+
   private specDeps() {
     return {
       masterKey: this.d.masterKey, diskQuota: this.d.diskQuota, egressPolicy: this.d.egressPolicy,
@@ -783,8 +827,8 @@ export class ImageUpgradeService {
     }
   }
 
-  private async waitHealthy(instanceId: string): Promise<void> {
-    const end = Date.now() + this.healthTimeoutMs;
+  private async waitHealthy(instanceId: string, timeoutMs = this.healthTimeoutMs): Promise<void> {
+    const end = Date.now() + timeoutMs;
     for (;;) {
       const health = await this.d.runtime.checkHealth(instanceId, this.apiKey(instanceId));
       if (health.ok) return;

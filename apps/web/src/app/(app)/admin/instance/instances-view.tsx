@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useAdminInstances, useBatchUpgradeImages } from "@/hooks/use-admin"
-import { formatBytesId, formatDateTimeId, imageStatusId, instanceStatusId } from "@/lib/admin-format"
+import { formatBytesId, formatDateTimeId, imageStatusId, imageUpgradeBlockedReasonId, instanceStatusId } from "@/lib/admin-format"
 import { BACKEND_STATUSES, type BackendStatus } from "@/lib/api/types"
 
 const ALL = "semua"
@@ -37,9 +37,15 @@ export function AdminInstancesView() {
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
   const rows = instances.data?.items ?? []
-  const outdated = rows.filter((i) => i.imageInfo?.status === "update_available" || i.imageInfo?.status === "update_failed")
+  const outdated = rows.filter(
+    (i) =>
+      (i.imageInfo?.status === "update_available" || i.imageInfo?.status === "update_failed") &&
+      i.imageInfo?.upgradeEligible !== false
+  )
 
   function toggle(id: string) {
+    const row = rows.find((i) => i.id === id)
+    if (!row || row.imageInfo?.upgradeEligible === false) return
     setSelected((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -140,7 +146,7 @@ export function AdminInstancesView() {
               <TableCell>
                 <Checkbox
                   checked={selected.has(i.id)}
-                  disabled={busy || info?.status === "up_to_date"}
+                  disabled={busy || info?.status === "up_to_date" || info?.upgradeEligible === false}
                   onCheckedChange={() => toggle(i.id)}
                   aria-label={`Pilih ${i.name}`}
                 />
@@ -158,6 +164,11 @@ export function AdminInstancesView() {
                 <div className="grid gap-1">
                   <span className="type-mono">{info?.currentLabel ?? formatImage(i.image)}</span>
                   <span className="type-label text-muted-foreground">{info ? imageStatusId(info.status) : "-"}</span>
+                  {info?.upgradeEligible === false && info.status !== "up_to_date" && info.upgradeBlockedReason ? (
+                    <span className="type-label text-muted-foreground">
+                      {imageUpgradeBlockedReasonId(info.upgradeBlockedReason)}
+                    </span>
+                  ) : null}
                 </div>
               </TableCell>
               <TableCell className="type-label">

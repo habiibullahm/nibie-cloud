@@ -436,4 +436,40 @@ describe('managed Hermes image upgrades', () => {
     expect(row).toMatchObject({ image: NEW_IMAGE, status: 'STOPPED', hostPort: null });
     expect((await runtime.inspect(inst.id)).state).toBe('created');
   });
+
+  it('enforces the rollout concurrency limit before creating a third active upgrade', async () => {
+    const runtime = new FakeRuntime();
+    const a = await makeInstance(runtime);
+    const service = baseService(runtime);
+    const b = await service.provision({ tenantId: s.tenant.id, planId: s.plan.id, name: 'agent-2', idempotencyKey: key() });
+    const c = await service.provision({ tenantId: s.tenant.id, planId: s.plan.id, name: 'agent-3', idempotencyKey: key() });
+    const svc = upgrades(runtime, { maxActiveUpgrades: 2 });
+    const queue = new StubQueue();
+    const commands = new ImageUpgradeCommands({ service: svc, queue, logger: silentLogger });
+    const first = await commands.request({ instanceId: a.id, actorEmail: 'ops@nibie.app', reason: 'rollout one' });
+    const second = await commands.request({ instanceId: b.id, actorEmail: 'ops@nibie.app', reason: 'rollout two' });
+    expect(first.upgrade.status).toBe('PENDING');
+    expect(second.upgrade.status).toBe('PENDING');
+    await expect(commands.request({ instanceId: c.id, actorEmail: 'ops@nibie.app', reason: 'rollout three' }))
+      .rejects.toMatchObject({ code: 'image_upgrade_concurrency_limit' });
+    const duplicate = await commands.request({ instanceId: a.id, actorEmail: 'ops@nibie.app', reason: 'rollout one' });
+    expect(duplicate).toMatchObject({ created: false, upgrade: { id: first.upgrade.id } });
+    expect(await prisma.imageUpgrade.count({ where: { status: 'PENDING' } })).toBe(2);
+    expect(queue.jobs).toHaveLength(2);
+  });
+
+  it('excludes instances on offline nodes or with outdated runtime agents from upgrade eligibility and requests', async () => {
+    const runtime = new FakeRuntime();
+    const created = await makeInstance(runtime);
+    const inst = await prisma.instance.findUniqueOrThrow({ where: { id: created.id } });
+    for (const reason of ['node_offline', 'runtime_agent_outdated'] as const) {
+      const svc = upgrades(runtime, { nodeEligibility: () => ({ eligible: false, reason }) });
+      const info = await svc.info(inst);
+      expect(info).toMatchObject({ upgradeEligible: false, upgradeBlockedReason: reason });
+      await expect(svc.request({ instanceId: inst.id, actorEmail: 'ops@nibie.app', reason: 'ineligible node' }))
+        .rejects.toMatchObject({ code: 'runtime_unavailable' });
+    }
+    expect(await prisma.imageUpgrade.count()).toBe(0);
+    expect(runtime.recreated).toEqual([]);
+  });
 });

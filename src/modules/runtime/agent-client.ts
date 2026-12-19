@@ -1,6 +1,6 @@
 import { Agent, request } from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
-import { ImageBackupError, ImageRestoreError, NetworkPolicyMissingError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
+import { ImageBackupError, ImageRestoreError, NetworkPolicyMissingError, RuntimeAgentOutdatedError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
 import type { HostUsage } from '../admin/host-usage.js';
 import type { readBackupMetadata } from '../instances/backup-metadata.js';
 import { AGENT_API, AGENT_VERSION, type AgentCall, type QuotaList } from './agent-protocol.js';
@@ -58,7 +58,8 @@ export class RuntimeAgentClient implements RuntimeManager {
 
   async ready(): Promise<HostUsage | null> {
     const result = await this.call<{ name: string; version: number; host: HostUsage | null }>({ op: 'ready' }, 2_500);
-    if (result.name !== this.name || result.version !== AGENT_VERSION) throw new RuntimeUnavailableError();
+    if (result.name !== this.name) throw new RuntimeUnavailableError();
+    if (result.version !== AGENT_VERSION) throw new RuntimeAgentOutdatedError();
     return result.host;
   }
   close() { this.agent.destroy(); }

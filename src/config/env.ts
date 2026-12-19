@@ -64,6 +64,8 @@ const schema = z.object({
   HERMES_STABLE_IMAGE_LABEL: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(40).optional()),
   /** Days the temporary pre-upgrade backup volume is kept after a terminal upgrade (default 7). */
   IMAGE_UPGRADE_BACKUP_RETENTION_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(3650).default(7)),
+  /** Maximum managed image upgrades/rollbacks active at once across the deployment (default 2). */
+  IMAGE_UPGRADE_MAX_ACTIVE: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(50).default(2)),
   ADMIN_TOKEN: z.string().min(24),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DOCKER_SOCKET_PATH: z.string().default('/var/run/docker.sock'),
@@ -359,6 +361,8 @@ export interface Config {
   stableImageLabel?: string;
   /** Days a pre-upgrade backup volume is retained for rollback (default 7). */
   imageUpgradeBackupRetentionDays?: number;
+  /** Maximum active managed image upgrades/rollbacks (default 2). */
+  imageUpgradeMaxActive?: number;
   port: number;
   adminToken: string;
   dockerSocketPath: string;
@@ -449,6 +453,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     stableImage,
     stableImageLabel,
     imageUpgradeBackupRetentionDays: e.IMAGE_UPGRADE_BACKUP_RETENTION_DAYS,
+    imageUpgradeMaxActive: e.IMAGE_UPGRADE_MAX_ACTIVE,
     port: e.PORT,
     adminToken: e.ADMIN_TOKEN,
     dockerSocketPath: e.DOCKER_SOCKET_PATH,

@@ -11,6 +11,7 @@ import { DiskMonitor } from './modules/instances/disk-monitor.js';
 import { InstanceCommands } from './modules/instances/instance-commands.js';
 import { ImageUpgradeService } from './modules/instances/image-upgrade-service.js';
 import { ImageUpgradeCommands } from './modules/instances/image-upgrade-commands.js';
+import { nodeUpgradeEligibilityFor } from './modules/instances/image-info.js';
 import { readHostUsage } from './modules/admin/host-usage.js';
 import { cheapestOffer, TrialTick } from './modules/instances/trial-tick.js';
 import { LogService } from './modules/integrations/log-service.js';
@@ -118,6 +119,10 @@ const imageUpgrades = new ImageUpgradeService({
   masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers,
   diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig,
   mobileAccessImages: config.mobileAccess?.images ?? [],
+  nodeEligibility: (nodeId: string) => fleet
+    ? nodeUpgradeEligibilityFor((id) => fleet.nodeStatus(id), nodeId)
+    : { eligible: true, reason: null },
+  maxActiveUpgrades: config.imageUpgradeMaxActive,
   backupRetentionDays: config.imageUpgradeBackupRetentionDays,
   capacityCheck: upgradeCapacityCheck, audit: auditService,
 });

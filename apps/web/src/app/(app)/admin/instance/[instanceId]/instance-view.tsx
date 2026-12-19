@@ -28,6 +28,7 @@ import {
   formatBytesId,
   formatDateTimeId,
   imageStatusId,
+  imageUpgradeBlockedReasonId,
   imageUpgradeStatusId,
   instanceStatusId,
   integrationStatusId,
@@ -130,6 +131,14 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
               { k: "Versi saat ini", v: <span className="type-mono break-all">{info?.currentLabel ?? imageShort(i.image)}</span> },
               { k: "Versi stabil tersedia", v: <span className="type-mono break-all">{info?.stableLabel ?? "-"}</span> },
               { k: "Status pembaruan", v: info ? imageStatusId(info.status) : "-" },
+              {
+                k: "Kelayakan upgrade",
+                v: info
+                  ? info.upgradeEligible === false && info.upgradeBlockedReason
+                    ? imageUpgradeBlockedReasonId(info.upgradeBlockedReason)
+                    : "Siap"
+                  : "-",
+              },
               { k: "Web & Mobile Access", v: info ? (info.webMobileSupported ? "Didukung" : "Tidak didukung versi ini") : "-" },
               ...(info?.errorCode ? [{ k: "Kode kegagalan", v: <span className="type-mono">{info.errorCode}</span> }] : []),
               ...(latest?.errorMessage ? [{ k: "Detail kegagalan", v: latest.errorMessage }] : []),
@@ -140,7 +149,7 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
             <Button
               type="button"
               variant="outline"
-              disabled={activeUpgrade || upgrade.isPending || info?.status === "up_to_date" || i.status === "UPGRADING"}
+              disabled={activeUpgrade || upgrade.isPending || info?.status === "up_to_date" || info?.upgradeEligible === false || i.status === "UPGRADING"}
               onClick={() => openDialog("upgrade")}
             >
               {info?.status === "update_failed" || info?.status === "update_available" ? "Upgrade ke versi stabil" : "Upgrade image"}
@@ -355,6 +364,8 @@ function upgradeError(e: unknown): string {
     case "image_upgrade_in_progress": return "Pembaruan lain sedang berjalan untuk instance ini."
     case "image_unavailable": return "Image belum tersedia di node instance. Tarik image terlebih dahulu."
     case "image_incompatible": return "Image target belum diizinkan untuk Web & Mobile Access."
+    case "runtime_unavailable": return "Node runtime offline atau agent runtime belum diperbarui."
+    case "image_upgrade_concurrency_limit": return "Batas pembaruan bersamaan sudah tercapai. Tunggu pembaruan yang berjalan selesai."
     case "capacity_unavailable":
     case "capacity_full": return "Kapasitas node tidak cukup untuk backup pra-upgrade."
     case "backup_missing": return "Belum ada backup pra-upgrade yang terverifikasi untuk rollback."
