@@ -7,6 +7,7 @@ import { stockLeft } from './capacity.js';
 import { dueTrialNotice, trialAction, trialDataUntil, type TrialNoticeKind } from './free-trial.js';
 import type { InstanceCommands } from './instance-commands.js';
 import { recordEvent } from './instance-repo.js';
+import { PRO_PLAN_SLUGS } from '../billing/plan-visibility.js';
 
 const DAY_MS = 86_400_000;
 const BATCH = 200;
@@ -42,9 +43,18 @@ export interface TrialTickSummary { stopped: number; deleted: number; emails: nu
  * The cheapest priced plan that is for sale, as the offer in the trial mails. Read from the database each time, never
  * hard-coded. The first-month price is the monthly price until a first-month promo exists.
  */
-export async function cheapestOffer(prisma: PrismaClient | Prisma.TransactionClient, now: Date): Promise<TrialOffer | null> {
+export async function cheapestOffer(
+  prisma: PrismaClient | Prisma.TransactionClient,
+  now: Date,
+  options: { hideProPlans?: boolean } = {},
+): Promise<TrialOffer | null> {
   const plans = await prisma.plan.findMany({
-    where: { active: true, monthlyPriceIdr: { not: null } }, orderBy: [{ monthlyPriceIdr: 'asc' }, { slug: 'asc' }],
+    where: {
+      active: true,
+      monthlyPriceIdr: { not: null },
+      ...(options.hideProPlans ? { slug: { notIn: [...PRO_PLAN_SLUGS] } } : {}),
+    },
+    orderBy: [{ monthlyPriceIdr: 'asc' }, { slug: 'asc' }],
   });
   for (const p of plans) {
     if ((await stockLeft(prisma, p, now)) === 0) continue;

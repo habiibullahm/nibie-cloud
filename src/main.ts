@@ -177,7 +177,7 @@ const billing = (config.billing || config.localPreviewBilling) && config.dashboa
         : config.localPaymentSimulator ? { webhookToken: config.adminToken } : null,
       commands, mailer, placement,
       dashboardOrigin: config.dashboardOrigin, maxInstancesPerTenant: config.maxInstancesPerTenant, maxTotalInstances: config.maxTotalInstances,
-      paidNodeRegions: config.paidNodeRegions, logger,
+      paidNodeRegions: config.paidNodeRegions, hideProPlans: config.hideProPlans, logger,
       ...(router ? { router } : {}),
       walletEnabled: config.walletEnabled === true,
       walletAutoRenew: config.walletEnabled === true && config.walletAutoRenew === true,
@@ -190,7 +190,7 @@ if (config.freeTrialDays > 0 && !billing) logger.warn('FREE_TRIAL_DAYS is set bu
 const trialTick = billing && !config.localPreviewBilling && config.freeTrialDays > 0
   ? new TrialTick({
       prisma, commands, billing, mailerEnabled: mailer.enabled, retentionDays: config.freeRetentionDays, logger,
-      offer: () => cheapestOffer(prisma, new Date()),
+      offer: () => cheapestOffer(prisma, new Date(), { hideProPlans: config.hideProPlans }),
     })
   : null;
 logger.info({ freeTrialDays: config.freeTrialDays, freeRetentionDays: config.freeRetentionDays, enforced: trialTick !== null }, 'free trial');

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
-import { CREDIT_AMOUNTS_TEXT } from "@/lib/plans"
+import { creditAmountsText, visiblePlans } from "@/lib/plans"
 import { SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
@@ -31,7 +31,7 @@ export default function KebijakanRefundPage() {
             <li>Pembayaran langganan yang sudah berjalan, di luar ketentuan 7 hari di atas.</li>
             <li>Perpanjangan langganan bulanan.</li>
             <li>Isi saldo (top-up) Nibie Cloud; saldo hanya dipakai untuk layanan Nibie Cloud dan tidak dapat ditarik atau dikembalikan.</li>
-            <li>Pemakaian AI lewat NibieRouter, termasuk kredit paket ({CREDIT_AMOUNTS_TEXT}) yang sudah terpakai.</li>
+            <li>Pemakaian AI lewat NibieRouter, termasuk kredit paket ({creditAmountsText(visiblePlans()) || "sesuai paket"}) yang sudah terpakai.</li>
             <li>Akun yang ditutup karena melanggar Syarat Layanan.</li>
           </ul>
         </section>

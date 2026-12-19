@@ -28,7 +28,7 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
             {open ? (
-              <FreeTierCta availableLabel="Daftar sekarang">{docsButton}</FreeTierCta>
+              <FreeTierCta availableLabel="Mulai gratis">{docsButton}</FreeTierCta>
             ) : (
               <>
                 <Button asChild>

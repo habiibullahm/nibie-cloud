@@ -65,6 +65,8 @@ export function makeBilling(
     wallet?: boolean;
     placement?: NodeScheduler;
     paidNodeRegions?: readonly string[];
+    /** HIDE_PRO_PLANS: refuse new purchases onto Pro plans while existing subscriptions still renew. */
+    hideProPlans?: boolean;
     /** Wire the instance activation outbox callback (off by default so older test suites keep their exact mail counts). */
     activationEmail?: boolean;
   } = {},
@@ -91,6 +93,7 @@ export function makeBilling(
       ...(o.router ? { router: o.router } : {}),
       ...(o.placement ? { placement: o.placement } : {}),
       ...(o.paidNodeRegions !== undefined ? { paidNodeRegions: o.paidNodeRegions } : {}),
+      ...(o.hideProPlans !== undefined ? { hideProPlans: o.hideProPlans } : {}),
       walletEnabled: o.wallet ?? false,
     });
   billingRef = billing;

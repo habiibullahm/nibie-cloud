@@ -1,0 +1,74 @@
+{
+  "checkedAt": "2026-12-19T16:53:21.330Z",
+  "base": "https://cloud.nibie.app",
+  "results": [
+    {
+      "label": "harga-desktop",
+      "status": "ok",
+      "proVisible": false,
+      "cta": "/#daftar-tunggu",
+      "starterFree": true,
+      "horizontalOverflow": 0,
+      "consoleErrors": 2,
+      "errors": [
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-CmxjQMc8t0MwyVi7O57zWhN/IFWOhwe00dAncOkQ5gM='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked."
+      ]
+    },
+    {
+      "label": "home-desktop",
+      "status": "ok",
+      "proVisible": false,
+      "cta": "/#daftar-tunggu",
+      "starterFree": true,
+      "waitlistForm": true,
+      "horizontalOverflow": 0,
+      "consoleErrors": 2,
+      "errors": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-5RAqoG8PVoVQzRRYNRyAil/5PR19y3/lVeVfMf3v1rw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ]
+    },
+    {
+      "label": "harga-mobile",
+      "status": "ok",
+      "proVisible": false,
+      "cta": "/#daftar-tunggu",
+      "starterFree": true,
+      "horizontalOverflow": 0,
+      "consoleErrors": 2,
+      "errors": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-7IY695aTITeLjcvMbWEg6z/IMvEIS5lOF/GH3AmDgew='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ]
+    },
+    {
+      "label": "home-mobile",
+      "status": "ok",
+      "proVisible": false,
+      "cta": "/#daftar-tunggu",
+      "starterFree": true,
+      "waitlistForm": true,
+      "horizontalOverflow": 0,
+      "consoleErrors": 2,
+      "errors": [
+        "Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-cngcnQG+nrHYzKWXU6Zy9rOif9nou56v1gWV2fJVrqw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'sha256-/L0WFhfpBOltw414n+WwicNf96WZIJMjIG5RuGzgtVM=' 'sha256-4TdZsNEh0uAfl7k4inwAcICuZXQnUAoATs1yfLPHrSM=' 'sha256-5Nis5SXdsylXQPX8Q8yyQv/uYnYI3/yfEZ3uHrXwMRE=' 'sha256-AAlbWzRaQLoN3S7dgBX3NOMt6hc+MkJS5Kec3XXydAA=' 'sha256-DmJbWGsRgr1hVPESS+eE5PIKRaq8ml4OBez8wZ5DcrA=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-cLdagEy1m4q4xeIouwQO4SC0Rr7LBQ7vVxjZ7CdAJcc=' 'sha256-gZJLo52sJ9ODaVwuGecDll2R9x8f6jen6/g7Dy2B4P8=' 'sha256-m0b49MQ7fVcne4+ZKXwC8gtiW5Uysy7uV1hXvRs4q1Q=' 'sha256-r5ozyqdqUB9EItNiClQu3BDESKxTT2pGwyguWUDHpQk=' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ]
+    },
+    {
+      "label": "dashboard-register",
+      "status": "ok",
+      "proPackageIgnored": true,
+      "hostingPackageShown": true,
+      "signInHeading": true,
+      "horizontalOverflow": 0,
+      "consoleErrors": 3,
+      "errors": [
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+        "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092' violates the following Content Security Policy directive: \"script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked."
+      ]
+    }
+  ]
+}

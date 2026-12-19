@@ -10,11 +10,11 @@ export function ClosingCta() {
         <h2 className="type-h2 max-w-[24ch]">Mulai jalankan agent Hermes-mu hari ini</h2>
         <p className="text-muted-foreground">
           {open
-            ? `${SITE.name} siap dipakai. Daftar, pilih Starter Free atau paket berbayar, lalu buka Hermes di Webapp atau Hermes Mobile.`
-            : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memilih paket atau memulai instance.`}
+            ? `${SITE.name} siap dipakai. Mulai gratis dengan Starter Free 14 hari saat kapasitas tersedia, lalu buka Hermes di Webapp atau Hermes Mobile.`
+            : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memulai instance.`}
         </p>
         {open ? (
-          <FreeTierCta availableLabel="Daftar sekarang" />
+          <FreeTierCta availableLabel="Mulai gratis" />
         ) : (
           <Button asChild>
             <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>

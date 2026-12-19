@@ -22,6 +22,7 @@ import { verifySvixSignature, type SvixHeaders } from './svix.js';
 import { firstMonthEligible, priceFor } from './first-month.js';
 import { getInvoice, issueInvoice, listInvoices, type InvoiceView } from './invoices.js';
 import { InsufficientBalanceError, moveWallet, WalletService } from './wallet.js';
+import { isHiddenProPlan } from './plan-visibility.js';
 
 /** Default how long a hosting QRIS invoice stays payable (6 hours; SumoPod allows up to 24h). */
 export const INVOICE_EXPIRY_MINUTES = 360;
@@ -78,6 +79,8 @@ export interface BillingDeps {
   maxInstancesPerTenant: number;
   /** Whole-server cap (see capacity.ts). Absent or null: no cap. */
   maxTotalInstances?: number | null;
+  /** `HIDE_PRO_PLANS`: refuse new purchases/upgrades/plan changes onto Pro plans. Existing subscriptions still renew. */
+  hideProPlans?: boolean;
   /** Regions where priced plans may be placed and upgraded. Empty or absent: any region. */
   paidNodeRegions?: readonly string[];
   logger: Logger;
@@ -199,6 +202,7 @@ export class BillingService {
         if (existing.intendedName !== i.name || existing.planId !== plan.id) throw new ConflictError('Idempotency-Key was already used with a different request');
         return this.replay(tx, existing, plan, now);
       }
+      if (isHiddenProPlan(plan, this.d.hideProPlans)) throw new PlanNotForSaleError();
       // Starting a new checkout means the customer walked away from any earlier unpaid one: release its slot now,
       // instead of locking them out until the 60 minute invoice expires. If that old invoice is paid after all, the
       // verified payment is still honored (see the "paid after expiry" path), so no money is lost.
@@ -260,6 +264,7 @@ export class BillingService {
       if (this.paidRegions && !this.paidRegions.includes(inst.node.region)) {
         throw new AppError('Paid plans run in Jakarta only', 409, 'region_not_for_paid');
       }
+      if (!(existing && existing.idempotencyKey === i.idempotencyKey) && isHiddenProPlan(plan, this.d.hideProPlans)) throw new PlanNotForSaleError();
       if (existing) {
         if (existing.idempotencyKey === i.idempotencyKey) {
           if (existing.planId !== plan.id) throw new ConflictError('Idempotency-Key was already used with a different request');
@@ -365,6 +370,7 @@ export class BillingService {
       if (!canChangePlan(currentTerms, targetTerms)) {
         throw new AppError('Cannot change to this plan', 409, 'plan_change_not_allowed');
       }
+      if (isHiddenProPlan(target, this.d.hideProPlans)) throw new PlanNotForSaleError();
 
       const openRenewal = await tx.payment.findFirst({
         where: { subscriptionId: sub.id, purpose: 'RENEWAL', status: 'PENDING', expiresAt: { gt: now } },
@@ -1036,7 +1042,7 @@ export class BillingService {
     let offer: TrialOffer | null = null;
     if (info.trialEndsAt) {
       try {
-        offer = await cheapestOffer(tx, this.now());
+        offer = await cheapestOffer(tx, this.now(), { hideProPlans: this.d.hideProPlans });
       } catch (e) {
         this.d.logger.warn({ errName: (e as Error).name }, 'trial offer could not be read for activation email; the mail names no price');
       }

@@ -20,6 +20,7 @@ real tool output win, then CURRENT_STATE, then everything else.
 | [egress-host-notes.md](egress-host-notes.md) | What was and was not verified about the egress ruleset, bridge names and the canary. Its "no tenant traffic yet" notes are superseded by the VPS checks in CURRENT_STATE. |
 | [runbook-egress.md](runbook-egress.md) | Operator runbook: check the rules, add an exception, what to do when the canary or `network_policy_missing` fails. |
 | [runbook-payments.md](runbook-payments.md) | Operator runbook for SumoPod payments: daily check, resending webhooks, what each webhook outcome means, settings that must not change. |
+| [runbook-free-first.md](runbook-free-first.md) | Operator runbook for the reversible Free-first / `HIDE_PRO_PLANS` switch: coordinated backend and Cloudflare activation, verification, mismatch behaviour and rollback. |
 | [runbook-restore.md](runbook-restore.md) | Database backups: what runs when, the daily check, a safe restore test, and restoring the production `hermes` schema (not rehearsed). |
 | [runbook-tenant-restore.md](runbook-tenant-restore.md) | Customer instance data: what the daily volume backup holds, and restoring a deleted instance into a new one (rehearsed 2026-11-21). |
 | [runbook-multi-node.md](runbook-multi-node.md) | Runtime nodes: preparing a remote VPS agent with mTLS, enabling fleet mode, shared Restic retention, and cross-node recovery. |
