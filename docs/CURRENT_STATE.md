@@ -56,8 +56,9 @@ checks, rollout concurrency, node/agent eligibility and deployment/canary prepar
   eligibility), free-first 3/3, admin-api-keys 7/7, admin-api and multi-node-fleet; `image-upgrade-docker.test.ts`
   1/1 and the full 73-file integration regression passed on the merged tree before release-control edits.
   Dashboard `pnpm typecheck`, `pnpm lint`, **324/324 tests**; landing **91/91** (unchanged) and e2e typecheck
-  passed. Remote CI for the pushed head is pending; results recorded in the final docs update. PR head:
-  this commit on `feat/managed-image-upgrade`.
+  passed. CI on code head `55520a1`: `ci` run `50527324171` succeeded (backend, web, landing, docs);
+  `e2e` run `50527324269` succeeded (`t0` passed; `t1`/`t2` skipped on `pull_request`). PR head: final docs
+  update on `feat/managed-image-upgrade` (code head `55520a1`).
 - **Remaining blockers before merge/production.** Founder approval for Gate 1 and Gate 2; Gate 2 stable-image
   activation also changes new provisioning (separate provisioning-image override is not implemented; requires
   explicit founder decision); real production canary checks (production egress policy with v1.0.7 first-start
