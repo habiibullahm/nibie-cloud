@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { FreeTierCta } from "@/components/site/free-tier-cta"
 import { ctaHref, signupOpen, SITE } from "@/lib/site"
 
 export function ClosingCta() {
@@ -12,9 +13,13 @@ export function ClosingCta() {
             ? `${SITE.name} siap dipakai. Daftar, pilih Starter Free atau paket berbayar, lalu buka Hermes di Webapp atau Hermes Mobile.`
             : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memilih paket atau memulai instance.`}
         </p>
-        <Button asChild>
-          <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Daftar sekarang" : "Hubungi kami"}</a>
-        </Button>
+        {open ? (
+          <FreeTierCta availableLabel="Daftar sekarang" />
+        ) : (
+          <Button asChild>
+            <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
+          </Button>
+        )}
       </div>
     </section>
   )

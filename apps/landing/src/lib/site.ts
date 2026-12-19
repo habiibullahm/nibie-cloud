@@ -88,6 +88,33 @@ export function parseBetaSlots(body: unknown): BetaSlots | null {
   return { total, remaining }
 }
 
+/** True only when the public quote is known and exhausted. Unknown/loading keeps the normal CTA. */
+export function isFreeTierFull(slots: BetaSlots | null): boolean {
+  return slots !== null && slots.remaining === 0
+}
+
+export function freeTierCtaLabel(slots: BetaSlots | null, availableLabel: string): string {
+  return isFreeTierFull(slots) ? "Masuk daftar tunggu" : availableLabel
+}
+
+export function freeTierCtaHref(slots: BetaSlots | null, availableHref: string, fullHref: string): string {
+  return isFreeTierFull(slots) ? fullHref : availableHref
+}
+
+export function freeTierNote(slots: BetaSlots | null): string | null {
+  if (!slots) return null
+  if (slots.remaining === 0) {
+    return "Starter Free sedang penuh. Masuk daftar tunggu; admin akan mengirim undangan lewat email saat slot tersedia. Paket berbayar tetap bisa dipilih."
+  }
+  return `Sisa ${slots.remaining} slot Starter Free.`
+}
+
+export function freeTierBadgeText(trial: string | null, slots: BetaSlots | null): string {
+  const base = trial ?? "Webapp + Hermes Mobile"
+  if (!slots) return base
+  return slots.remaining === 0 ? `${base} · Starter Free penuh` : `${base} · sisa ${slots.remaining} slot`
+}
+
 /** Pre-filled email body for an access or onboarding question. */
 export const ACCESS_REQUEST_BODY = [
   "Halo Nibie Cloud,",

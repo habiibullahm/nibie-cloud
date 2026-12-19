@@ -96,8 +96,11 @@ RETURNING n.name;
 
 Verify budgets from the loaded fleet manifest. The public counter uses the same per-node placement
 snapshot as provisioning, bounded by the remaining whole-server safety limit. It is a quote. A write
-must recheck availability under the capacity lock. Registration remains open when the quote is zero.
-Keep the full plan for running trials, paid instances, open purchases and staged recovery copies.
+must recheck availability under the capacity lock. Registration remains open when the quote is zero;
+Starter Free provisioning is refused (`capacity_full`) while the quote is zero or confirmed waitlist
+entries wait for manual approval, while paid plans and checkout are validated independently and hold
+their own `Subscription.reservedNodeId` before payment. Keep the full plan for running trials, paid
+instances, open purchases and staged recovery copies.
 A stopped, expired trial retains its disk. Once a fresh sample covers the stop, its disk is part of
 a pool equal to the larger of 256 MiB per qualifying volume and twice the host volume high-water
 mark, capped by the combined quotas. Upgrades recalculate that pool and reserve the full target.

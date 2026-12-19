@@ -256,6 +256,8 @@ export const ID: Record<string, string> = {
   Region: "Region",
   "No capacity right now": "Kapasitas sedang penuh",
   "All regions are full right now. Try again later.": "Semua region sedang penuh. Coba lagi nanti.",
+  "Nibie Cloud is at capacity right now. For Starter Free, join the waiting list; paid plans remain available when a slot fits.":
+    "Kapasitas server sedang penuh. Untuk Starter Free, masuk daftar tunggu di halaman utama; paket berbayar tetap mengikuti ketersediaan slot.",
   Plan: "Paket",
   "No plan is open for your account": "Belum ada plan yang terbuka untuk akunmu",
   "Every plan is out of stock for your account right now. Try again later or contact support.":

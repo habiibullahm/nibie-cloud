@@ -15,6 +15,7 @@ import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
 import { idempotencyKey } from './operator-routes.js';
 import { stockLeft, totalLoad } from '../modules/instances/capacity.js';
+import { hasActiveInvite, waitingQueueCount } from '../modules/instances/free-beta.js';
 import { markWaitlistRegistered } from '../modules/waitlist/waitlist.js';
 import { registerBillingRoutes } from './billing-routes.js';
 import { registerAiRoutes } from './ai-routes.js';
@@ -75,16 +76,17 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     // Resource limits, plus the monthly price once the operator has set one (null: not for sale, PRD 5.2).
     api.get('/plans', async (req) => {
       // Every active plan is listed for everyone; `available` says whether this account can take it now (the dashboard
-      // shows the others as out of stock). Starter Free has no fixed slot cap: it is subject to trial eligibility and
-      // scheduler headroom. Priced plans are available when checkout is open and their stock is not used up.
-      // POST /instances and checkout enforce the same rules.
+      // shows the others as out of stock). Starter Free has no fixed slot cap: it is subject to trial eligibility,
+      // scheduler headroom and the manual waitlist queue. Priced plans are available when checkout is open, their stock
+      // is not used up and the scheduler can place them. POST /instances and checkout enforce the same rules.
       const paidOpen = config.paidCheckoutOpen || config.localPaymentSimulator === true;
       const rows = await prisma.plan.findMany({
         where: { active: true },
         orderBy: [{ cpuMillis: 'asc' }, { slug: 'asc' }],
       });
       const now = new Date();
-      const { tenantId } = principalOf(req);
+      const principal = principalOf(req);
+      const { tenantId } = principal;
       const { instanceId } = z.object({ instanceId: z.string().uuid().optional() }).parse(req.query);
       const current = instanceId ? await prisma.instance.findFirst({
         where: { id: instanceId, tenantId, status: { notIn: ['DELETED', 'DELETING'] } },
@@ -98,12 +100,15 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         await prisma.instance.count({ where: { tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant
       );
       const reservation = current ? await prisma.subscription.findUnique({ where: { instanceId }, select: { id: true } }) : null;
-      const preview = async (paid: boolean) => {
+      const invite = !current && await hasActiveInvite(prisma, principal.email, now);
+      const queueBlocked = !current && !invite && Boolean(deps.mailer?.enabled) && (await waitingQueueCount(prisma)) > 0;
+      const preview = async (paid: boolean, extra: { waitlistEmail?: string } = {}) => {
         if (instanceId && !current) return () => null;
         if (atLimit) return () => false;
         if (!scheduler) return () => true;
         try {
           const fits = await scheduler.preview(prisma, now, {
+            ...extra,
             ...(paid ? { regions: config.paidNodeRegions } : {}),
             ...(current ? { fixedNodeId: current.nodeId, currentInstanceId: current.id, currentPlan: heldCapacity(current.plan, current, now),
               subscriptionId: reservation?.id } : {}),
@@ -114,16 +119,17 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
           return () => null;
         }
       };
-      const freeFits = await preview(false);
-      const paidFits = config.paidNodeRegions?.length ? await preview(true) : freeFits;
+      const freeFits = await preview(false, invite ? { waitlistEmail: principal.email.trim().toLowerCase() } : {});
+      const paidFits = await preview(true);
       const left = await Promise.all(rows.map((p) => stockLeft(prisma, p, now)));
       // The first month price is shown only to a tenant it still applies to; checkout decides the amount again on its own.
-      const promoOpen = rows.some((p) => p.firstMonthPriceIdr !== null) && (await firstMonthEligible(prisma, principalOf(req).tenantId, now));
+      const promoOpen = rows.some((p) => p.firstMonthPriceIdr !== null) && (await firstMonthEligible(prisma, principal.tenantId, now));
       return {
         plans: rows.map((p, i) => {
           const free = p.monthlyPriceIdr === null;
+          const fits = free ? (queueBlocked ? false : freeFits(p)) : paidFits(p);
           const state = availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
-            stock: paidOpen && left[i] !== 0, fits: (free ? freeFits : paidFits)(p) });
+            stock: paidOpen && left[i] !== 0, fits });
           return {
             id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
             storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
@@ -149,6 +155,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       if (plan && plan.monthlyPriceIdr !== null && !admins.has(p.email.toLowerCase())) {
         throw new ForbiddenError('Paid plans are created through checkout', 'provisioning_not_enabled');
       }
+      const freePlan = plan?.monthlyPriceIdr === null;
       // Starter Free has no fixed slot counter: scheduler placement and trial eligibility decide admission.
       // Whole-server cap. A replay of a creation that already exists is not a new instance and is never refused.
       // Fleet mode checks this atomically inside `createPlaced` under the placement lock.
@@ -167,9 +174,11 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
         ...(model ? { model } : {}),
         ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
+        ...(deps.customer.fleet && freePlan ? { waitlistEmail: p.email } : {}),
+        ...(deps.customer.fleet && freePlan && deps.mailer?.enabled ? { waitlistQueueFirst: true } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
       });
-      // Registration is not gated by capacity; if an old waitlist row exists, mark it done.
+      // Registration is not gated by capacity; a waiting-list entry becomes REGISTERED once the person holds an instance.
       await markWaitlistRegistered(prisma, p.email);
       return reply.status(202).send({ instance, jobId });
     });

@@ -100,6 +100,17 @@ export function useAdminWaitlist() {
   return useQuery({ queryKey: adminKeys.waitlist, queryFn: () => getAdminApi().waitlist(), staleTime: LONG })
 }
 
+export function useInviteWaitlistEntry() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => getAdminApi().inviteWaitlistEntry(id, reason),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: adminKeys.waitlist })
+      void qc.invalidateQueries({ queryKey: adminKeys.audit })
+    },
+  })
+}
+
 export function useAdminSubscriptions() {
   return useQuery({ queryKey: adminKeys.subscriptions, queryFn: () => getAdminApi().subscriptions(), staleTime: LONG })
 }

@@ -358,6 +358,13 @@ export interface AdminBetaInvites {
 export interface AdminWaitlist {
   counts: { unconfirmed: number; waiting: number; invited: number; lapsed: number; registered: number }
   freeBetaSlots: number
+  /** Live scheduler free-plan headroom before the public quote subtracts the waiting queue; null when unavailable. */
+  freeHeadroom?: number | null
   /** Oldest first: the order in which free slots are offered. */
   entries: AdminWaitlistEntry[]
+}
+
+export interface AdminWaitlistInvite {
+  entry: AdminWaitlistEntry
+  emailSent: boolean
 }

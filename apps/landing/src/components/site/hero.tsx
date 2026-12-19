@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { ctaHref, freeTrialDays, signupOpen, SITE, trialLabel } from "@/lib/site"
+import { FreeTierBadge, FreeTierCta } from "@/components/site/free-tier-cta"
+import { ctaHref, freeTrialDays, signupOpen, SITE } from "@/lib/site"
 
 /** `trialDays` is the free trial length from the build variable; 0 leaves the badge and the buttons as they were. */
 export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
   const open = signupOpen()
-  const trial = trialLabel(trialDays)
   const docsButton = (
     <Button asChild variant="outline">
       <a href={SITE.docsUrl}>Baca dokumentasi</a>
@@ -18,7 +18,7 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
         <div className="min-w-0">
           <Badge className="hc-rise">
             <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
-            {trial ?? "Webapp + Hermes Mobile"}
+            <FreeTierBadge trialDays={trialDays} />
           </Badge>
           <h1 className="type-display hc-rise hc-rise-1 mt-4">Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
@@ -27,10 +27,16 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
             tetap tersedia sebagai integrasi opsional. Tanpa VPS, tanpa Docker, tanpa perawatan.
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
-            <Button asChild>
-              <a href={ctaHref("Mulai memakai Nibie Cloud", open)}>{open ? "Daftar sekarang" : "Hubungi kami"}</a>
-            </Button>
-            {docsButton}
+            {open ? (
+              <FreeTierCta availableLabel="Daftar sekarang">{docsButton}</FreeTierCta>
+            ) : (
+              <>
+                <Button asChild>
+                  <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
+                </Button>
+                {docsButton}
+              </>
+            )}
           </div>
           <ul className="hc-rise hc-rise-4 mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
             <li>1 container per pelanggan</li>

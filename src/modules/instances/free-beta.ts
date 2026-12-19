@@ -43,6 +43,11 @@ export async function hasActiveInvite(db: Db, email: string, now: Date): Promise
   return n > 0;
 }
 
+/** Confirmed people waiting for manual approval, excluding addresses skipped after repeated send failures. */
+export async function waitingQueueCount(db: Db): Promise<number> {
+  return db.waitlistEntry.count({ where: { status: 'WAITING', inviteFailures: { lt: MAX_INVITE_FAILURES } } });
+}
+
 export interface BetaCountOptions {
   /**
    * People already waiting come first: while the platform can send invitations, a freed slot belongs to the oldest waiting

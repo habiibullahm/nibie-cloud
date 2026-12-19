@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { createAdminApi, toPage } from "../src/lib/api/admin"
-import { waitlistStatusLabel } from "../src/lib/admin-waitlist"
+import { canInviteWaitlist, waitlistInviteErrorMessage, waitlistStatusLabel } from "../src/lib/admin-waitlist"
 
 const BASE = "https://api.cloud.nibie.app"
 
@@ -83,13 +83,38 @@ describe("admin client", () => {
 })
 
 describe("waiting list", () => {
-  it("reads the whole body from /waitlist without a write route", async () => {
-    const body = { counts: { unconfirmed: 2, waiting: 1, invited: 0, lapsed: 0, registered: 0 }, freeBetaSlots: 10, entries: [] }
+  it("reads the queue status from /waitlist", async () => {
+    const body = { counts: { unconfirmed: 2, waiting: 1, invited: 0, lapsed: 0, registered: 0 }, freeBetaSlots: 0, freeHeadroom: 1, entries: [] }
     const fetchImpl = vi.fn(async () => jsonResponse(body))
     expect(await client(fetchImpl as unknown as typeof fetch).waitlist()).toEqual(body)
     const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit]
     expect(url).toBe(`${BASE}/api/v1/admin/waitlist`)
     expect(init.method).toBeUndefined()
+  })
+
+  it("manually invites one entry with a reason and JSON POST", async () => {
+    const entry = { id: "e1", email: "a@example.test", status: "INVITED" }
+    const fetchImpl = vi.fn(async () => jsonResponse({ entry, emailSent: true }))
+    expect(await client(fetchImpl as unknown as typeof fetch).inviteWaitlistEntry("../e1", "slot free")).toEqual({ entry, emailSent: true })
+    const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`${BASE}/api/v1/admin/waitlist/..%2Fe1/invite`)
+    expect(init.method).toBe("POST")
+    expect(JSON.parse(init.body as string)).toEqual({ reason: "slot free" })
+  })
+
+  it("only offers manual invitation for waiting or lapsed entries", () => {
+    expect(canInviteWaitlist({ status: "WAITING", lapsed: false })).toBe(true)
+    expect(canInviteWaitlist({ status: "INVITED", lapsed: true })).toBe(true)
+    expect(canInviteWaitlist({ status: "INVITED", lapsed: false })).toBe(false)
+    expect(canInviteWaitlist({ status: "UNCONFIRMED", lapsed: false })).toBe(false)
+    expect(canInviteWaitlist({ status: "REGISTERED", lapsed: false })).toBe(false)
+  })
+
+  it("explains invitation failures without repeating backend text", () => {
+    expect(waitlistInviteErrorMessage({ status: 403 })).toMatch(/verifikasi 2 langkah/i)
+    expect(waitlistInviteErrorMessage({ status: 409, code: "capacity_full" })).toMatch(/slot gratis sedang penuh/i)
+    expect(waitlistInviteErrorMessage({ status: 409, code: "waitlist_not_confirmed" })).toMatch(/belum dikonfirmasi/i)
+    expect(waitlistInviteErrorMessage({ status: 500, message: "stack trace" })).toBe("Gagal mengirim undangan. Coba lagi.")
   })
 
   it("names a lapsed invitation by text", () => {
