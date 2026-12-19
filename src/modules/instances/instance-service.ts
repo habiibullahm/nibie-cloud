@@ -200,8 +200,9 @@ export class InstanceService {
     this.pollIntervalMs = deps.pollIntervalMs ?? 500;
     // The official Hermes image takes 45-77s to answer its authenticated readiness probe on a
     // 1 CPU / 1 GiB tenant (canary 2026-12-17; 70.5s measured locally on 2026-12-18). A 30s
-    // budget failed real provisioning with health_check_timeout; 120s keeps margin for slow hosts.
-    this.healthTimeoutMs = deps.healthTimeoutMs ?? 120_000;
+    // First start of a newer Hermes image can take 2-3 minutes (observed 1.5-4 min on v1.0.7), so
+    // keep a 6-minute budget for provisioning/start/restart health checks.
+    this.healthTimeoutMs = deps.healthTimeoutMs ?? 360_000;
     this.leaseTtlMs = deps.leaseTtlMs ?? 60_000;
     this.maxOperationMs = deps.maxOperationMs ?? 10 * 60_000;
     this.now = deps.now ?? (() => new Date());

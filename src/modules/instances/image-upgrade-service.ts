@@ -112,7 +112,9 @@ export class ImageUpgradeService {
     assertPinnedImage(d.approvedImage, { production: d.production });
     if (!d.approvedImageLabel || d.approvedImageLabel.length > LABEL_MAX) throw new ValidationError('Invalid approved image label');
     this.pollIntervalMs = d.pollIntervalMs ?? 500;
-    this.healthTimeoutMs = d.healthTimeoutMs ?? 120_000;
+    // First start of a new Hermes image can take up to ~4 minutes (bundled plugin discovery/updates
+    // observed on the official v1.0.7 image); 120s was too close and aborted healthy upgrades.
+    this.healthTimeoutMs = d.healthTimeoutMs ?? 360_000;
     this.leaseTtlMs = d.leaseTtlMs ?? 60_000;
     this.maxOperationMs = d.maxOperationMs ?? 15 * 60_000;
     this.backupRetentionDays = d.backupRetentionDays ?? 7;
