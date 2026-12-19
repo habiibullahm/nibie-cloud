@@ -1,6 +1,6 @@
 # Current State — Hermes Cloud
 
-## 2026-12-19 · Managed Hermes image upgrade (branch `feat/managed-image-upgrade`, not merged or deployed)
+## 2026-12-19 — Managed Hermes image upgrade (branch `feat/managed-image-upgrade`, not merged or deployed)
 
 - **Production inspection (read-only SSH).** `jkt-1` runs backend `hermes-cloud-backend:259eb82`; host
   `backend.env` had `HERMES_IMAGE=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08`
@@ -11,44 +11,62 @@
   changing `HERMES_IMAGE` never recreated existing containers, and there was no automatic/managed image upgrade
   job. Latest official stable release checked 2026-12-19: **v1.0.7** (published 2026-12-18),
   digest `nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f`;
-  release notes say pull + recreate, no explicit migration step. v1.0.6 digest from the earlier canary was
-  `31757ca…`; v1.0.7 supersedes it. Production env was not changed and no instance was upgraded.
+  release notes say pull + recreate, no explicit migration step. Production env was not changed and no instance was
+  upgraded.
 - **Implementation.** Migration `20261219110000_image_upgrades` adds `InstanceStatus.UPGRADING`, `ImageUpgradeStatus`,
   `ImageUpgrade` (unique partial index: one active upgrade per instance, RLS on). `HERMES_STABLE_IMAGE` /
   `HERMES_STABLE_IMAGE_LABEL` select the approved digest (new provisioning uses it). `ImageUpgradeService` +
   `ImageUpgradeCommands` + worker ops `image_upgrade`/`image_rollback` reuse instance leases/status machine:
   preflight (approved digest, `imageAvailable` on node, `MOBILE_ACCESS_IMAGES` compatibility for MobileAccess
   instances, fresh fleet host telemetry + plan-sized free XFS space), stop container, verified per-instance Docker
-  volume backup (`hermes-upgrade-backup-<uuid>`, `tar` + listing verification, `.env*` excluded, quota-bounded),
-  recreate with existing runtime config/env/model/webapp/quotas, start + authenticated readiness + image/volume
-  inspection, then commit `Instance.image`; failures after recreate restore backup + previous image; ROLLBACK_FAILED
-  keeps backup, leaves `DEGRADED` (`image_rollback_failed`, skipped by the normal reconciler) and can be retried
-  through the same rollback endpoint with the kept `upgradeId`. Rollback of a completed upgrade uses the kept backup.
+  volume backup (`hermes-upgrade-backup-<uuid>`), recreate with existing runtime config/env/model/webapp/quotas,
+  start + authenticated readiness + image/volume inspection, then commit `Instance.image`; failures after recreate
+  restore backup + previous image; `ROLLBACK_FAILED` keeps backup, leaves `DEGRADED` (`image_rollback_failed`, skipped
+  by the normal reconciler) and can be retried through the same rollback endpoint with the kept `upgradeId`.
   Stale reaper reconciles abandoned `UPGRADING` rows by inspecting container image; maintenance re-enqueues pending
-  rows after Redis loss.
-  A failed rollback parks the instance `DEGRADED` with reason `image_rollback_failed`, keeps the verified backup and is
-  skipped by automatic recovery; the same rollback endpoint accepts the `ROLLBACK_FAILED` upgrade id to retry after the
-  runtime issue is fixed. Active upgrades block start/stop/restart/delete, provider/Telegram/Mobile Access changes, plan
+  rows after Redis loss. Active upgrades block start/stop/restart/delete, provider/Telegram/Mobile Access changes, plan
   changes/upgrades and checkout plan changes (`409 image_upgrade_in_progress`). Admin/operator routes and MCP tools
   added; audit rows + sanitized instance events/codes recorded. Customer overview shows version/status/Web & Mobile
   compatibility; admin instance list/detail adds version inventory, individual upgrade/retry/rollback and controlled
-  selection rollout. Runbook: [runbook-image-upgrade.md](runbook-image-upgrade.md).
-- **Verification (local).** Backend `pnpm build` passed. New `test/integration/image-upgrade.test.ts` 13/13 passed
-  against temporary PostgreSQL 16 (`hermes_test` with all migrations) covering new provisioning digest, upgrade data/
-  config/env preservation, conflict blocking, duplicate idempotency, backup failure, failed health rollback with
-  backup restore, manual rollback, rollback failure keeping backup + operator rollback retry, interrupted-job
-  reconciliation, MobileAccess incompatibility, missing image, cross-tenant/operator auth denial, stopped instance
-  upgrade. Existing `test/integration/admin-api.test.ts` 15/15 passed. New
-  `test/integration/image-upgrade-docker.test.ts` 1/1 passed against real Docker + stub image (archive, verify,
-  restore, tenant volume kept, backup volume cleanup). Focused backend unit tests (`state-machine`, `config`,
-  `agent-protocol`, `hardening`, `image-policy`) 164/164 passed. Dashboard `pnpm typecheck`, `pnpm lint` and 319
-  tests passed. Not run: full backend unit suite, Linux-only egress suites, full integration regression, real
-  v1.0.7 container upgrade, staging/production rollout, real Telegram/Nous/Web-Mobile post-upgrade checks.
+  selection rollout.
+- **Release hardening (commit `6d3d348` + follow-ups).** Backup failures now restart and re-verify the old image
+  (or mark `DEGRADED`/`backup_recovery_failed`; STOPPED stays stopped); `.env*` is excluded from the archive and
+  restore preserves the live `.env*` files while runtime secrets are re-injected from the encrypted `SecretStore`;
+  backup verification extracts the full archive and compares restored file/symlink counts; retention defaults to
+  7 days (`IMAGE_UPGRADE_BACKUP_RETENTION_DAYS`), prunes backup volumes with `ImageUpgrade.backupPrunedAt`, and
+  rollback after expiry returns `backup_missing`; capacity admission is serialized under PostgreSQL advisory lock
+  `image-upgrade-capacity` and reserves plan storage for active upgrades + unexpired retained backups; stale
+  `DELETING` cleanup removes backup volumes; `AGENT_VERSION=2` makes older runtime agents fail closed.
+  **Staging finding:** first v1.0.7 start on a volume took ~1.5–4 minutes on local Docker staging (bundled plugin
+  discovery/updates in `01-hermes-setup`, 1 CPU/1 GiB); the original 120 s health timeout aborted a healthy upgrade,
+  so the defaults for `ImageUpgradeService`, `InstanceService` and `Reconciler` were raised to **360 s**.
+- **Verification (final branch head).** Backend `pnpm build` passed. The Linux/WSL full backend unit suite (62 files, 678 tests, including Linux-only egress suites, no skips) passed on the final-head source tree (00:04-00:06 local) and earlier at `6d3d348`.
+  Migration compatibility was checked on a fresh PostgreSQL database with the 40 pre-PR migrations and an existing
+  `ACTIVE` `Instance` row, then `20261219110000_image_upgrades`: existing row intact, `UPGRADING` enum added,
+  partial unique active index rejects a second active row while allowing a historic `COMPLETED` row, RLS enabled.
+  New integration tests passed (`test/integration/image-upgrade.test.ts` 17/17 and
+  `test/integration/image-upgrade-docker.test.ts` 1/1 against real Docker + stub archive/verify/restore, `.env`
+  preservation, tenant volume kept, backup volume cleanup). Integration regression across all 73 files (batches): 17 files / 408 tests passed initially, then the full run caught a real expected-shape assertion in `test/integration/admin-api-keys.test.ts` for `settings.images` (fixed); 45 non-Docker files / 347 tests passed (including the fixed file); 11 Docker files / 92 tests passed with 2 skipped (`egress-canary` real-daemon cases needing a canary image/rules; skipped cases are not counted as passed).
+  Dashboard `pnpm typecheck`, `pnpm lint` and 319 tests passed (run on `6d3d348`; no dashboard files changed in follow-up backend hardening). UI preview screenshots were captured locally with
+  mock fixtures (temporary fixture patches reverted; not customer/production data): customer version card and
+  operator instance list/detail at desktop 1440px and mobile 390px under
+  `C:\Users\muhammad.habiibullah\AppData\Local\Temp\opencode\screenshots\`.
+  Real official-image staging acceptance (`test/validation/image-upgrade-staging.ts`, isolated PostgreSQL 16 + Docker Desktop, official v0.23.1 digest `276d4468…bda08` -> v1.0.7 digest `23c880e…3c68f`, no customer credentials/data): 41/41 persisted checks passed (0 failed) before the host/Docker Desktop restart cut the run off without a final summary: ACTIVE v0.23.1 provisioning/health; synthetic BYOK conversation persisted in SQLite `state.db`; managed upgrade to v1.0.7 (verified backup, container digest/version 1.0.7, SOUL/memories/skills/config/live `.env`/model block, SQLite 44→46 tables integrity + conversation, gateway sessions, BYOK inference); manual rollback to v0.23.1 (backup restore, post-upgrade file removed, live `.env` preserved, SQLite integrity/conversation, inference); STOPPED instance upgrade/rollback preserving STOPPED state and data; backup-failure recovery (ACTIVE restored, STOPPED stays stopped); readiness-timeout automatic rollback; interrupted-upgrade reconciliation committing the healthy v1.0.7 container. The two optional final checks (real v1.0.7 Webapp listener port 9120 on a STOPPED instance, and fresh v1.0.7 provisioning via InstanceService) did not finish after the restart; they remain real-image follow-ups (Webapp block and provisioning paths are covered by fake-runtime integration tests).
+- **Capacity / rollout plan (read-only snapshot).** 42 live instances (30 ACTIVE / 12 STOPPED) on one `jkt-1`
+  node; 41 `beta-starter` storage 3072 MiB + 1 `hosting` storage 10240 MiB. All-42 backup reservation = 136,192 MiB;
+  free XFS after peak = 159,060 MiB (margin 22,868 MiB ≈14.4%); available RAM 5,595 MB; 4 vCPU; root disk ≈166 GB
+  free. The instance worker defaults to concurrency 4; recommend an initial rollout cap of **2 active upgrades**
+  (1 canary first, then pairs), checking disk/RAM/events/failed jobs and exercising rollback on the canary before
+  expanding. Detailed deployment/activation split, concurrency, monitoring and rollback steps:
+  [runbook-image-upgrade.md](runbook-image-upgrade.md).
 - **Blockers / next gates.** Migration and backend not deployed; production env `HERMES_IMAGE`, `HERMES_STABLE_IMAGE`,
-  `MOBILE_ACCESS_IMAGES` (include old + new digest during rollout) and host image pull await founder approval.
-  Remote runtime agents need the updated backend image before upgrades on remote nodes (`jkt-2` is offline anyway).
-  Draft PR: https://github.com/habiibullahm/nibie-cloud/pull/173 (branch `feat/managed-image-upgrade`,
-  commit `bf27997`); do not merge/deploy/upgrade production without approval.
+  `HERMES_STABLE_IMAGE_LABEL`, `MOBILE_ACCESS_IMAGES` (old + new digest during rollout) and v1.0.7 image pull on
+  `jkt-1` await founder approval. No dedicated staging credentials were available for real Telegram/Nous Portal/
+  Web-Mobile/NibieRouter post-upgrade flows, so those remain unverified (inference used a synthetic local
+  OpenAI-compatible mock); production egress-policy interaction with v1.0.7 first-start plugin setup is also
+  unverified. Remote runtime agents need the updated backend image before upgrades on remote nodes (`jkt-2`
+  offline). Draft PR: https://github.com/habiibullahm/nibie-cloud/pull/173 (branch `feat/managed-image-upgrade`,
+  head the latest commit on `feat/managed-image-upgrade`); do not merge/deploy/upgrade production without approval.
 
 ## 2026-12-19 · Final acceptance test on isolated local staging and production deploy record (PR #171)
 

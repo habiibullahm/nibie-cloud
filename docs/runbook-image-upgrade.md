@@ -118,6 +118,34 @@ next upgrade) so a completed upgrade can be rolled back later. **Bounded retenti
   agent/backend image on every runtime node before expecting upgrades there; currently only `jkt-1` is
   online (`jkt-2` is cordoned/offline).
 
+### Backend deployment vs. image activation (two separate steps)
+
+Deploying the backend and activating the new image are deliberately separate operations:
+
+1. **Backend deployment (inactive).** Deploy this branch/commit and apply migration
+   `20261219110000_image_upgrades` with `HERMES_STABLE_IMAGE` and `HERMES_STABLE_IMAGE_LABEL` **unset**
+   (and existing `HERMES_IMAGE` / `MOBILE_ACCESS_IMAGES` unchanged). The approved image then defaults to
+   the current old digest: existing containers, new provisioning defaults and Mobile Access stay
+   untouched; upgrade requests targeting the old image are not an activation. Verify `/readyz`, the
+   admin system settings, and that existing instances still report the old digest. Keep the new v1.0.7
+   image unpulled/not active if desired; the backend is safe to roll back while no upgrade rows exist.
+2. **Host preparation (still inactive).** Pull the v1.0.7 digest on every schedulable runtime node,
+   verify disk headroom and record the current snapshot: `IMAGE_UPGRADE_BACKUP_RETENTION_DAYS=7`
+   (default), free XFS, available RAM, running instance count. Confirm `MOBILE_ACCESS_IMAGES` contains
+   both old and new digests before activation.
+3. **Image activation.** Set `HERMES_STABLE_IMAGE=<new digest>`, `HERMES_STABLE_IMAGE_LABEL=v1.0.7`
+   (and `HERMES_IMAGE=<new digest>`), restart the backend, and verify `settings.images.approved`.
+   Activation makes **new provisioning** use v1.0.7 as well; existing containers remain on their
+   stored `Instance.image` until an operator requests an individual/batch upgrade. Do not activate
+   until the isolated real-image acceptance (see `docs/CURRENT_STATE.md`) and founder approval are
+   complete.
+4. **Backend rollback during/after rollout:** stop issuing new upgrade requests, wait until no
+   `PENDING/BACKING_UP/UPGRADING/VERIFYING/ROLLING_BACK` rows and no `Instance.status='UPGRADING'`,
+   then deploy the previous backend commit with the previous env. Existing containers (old or v1.0.7)
+   keep running on their stored `Instance.image`; do not drop the additive migration/table/enum while
+   an upgraded instance or `ImageUpgrade` history exists. Roll back individual v1.0.7 instances first
+   if needed via the existing rollback endpoint while the new backend is still running.
+
 ### Configure the approved release
 
 1. Read the official release notes and confirm the latest stable tag and digest (Docker Hub
@@ -154,9 +182,13 @@ next upgrade) so a completed upgrade can be rolled back later. **Bounded retenti
   `{ reason }` with `ADMIN_TOKEN`; wrong tenant returns 404.
 - MCP: `upgrade_instance_image`.
 - Poll the instance detail/overview until `imageInfo.status` is `up_to_date` or `update_failed`; read
-  `imageUpgrades` history and instance events (`image.upgrade.*`). A typical upgrade includes a short
-  downtime (stop + archive + recreate + readiness; official Hermes readiness is ~45–77 s on a 1 CPU
-  1 GiB canary, allow a few minutes).
+  `imageUpgrades` history and instance events (`image.upgrade.*`). A typical upgrade includes downtime
+  (stop + archive + recreate + readiness). The old v0.23.1 image was ready in ~45–77 s, but on the
+  official **v1.0.7** image the first start on a volume took **~1.5–4 minutes** on local staging
+  (bundled plugin discovery/updates during `01-hermes-setup`, plus the 1 CPU / 1 GiB limit). Health
+  timeouts for upgrades, provisioning/start/restart and reconciliation are therefore **360 s** by
+  default (`ImageUpgradeService`, `InstanceService`, `Reconciler`); allow up to ~5–6 minutes per
+  instance and do not confuse a slow first start with a failed upgrade.
 
 ### Controlled batch rollout
 
@@ -209,8 +241,11 @@ next upgrade) so a completed upgrade can be rolled back later. **Bounded retenti
 
 ## Canary rollout (requires founder approval)
 
-1. Ship backend + migration with `HERMES_STABLE_IMAGE` set **only when approved**; deploy the image
-   digest on `jkt-1`. Do not batch production yet.
+1. Follow the two-step deployment above: first deploy backend + migration with `HERMES_STABLE_IMAGE`
+   unset (old digest remains approved; no behavior change), pre-pull the v1.0.7 digest on `jkt-1`, then
+   activate `HERMES_STABLE_IMAGE`/`HERMES_IMAGE`/`HERMES_STABLE_IMAGE_LABEL` and
+   `MOBILE_ACCESS_IMAGES` (old + new) only after the isolated acceptance and **founder approval**. Do not
+   batch production yet.
 2. Choose one designated internal/test instance (e.g. a throwaway internal Starter Free instance; never
    start with a paying customer). Record its id, current image, status, and that `MOBILE_ACCESS_IMAGES`
    includes both old and new digests.
@@ -229,19 +264,67 @@ next upgrade) so a completed upgrade can be rolled back later. **Bounded retenti
    expand in controlled batches. Stop on unexpected `ROLLBACK_FAILED`, repeated health failures, node
    capacity pressure, or gateway/auth regressions.
 
+## Production capacity and concurrency plan (snapshot 2026-12-19, read-only)
+
+Inventory from the read-only production inspection of `jkt-1` (`VM-36-52-ubuntu`):
+
+- **Instances:** 42 live instances (30 `ACTIVE`, 12 `STOPPED`), all stored on the old v0.23.1 digest
+  `276d4468…bda08`; 41 on `beta-starter` with `storageMb = 3072` and 1 on `hosting` with
+  `storageMb = 10240`. 4 instances had `configRevision > appliedRevision` (safe: upgrade recreates from
+  the current revision, which may bring their pending config along).
+- **Node:** 1 online node (`jkt-1`), 4 vCPU, 15,485 MB RAM (9,890 MB used, **5,595 MB available** at
+  snapshot, 30 running tenant containers ≈ 8,571 MB), root disk 221,621 MiB / 55,584 MiB used (≈166 GB
+  free), XFS tenant volumes 163,776 MiB total with 4,715 MiB used and 4,716 MiB peak.
+- **Backup reservation math:** admission reserves worst-case `Plan.storageMb` for every active upgrade
+  and every unexpired retained backup on the node. If all 42 instances had an active/retained upgrade
+  reservation at once: `41 × 3072 + 1 × 10240 = 136,192 MiB`. Free XFS after peak =
+  `163,776 − 4,716 = 159,060 MiB`; remaining advertised margin = **22,868 MiB (≈14.4%)**. The
+  reservation is a conservative ceiling (an actual archive is much smaller), and pruning/retention
+  (default 7 days, `IMAGE_UPGRADE_BACKUP_RETENTION_DAYS`) releases it. Do not rely on all 42
+  reservations being available at once; a 42-instance batch is unnecessary stress.
+- **Images/disk:** pulling v1.0.7 adds ≈3.2 GB to the root disk and keeps the old digest for rollback;
+  root has ≈166 GB free, so image storage is not a constraint. Per-instance downtime is dominated by
+  container stop/archive/recreate + Hermes readiness: first v1.0.7 start measured ~1.5-4 minutes on 1 CPU / 1 GiB local staging; health timeouts now default to 360 s, so plan batches assuming 2-5 minutes per instance.
+- **Worker concurrency:** the instance worker defaults to concurrency `4`, so one large batch can run
+  up to four upgrades at the same time on `jkt-1`. For the initial production rollout keep the
+  operator concurrency cap at **2 active `ImageUpgrade` rows** (start with 1 canary, then 2 in
+  parallel only after the canary passes). Submit small explicit batches, wait for active rows to
+  reach a terminal state, check node disk/RAM/readiness and events, then submit the next group. Once
+  evidence is stable, batches up to the worker's 4-way concurrency can be considered; do not submit
+  all 42 at once.
+- **Monitoring gates between batches:** `GET /api/v1/admin/system`, `GET /api/v1/admin/instances`
+  (`imageInfo`), instance events (`image.upgrade.*`), failed jobs
+  (`GET /api/v1/admin/jobs/failed`), node XFS free/total (reservations + actual usage),
+  `ROLLBACK_FAILED` rows/instances `DEGRADED` with `image_rollback_failed`. Stop rollout on any
+  `ROLLBACK_FAILED`, repeated health failure, node disk pressure below one plan-sized reserve, or
+  gateway/auth regression.
+- **Rollback evidence required before expanding:** after the first canary upgrade and a second
+  instance, exercise the rollback endpoint on at least the canary (restore verified backup, previous
+  digest healthy, data/conversations/memories/skills/config intact). Backup rollback window is the
+  retention period (default 7 days); after pruning, rollback answers `backup_missing`.
+
 ## Migration and risk notes
 
 - **v0.23.1 → v1.0.7** is a large jump (148 merged PRs in v1.0.7; Webapp/OAuth features arrived between
   v0.23.1 and v1.0.6). Datasets in `/opt/data` include SQLite databases; backup is taken after stopping
-  the container so the archive is crash-consistent. Restore is verified by command exit + `tar -tf`; it
-  does not run application-level schema migrations. If a new Hermes version irreversibly migrates data,
-  rollback restores the pre-upgrade archive, discarding writes made after the upgrade.
-- **Backup excludes `.env*`** (same policy as the existing tenant Restic backup). If a customer/agent
-  wrote `.env` inside the volume, it stays in the live volume on upgrade, but a rollback restore will not
-  recreate it; document/support recovery. Provider/Telegram secrets live in env, not the volume.
-- **Downtime**: the container is stopped for backup and replacement and recreated before readiness; a
-  1 CPU / 1 GiB instance can take 45–77 s just to become ready, plus archive/recreate time. NibieRouter
-  `inst-` key remains in env/config; no router provisioning changes.
+  the container so the archive is crash-consistent. Backup verification extracts the full archive into a
+  temporary directory inside the backup volume and compares restored file/symlink counts with the
+  archive listing, then removes the copy; it does not run application-level schema migrations. If a new
+  Hermes version irreversibly migrates data, rollback restores the pre-upgrade archive, discarding writes
+  made after the upgrade.
+- **Backup excludes `.env*`** (same policy as the existing tenant Restic backup). `.env`/`.env.*` files
+  stay in the live volume on upgrade, and rollback restore preserves the live `.env`/`.env.*` files while
+  restoring other backed-up files; the archive itself never contains them. Provider/Telegram secrets
+  also live in env and are re-injected from the encrypted `SecretStore`/runtime config loader on every
+  recreate.
+- **Downtime / first start of v1.0.7**: the container is stopped for backup and replacement and
+  recreated before readiness. The old v0.23.1 image was ready in ~45–77 s; official v1.0.7 took
+  ~1.5–4 minutes on its first start on a volume on local staging (bundled plugin discovery/updates in
+  `01-hermes-setup`). The upgrade/provisioning/reconcile health timeout defaults were raised from
+  120 s to **360 s** so a healthy first v1.0.7 start is not rolled back; rollback still restores the
+  previous image in ~1–2 minutes. Only `/opt/data` is archived (SQLite `state.db` plus helper DBs);
+  plugin updates live under `/opt/data`. NibieRouter `inst-` key remains in env/config; no router
+  provisioning changes.
 - **Capacity**: the backup volume reserves one plan-sized quota while present; preflight requires fresh
   node host telemetry in fleet mode and fails closed (`capacity_full`) rather than overfilling the node.
   The backup volume is not counted in tenant usage or scheduler plan reservations.
@@ -252,10 +335,14 @@ next upgrade) so a completed upgrade can be rolled back later. **Bounded retenti
   agent to run this version. `jkt-2` is currently offline/cordoned. Pre-pull `HERMES_STABLE_IMAGE` on
   every schedulable node. `imageAvailable`, `backupVolume`, `restoreVolume`, `removeBackupVolume` were
   added to the mTLS protocol (not a new agent version, but old agents will answer `invalid_request`).
-- **Not verified in this change**: real v1.0.7 upgrade on production or a real Hermes container in local
-  tests (the Docker backup/restore verification used the Hermes stub); real Telegram/Nous Portal/
-  Web & Mobile flows after v1.0.7 upgrade; production host env changes; batch rollout on production.
+- **Verified locally on isolated Docker staging with the real official digests** (see `docs/CURRENT_STATE.md` top entry): v0.23.1 -> v1.0.7 ACTIVE upgrade (health/version, data/config/memories/skills/SQLite `state.db` integrity and conversations, synthetic BYOK inference), manual rollback with backup restore and live `.env` preservation, STOPPED instance upgrade/rollback preserving lifecycle and data, backup-failure and readiness-failure recovery, and interrupted-upgrade reconciliation (the optional real-image Webapp listener-port and fresh-v1.0.7-provisioning checks did not finish before a host/Docker Desktop restart and remain follow-ups). **Not verified in this change**: real Telegram bot reconnection, Nous Portal/Web-Mobile sign-in and owner/verifier flows, or real NibieRouter inference after v1.0.7 upgrade (no dedicated staging credentials were available; inference used a synthetic OpenAI-compatible mock); production host env changes, production image pull/activation and batch rollout on production (require founder approval).
 
 ## Local verification evidence
 
-See `docs/CURRENT_STATE.md` top entry for the exact test commands/results and the draft PR.
+See `docs/CURRENT_STATE.md` top entry for the exact PR head, timings, capacity snapshot and full command results. Summary:
+- Backend `pnpm build` passed.
+- Linux/WSL full backend unit suite: 62 files / 678 tests passed (including Linux-only egress suites; no skips).
+- Integration: new image-upgrade tests 17/17 + Docker backup/restore test 1/1; full 73-file regression split across batches (17 files / 408 tests; 45 non-Docker files / 347 tests with the `admin-api-keys` `settings.images` expectation fixed; 11 Docker files / 92 passed and 2 skipped `egress-canary` real-daemon cases, not counted as passed).
+- Migration compatibility checked on a fresh PostgreSQL database with the pre-PR schema and an existing `Instance` row.
+- Real official-image staging acceptance (`test/validation/image-upgrade-staging.ts`, isolated PostgreSQL + Docker Desktop, official v0.23.1 digest `276d4468…bda08` → v1.0.7 digest `23c880e…3c68f`, synthetic BYOK mock, no customer data/credentials): 41/41 persisted checks passed (0 failed) through interrupted-upgrade reconciliation; the run was cut off by a host/Docker Desktop restart before the final summary and before the optional v1.0.7 Webapp listener-port and fresh-v1.0.7-provisioning checks finished, so those two remain real-image follow-ups (covered by fake-runtime integration tests).
+- UI preview screenshots (desktop 1440px + mobile 390px, customer and operator, mock fixture preview) are kept locally under `C:\Users\muhammad.habiibullah\AppData\Local\Temp\opencode\screenshots\`.
