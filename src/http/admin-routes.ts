@@ -341,6 +341,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
 
     registerAdminMcp(api);
 
+    // Acquisition funnel (existing admin overview, lifetime rows, no third-party analytics):
+    // - registrations: User rows (one per Supabase user id; beta has one user = one tenant).
+    // - waitlistJoins: WaitlistEntry rows (email is unique and normalized, so re-joins do not duplicate).
+    // - waitlistConfirmed: entries past UNCONFIRMED (WAITING, INVITED or REGISTERED).
+    // - provisionedInstances: instances with at least one `instance.active` event (relational `some` dedupes events).
+    // - activatedUsers: distinct tenantIds among those instances (beta: one account per tenant).
+    // All counts are cumulative, not date-bounded.
     api.get('/overview', async () => {
       const [customers, registrations, instances, subscriptions, pendingPayments, byStatus, openTickets, waitlistJoins, waitlistConfirmed, provisionedInstances, activatedTenants] = await Promise.all([
         prisma.tenant.count(),

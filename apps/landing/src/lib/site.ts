@@ -112,7 +112,7 @@ export function freeTierCtaHref(slots: BetaSlots | null, availableHref: string, 
 export function freeTierNote(slots: BetaSlots | null): string | null {
   if (!slots) return null
   if (slots.remaining === 0) {
-    return "Starter Free sedang penuh. Masuk daftar tunggu; admin akan mengirim undangan lewat email saat slot tersedia. Paket berbayar tetap bisa dipilih."
+    return "Starter Free sedang penuh. Masuk daftar tunggu; admin akan mengirim undangan lewat email saat slot tersedia. Ketersediaan paket berbayar juga mengikuti kapasitas server."
   }
   return `Sisa ${slots.remaining} slot Starter Free.`
 }

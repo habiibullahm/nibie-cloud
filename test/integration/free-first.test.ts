@@ -14,7 +14,8 @@ import { FakeMailer, FakeSumoPod, WEBHOOK_TOKEN, webhookBody } from '../helpers/
 import { resetDb } from '../helpers/db.js';
 import { FakeRuntime } from '../helpers/fake-runtime.js';
 import { admission } from '../helpers/admission.js';
-import { seed, silentLogger, TEST_MASTER_KEY } from '../helpers/service-env.js';
+import { seed, silentLogger, TEST_MASTER_KEY, waitFor } from '../helpers/service-env.js';
+import { recordEvent } from '../../src/modules/instances/instance-repo.js';
 
 const prisma = createPrisma(process.env.DATABASE_URL!);
 const IMAGE = 'hermes-stub:0.2.0';
@@ -114,6 +115,7 @@ describe('Free-first acquisition and Pro purchase gate', () => {
       const created = await post(a, '/api/v1/instances', h, { name: 'free-agent', planId: s.plan.id });
       expect(created.statusCode).toBe(202);
       const freeId = created.json().instance.id as string;
+      await waitFor(async () => (await prisma.instance.findUnique({ where: { id: freeId }, select: { status: true } }))?.status === 'ACTIVE');
 
       const upgraded = await post(a, '/api/v1/subscriptions/upgrade', h, { instanceId: freeId, planId: plans.pro.id });
       expect(upgraded.statusCode).toBe(409);
@@ -207,6 +209,8 @@ describe('Free-first acquisition and Pro purchase gate', () => {
       const first = await headers('first@example.test');
       const created = await post(env.app, '/api/v1/instances', first, { name: 'free-one', planId: s.plan.id });
       expect(created.statusCode).toBe(202);
+      const freeId = created.json().instance.id as string;
+      await waitFor(async () => (await prisma.instance.findUnique({ where: { id: freeId }, select: { status: true } }))?.status === 'ACTIVE');
 
       const slots = await env.app.inject({ method: 'GET', url: '/api/v1/public/beta-slots' });
       expect(slots.statusCode).toBe(200);
@@ -241,14 +245,27 @@ describe('Free-first acquisition and Pro purchase gate', () => {
       expect((await prisma.waitlistEntry.findUniqueOrThrow({ where: { email: 'waiting@example.test' } })).status).toBe('WAITING');
       expect((await env.app.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 0, remaining: 0 });
 
+      // A duplicate join is idempotent (email unique), and repeated active events still count one instance/tenant.
+      const joinedAgain = await env.app.inject({
+        method: 'POST', url: '/api/v1/public/waitlist',
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+        payload: { name: 'Second User', email: 'waiting@example.test', useCase: 'Asisten pribadi' },
+      });
+      expect(joinedAgain.statusCode).toBe(200);
+      expect(env.mailer.sent).toHaveLength(1);
+      await recordEvent(prisma, freeId, 'instance.active', 'Health check passed again');
+
       // Existing admin overview reuses recorded rows for the funnel and reports the switch.
       const admin = { authorization: `Bearer ${await auth.signToken({ email: BOSS, aal: 'aal2' })}` };
       const overview = await env.app.inject({ method: 'GET', url: '/api/v1/admin/overview', headers: admin });
       expect(overview.statusCode).toBe(200);
-      expect(overview.json().counts).toMatchObject({ waitlistJoins: 1, waitlistConfirmed: 1 });
-      expect(overview.json().counts.registrations).toBeGreaterThanOrEqual(2);
-      expect(typeof overview.json().counts.provisionedInstances).toBe('number');
-      expect(typeof overview.json().counts.activatedUsers).toBe('number');
+      expect(overview.json().counts).toMatchObject({
+        registrations: 2,
+        waitlistJoins: 1,
+        waitlistConfirmed: 1,
+        provisionedInstances: 1,
+        activatedUsers: 1,
+      });
       const system = await env.app.inject({ method: 'GET', url: '/api/v1/admin/system', headers: admin });
       expect(system.json().settings.billing.hideProPlans).toBe(true);
     } finally {

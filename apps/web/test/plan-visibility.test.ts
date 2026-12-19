@@ -19,7 +19,12 @@ describe("plan visibility", () => {
   it("is on only for the exact value true", () => {
     expect(hideProPlans("true")).toBe(true)
     expect(hideProPlans(" TRUE ")).toBe(true)
-    for (const v of [undefined, "", "false", "1", "yes"]) expect(hideProPlans(v)).toBe(false)
+    for (const v of ["", "false", "1", "yes"]) expect(hideProPlans(v)).toBe(false)
+  })
+
+  it("is off by default when the build variable is unset", () => {
+    delete process.env.NEXT_PUBLIC_HIDE_PRO_PLANS
+    expect(hideProPlans()).toBe(false)
   })
 
   it("removes both Pro plans only when enabled, without mutating the input", () => {

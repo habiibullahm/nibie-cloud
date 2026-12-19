@@ -1,14 +1,85 @@
 {
-  "checkedAt": "2026-12-19T21:39:00+07:00",
-  "environment": "local static landing build (NEXT_PUBLIC_HIDE_PRO_PLANS=true, NEXT_PUBLIC_FREE_TRIAL_DAYS=14, API quote intercepted in Playwright) and local mock dashboard build (NEXT_PUBLIC_HIDE_PRO_PLANS=true, English UI)",
-  "viewports": { "desktop": "1440x1000", "mobile": "390x844", "deviceScaleFactor": 1 },
+  "checkedAt": "2026-12-19T15:38:06.674Z",
+  "environment": "local static landing build (NEXT_PUBLIC_HIDE_PRO_PLANS=true, NEXT_PUBLIC_FREE_TRIAL_DAYS=14, NEXT_PUBLIC_API_URL intercepted in Playwright) and local mock dashboard build (NEXT_PUBLIC_HIDE_PRO_PLANS=true, English UI)",
+  "viewports": {
+    "desktop": "1440x1000",
+    "mobile": "390x844",
+    "deviceScaleFactor": 1
+  },
   "checks": [
-    { "shot": "landing-desktop-harga-available.png", "capacity": 3, "proVisible": false, "starterFree": true, "cta": "Mulai gratis", "waitlist": false, "horizontalOverflow": 0, "consoleErrors": 0 },
-    { "shot": "landing-mobile-harga-available.png", "capacity": 3, "proVisible": false, "starterFree": true, "cta": "Mulai gratis", "waitlist": false, "horizontalOverflow": 0, "consoleErrors": 0 },
-    { "shot": "landing-desktop-home-available.png", "capacity": 3, "proVisible": false, "starterFree": true, "cta": "Mulai gratis", "waitlist": false, "horizontalOverflow": 0, "consoleErrors": 0 },
-    { "shot": "landing-desktop-home-full.png", "capacity": 0, "proVisible": false, "starterFree": true, "cta": "Masuk daftar tunggu", "waitlist": true, "horizontalOverflow": 0, "consoleErrors": 0 },
-    { "shot": "landing-mobile-home-full.png", "capacity": 0, "proVisible": false, "starterFree": true, "cta": "Masuk daftar tunggu", "waitlist": true, "horizontalOverflow": 0, "consoleErrors": 0 },
-    { "shot": "dashboard-deploy-desktop.png", "proVisible": false, "starterFree": true, "cta": "Get Started for Free", "horizontalOverflow": 0, "consoleErrors": 0 },
-    { "shot": "dashboard-deploy-mobile.png", "proVisible": false, "starterFree": true, "cta": "Get Started for Free", "horizontalOverflow": 0, "consoleErrors": 0 }
+    {
+      "shot": "landing-desktop-harga-available.png",
+      "capacity": 3,
+      "starterFree": true,
+      "cta": "Mulai gratis",
+      "waitlist": false,
+      "capacityCaveat": true,
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0
+    },
+    {
+      "shot": "landing-desktop-home-available.png",
+      "capacity": 3,
+      "starterFree": true,
+      "cta": "Mulai gratis",
+      "waitlist": false,
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0
+    },
+    {
+      "shot": "landing-desktop-home-full.png",
+      "capacity": 0,
+      "starterFree": true,
+      "cta": "Masuk daftar tunggu",
+      "waitlist": true,
+      "ctaHref": "/#daftar-tunggu",
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0,
+      "waitlistSubmitted": true
+    },
+    {
+      "shot": "landing-mobile-harga-available.png",
+      "capacity": 3,
+      "starterFree": true,
+      "cta": "Mulai gratis",
+      "waitlist": false,
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0
+    },
+    {
+      "shot": "landing-mobile-home-full.png",
+      "capacity": 0,
+      "starterFree": true,
+      "cta": "Masuk daftar tunggu",
+      "waitlist": true,
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0,
+      "waitlistSubmitted": true
+    },
+    {
+      "shot": "dashboard-deploy-desktop.png",
+      "starterFree": true,
+      "cta": "Get Started for Free",
+      "waitlist": false,
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0,
+      "proPackageIgnored": true
+    },
+    {
+      "shot": "dashboard-deploy-mobile.png",
+      "starterFree": true,
+      "cta": "Get Started for Free",
+      "waitlist": false,
+      "proVisible": false,
+      "horizontalOverflow": 0,
+      "consoleErrors": 0,
+      "proPackageIgnored": true
+    }
   ]
 }

@@ -6,7 +6,7 @@ import { PRICING_INTRO } from "@/lib/plans"
 
 export const metadata: Metadata = pageMetadata({
   title: "Harga",
-  description: "Coba Starter Free 14 hari, lalu pilih paket berbayar Hosting atau Hosting + Kredit AI dengan harga dalam Rupiah.",
+  description: "Coba Starter Free 14 hari saat kapasitas server tersedia, lalu pilih paket berbayar Hosting atau Hosting + Kredit AI dengan harga dalam Rupiah.",
   path: "/harga",
 })
 

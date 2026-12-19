@@ -28,7 +28,7 @@ const FAQ = [
   },
   {
     q: "Bagaimana cara membayar dan kapan instance aktif?",
-    a: "Pembayaran lewat payment gateway dengan metode yang umum di Indonesia, termasuk QRIS. Instance aktif setelah server memverifikasi pembayaran.",
+    a: "Starter Free tidak memerlukan pembayaran. Saat kapasitas server tersedia, instance diproses setelah kamu deploy; bila penuh, kamu masuk daftar tunggu lebih dulu. Paket berbayar dibayar lewat payment gateway dengan metode yang umum di Indonesia, termasuk QRIS, atau saldo; instance dibuat setelah server memverifikasi pembayaran selama kapasitas server tersedia.",
   },
   {
     q: "Bagaimana kebijakan refund?",

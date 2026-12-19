@@ -40,6 +40,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           <h3 className="type-label text-muted-foreground">Paket berbayar · opsional</h3>
           <p className="text-muted-foreground">
             Butuh resource lebih besar atau kredit AI bulanan? Pilih paket berbayar; pembayaran lewat saldo atau QRIS.
+            Ketersediaan paket mengikuti kapasitas server.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
