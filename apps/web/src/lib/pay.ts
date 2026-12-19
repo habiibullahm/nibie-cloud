@@ -21,7 +21,9 @@ export function startPayment(url: string | null): boolean {
     toast.error("The payment page address is invalid.")
     return false
   }
-  if (target.protocol !== "https:") {
+  const loopback = (host: string) => host === "127.0.0.1" || host === "localhost" || host === "[::1]"
+  const localHttp = target.protocol === "http:" && loopback(target.hostname) && loopback(window.location.hostname)
+  if (target.protocol !== "https:" && !localHttp) {
     toast.error("The payment page address is not secure, so it was not opened.")
     return false
   }

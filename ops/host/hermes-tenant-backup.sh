@@ -5,7 +5,8 @@
 #   hermes-tenant-backup.sh --retention expire shared-fleet snapshots from the control plane
 # Needs /etc/restic/r2/env (the same credentials as the other backups). Runs as root; touches no tenant container.
 # SQLite files are copied with the online backup API (consistent even while the agent writes); everything else is
-# copied as is, so a volume is crash-consistent, not application-consistent. Provider keys and Telegram tokens are
+# copied as is, so a volume is crash-consistent, not application-consistent. A `.db` file that does not start with the
+# SQLite header is copied as an ordinary file instead of being opened as a database. Provider keys and Telegram tokens are
 # environment variables, not files in the volume (ADR 0003), so they are not in the backup. Any .env file a customer or
 # the agent wrote into the volume is excluded too: a restored instance comes back without it and the customer sets it again.
 # Snapshots of an instance are tagged tenant-vol and inst-<uuid>. Retention: 7 days per instance; the snapshots of
@@ -102,11 +103,63 @@ if [ "${1:-}" = "--retention" ]; then
   exit 0
 fi
 
-sqlite_copy() { # sqlite_copy SRC_DIR DEST_DIR: online-backup every *.db under SRC_DIR into DEST_DIR (same layout)
+sqlite_copy() { # sqlite_copy SRC_DIR DEST_DIR: online-backup SQLite *.db under SRC_DIR into DEST_DIR (same layout)
   python3 - "$1" "$2" <<'PY'
-import os, sqlite3, sys
+import errno, os, sqlite3, stat, sys
+
 src, dst = sys.argv[1], sys.argv[2]
+src_real = os.path.realpath(src)
 n = 0
+
+def inside(path):
+    real = os.path.realpath(path)
+    return real == src_real or real.startswith(src_real + os.sep)
+
+def sig(st):
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+
+def copy_regular(path, out):
+    for _ in range(3):
+        try:
+            lst = os.lstat(path)
+        except FileNotFoundError:
+            return False
+        if not stat.S_ISREG(lst.st_mode) or not inside(path):
+            return False
+        tmp = out + ".tmp"
+        fd = None
+        try:
+            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            before = os.fstat(fd)
+            if not stat.S_ISREG(before.st_mode) or sig(before) != sig(lst):
+                continue
+            with open(tmp, "wb") as target:
+                while True:
+                    chunk = os.read(fd, 1024 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+            after = os.fstat(fd)
+            current = os.lstat(path)
+            if stat.S_ISREG(current.st_mode) and sig(before) == sig(after) == sig(current):
+                os.replace(tmp, out)
+                return True
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            if e.errno == errno.ELOOP:
+                return False
+            if e.errno != errno.ENOENT:
+                raise
+        finally:
+            if fd is not None:
+                os.close(fd)
+            try:
+                os.unlink(tmp)
+            except FileNotFoundError:
+                pass
+    raise RuntimeError("file changed while copying: " + path)
+
 for root, _dirs, files in os.walk(src):
     for f in files:
         if not f.endswith(".db"):
@@ -114,11 +167,37 @@ for root, _dirs, files in os.walk(src):
         p = os.path.join(root, f)
         rel = os.path.relpath(p, src)
         out = os.path.join(dst, rel)
+        try:
+            lst = os.lstat(p)
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(lst.st_mode) or not inside(p):
+            print("skipping non-regular or escaping .db entry: " + rel, file=sys.stderr)
+            continue
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        s = sqlite3.connect("file:%s?mode=ro" % p, uri=True)
-        d = sqlite3.connect(out)
-        s.backup(d)
-        d.close(); s.close()
+        fd = None
+        try:
+            fd = os.open(p, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            before = os.fstat(fd)
+            if not stat.S_ISREG(before.st_mode) or sig(before) != sig(lst):
+                continue
+            header = os.read(fd, 16)
+        except OSError as e:
+            if e.errno == errno.ELOOP:
+                print("skipping symlink .db entry: " + rel, file=sys.stderr)
+                continue
+            raise
+        finally:
+            if fd is not None:
+                os.close(fd)
+        if header == b"SQLite format 3\x00":
+            s = sqlite3.connect("file:%s?mode=ro" % p, uri=True)
+            d = sqlite3.connect(out)
+            s.backup(d)
+            d.close(); s.close()
+        elif not copy_regular(p, out):
+            print("skipping non-regular or escaping .db entry: " + rel, file=sys.stderr)
+            continue
         n += 1
 print(n)
 PY
@@ -170,18 +249,28 @@ x=random.choice(list(by.values())); print(x["short_id"], [t for t in x["tags"] i
   fi | (
     found=0; bad=0
     while IFS= read -r -d '' db; do
-      found=1
-      if ! r=$(python3 - "$db" 2>&1 <<'PY'
+      if r=$(python3 - "$db" 2>&1 <<'PY'
 from pathlib import Path
 import sqlite3, sys
-with sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True) as conn:
+p = Path(sys.argv[1])
+with p.open("rb") as fh:
+    if fh.read(16) != b"SQLite format 3\x00":
+        print("non-sqlite")
+        raise SystemExit(0)
+with sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True) as conn:
     for (result,) in conn.execute("PRAGMA integrity_check"):
         print(result)
 PY
-      ) || [ "$r" != ok ]; then
-        echo "integrity_check failed for ${db#"$tmp"/}: $r" >&2
-        bad=1
+      ); then
+        if [ "$r" = non-sqlite ]; then
+          continue
+        elif [ "$r" = ok ]; then
+          found=1
+          continue
+        fi
       fi
+      echo "integrity_check failed for ${db#"$tmp"/}: $r" >&2
+      bad=1
     done
     [ "$found" = 1 ] || { echo "verify FAILED: the snapshot restored no SQLite databases in staging" >&2; exit 1; }
     [ "$bad" = 0 ]
@@ -214,9 +303,9 @@ for v in $volumes; do
        --exclude "$data/**/*.db" --exclude "$data/**/*.db-wal" --exclude "$data/**/*.db-shm" --exclude "$data/**/*.db-journal" \
        --exclude "$data/**/.env*" --exclude '*.lock' --exclude '*.sock' --quiet \
      && got=$(restic ls latest --tag "inst-$id" --host "$BACKUP_HOST" | grep -c "^$stage/.*\.db$" || true) && [ "$got" = "$n" ]; then
-    ok=$((ok + 1)); log "OK $id ($n sqlite files)"
+    ok=$((ok + 1)); log "OK $id ($n db files)"
   elif [ -n "${got:-}" ] && [ "$got" != "${n:-}" ]; then
-    failed=$((failed + 1)); log "ERROR $id: snapshot holds ${got} of ${n} sqlite files"
+    failed=$((failed + 1)); log "ERROR $id: snapshot holds ${got} of ${n} db files"
   else
     failed=$((failed + 1)); log "ERROR backing up $id"
   fi
