@@ -47,7 +47,8 @@
 - **Blockers / next gates.** Migration and backend not deployed; production env `HERMES_IMAGE`, `HERMES_STABLE_IMAGE`,
   `MOBILE_ACCESS_IMAGES` (include old + new digest during rollout) and host image pull await founder approval.
   Remote runtime agents need the updated backend image before upgrades on remote nodes (`jkt-2` is offline anyway).
-  Draft PR opened with evidence; do not merge/deploy/upgrade production without approval.
+  Draft PR: https://github.com/habiibullahm/nibie-cloud/pull/173 (branch `feat/managed-image-upgrade`,
+  commit `bf27997`); do not merge/deploy/upgrade production without approval.
 
 ## 2026-12-19 · Final acceptance test on isolated local staging and production deploy record (PR #171)
 
