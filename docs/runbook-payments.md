@@ -27,7 +27,11 @@ charged and got nothing until an operator acts. Facts in this file were read fro
    Run `pnpm tsx scripts/notify-availability.ts --dry-run` with the existing production environment
    and exclusions in `AVAILABILITY_SUPPRESS_EMAILS`. Check prior offers and trial reminders.
    Only use `--send` for the authorized cohort after acceptance. Never bypass capacity or reset
-   campaign claims to increase the mailing count.
+   campaign claims to increase the mailing count. Do not rerun `--send` as a deduplication check:
+   claims block the same recipient from being mailed twice, but they do not reduce the free-slot
+   headroom used for later recipients, so a repeat run can invite another batch of free owners
+   while headroom remains. Verify the resulting SENT rows and distinct `dedupeKey`/recipient counts
+   instead.
 5. Check the billing maintenance job. PENDING is queued, SENDING is claimed, SENT records SMTP
    acceptance for the new outbox, and FAILED needs review. Legacy trial and billing records only
    prove a claim. Reconcile `accepted_unconfirmed`, `CAMPAIGN_CLAIMED` and `CAMPAIGN_UNKNOWN`
