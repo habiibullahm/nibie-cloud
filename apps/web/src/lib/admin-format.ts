@@ -59,6 +59,7 @@ const INSTANCE_STATUS: Record<string, string> = {
   DEGRADED: "Terganggu",
   STOPPING: "Menghentikan",
   STOPPED: "Berhenti",
+  UPGRADING: "Memperbarui",
   FAILED: "Gagal",
   DELETING: "Menghapus",
   DELETED: "Dihapus",
@@ -106,7 +107,38 @@ const NOTIFICATION_STATUS: Record<string, string> = {
   FAILED: "Gagal",
 }
 
+const IMAGE_STATUS: Record<string, string> = {
+  up_to_date: "Terbaru",
+  update_available: "Pembaruan tersedia",
+  updating: "Sedang diperbarui",
+  update_failed: "Pembaruan gagal",
+}
+
+const IMAGE_UPGRADE_BLOCKED_REASON: Record<string, string> = {
+  image_up_to_date: "Sudah memakai versi stabil",
+  upgrade_in_progress: "Pembaruan sedang berjalan",
+  node_offline: "Node runtime offline",
+  runtime_agent_outdated: "Agent runtime belum diperbarui",
+  canary_restricted: "Dibatasi hanya untuk instance canary",
+  canary_owner_required: "Instance canary harus milik akun admin",
+}
+
+const IMAGE_UPGRADE_STATUS: Record<string, string> = {
+  PENDING: "Antre",
+  BACKING_UP: "Mencadangkan data",
+  UPGRADING: "Mengganti image",
+  VERIFYING: "Memeriksa kesehatan",
+  COMPLETED: "Selesai",
+  FAILED: "Gagal",
+  ROLLING_BACK: "Memulihkan versi lama",
+  ROLLED_BACK: "Dikembalikan ke versi lama",
+  ROLLBACK_FAILED: "Pemulihan gagal",
+}
+
 export const instanceStatusId = (s: string): string => INSTANCE_STATUS[s] ?? s
+export const imageStatusId = (s: string): string => IMAGE_STATUS[s] ?? s
+export const imageUpgradeBlockedReasonId = (s: string): string => IMAGE_UPGRADE_BLOCKED_REASON[s] ?? s
+export const imageUpgradeStatusId = (s: string): string => IMAGE_UPGRADE_STATUS[s] ?? s
 export const subscriptionStatusId = (s: string): string => SUBSCRIPTION_STATUS[s] ?? s
 export const paymentStatusId = (s: string): string => PAYMENT_STATUS[s] ?? s
 export const paymentPurposeId = (s: string): string => PAYMENT_PURPOSE[s] ?? s

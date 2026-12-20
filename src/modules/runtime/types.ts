@@ -54,6 +54,35 @@ export interface RuntimeInspection {
   startedAt: Date | null;
   hostPort: number | null;
   volumePresent: boolean;
+  /** Image reference the existing container was created from (`null` when absent). */
+  image: string | null;
+}
+
+/** A verified, crash-consistent archive of a tenant volume, held outside the tenant volume during an upgrade. */
+export interface VolumeBackupSpec {
+  instanceId: string;
+  tenantId: string;
+  backupId: string;
+  /** Image used for the short-lived archive helper (already present, pinned by digest in production). */
+  image: string;
+  storageMb: number;
+  diskQuota: DiskQuotaMode;
+  runtime?: SupportedRuntime;
+}
+
+export interface VolumeBackupResult {
+  /** Docker volume name holding `data.tar`, `verified` and `count`; only `hermes-upgrade-backup-<uuid>`. */
+  ref: string;
+  verifiedAt: Date;
+  fileCount: number;
+}
+
+export interface VolumeRestoreSpec {
+  instanceId: string;
+  tenantId: string;
+  backupRef: string;
+  image: string;
+  runtime?: SupportedRuntime;
 }
 
 /** `HealthResult.detail` when the gateway answered 401 to the key we sent: restarting cannot fix that. */
@@ -114,4 +143,12 @@ export interface RuntimeManager {
   volumeUsage(): Promise<Map<string, number>>;
   /** No-op if absent. Volume is kept unless `deleteVolume` is true. */
   remove(instanceId: string, opts: { deleteVolume: boolean }): Promise<void>;
+  /** True when the pinned image is already present on the node that hosts the instance. */
+  imageAvailable(instanceId: string, image: string): Promise<boolean>;
+  /** Archives the tenant volume to the per-instance upgrade backup volume and verifies the archive. Idempotent. */
+  backupVolume(spec: VolumeBackupSpec): Promise<VolumeBackupResult>;
+  /** Replaces the tenant volume's contents from a verified upgrade backup. Never deletes the tenant volume. */
+  restoreVolume(spec: VolumeRestoreSpec): Promise<void>;
+  /** Removes only the temporary `hermes-upgrade-backup-<uuid>` volume. Refuses every other name. */
+  removeBackupVolume(instanceId: string): Promise<void>;
 }

@@ -87,6 +87,10 @@ class InMemoryFleet {
       checkHealth: async (id, k) => (await route(id)).checkHealth(id, k),
       volumeUsage: async () => new Map(),
       remove: async (id, o) => (await route(id)).remove(id, o),
+      imageAvailable: async (id, image) => (await route(id)).imageAvailable(id, image),
+      backupVolume: async (spec) => (await route(spec.instanceId)).backupVolume(spec),
+      restoreVolume: async (spec) => (await route(spec.instanceId)).restoreVolume(spec),
+      removeBackupVolume: async (id) => (await route(id)).removeBackupVolume(id),
     };
   }
 }

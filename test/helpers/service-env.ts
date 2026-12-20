@@ -42,6 +42,10 @@ export function wrapRuntime(inner: RuntimeManager, overrides: Partial<RuntimeMan
     volumeUsage: () => inner.volumeUsage(),
     assertVolumeQuota: (i, m) => inner.assertVolumeQuota(i, m),
     assertNetworkPolicy: (i, m) => inner.assertNetworkPolicy(i, m),
+    imageAvailable: (i, image) => inner.imageAvailable(i, image),
+    backupVolume: (s) => inner.backupVolume(s),
+    restoreVolume: (s) => inner.restoreVolume(s),
+    removeBackupVolume: (i) => inner.removeBackupVolume(i),
     ...overrides,
   };
 }
