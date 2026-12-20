@@ -128,7 +128,7 @@ describe('admin api keys', () => {
     const res = await a.inject({ method: 'GET', url: '/api/v1/admin/system', headers: await session() });
     expect(res.statusCode).toBe(200);
     expect(res.json().settings).toEqual({
-      billing: { gateway: 'sumopod', paidCheckoutOpen: true, walletEnabled: false, walletAutoRenew: false, sumopod: { env: 'sandbox', webhookSigned: true } },
+      billing: { gateway: 'sumopod', paidCheckoutOpen: true, hideProPlans: false, walletEnabled: false, walletAutoRenew: false, sumopod: { env: 'sandbox', webhookSigned: true } },
       email: { configured: true, from: 'noreply@nibie.app' },
       signIn: {
         supabase: true, adminEmails: 1, betaAllowedEmails: 1, freeBetaSlots: 0, freeTrialDays: 0, freeRetentionDays: 14,
