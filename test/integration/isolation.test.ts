@@ -112,7 +112,8 @@ describe('tenant isolation', () => {
   });
 
   it('caps the number of processes at the PID limit', async () => {
-    const r = await sh(a.instanceId, 'for i in $(seq 1 400); do sleep 60 & done');
+    // Keep the shell's fork error visible, but let its exec stream close while the children are alive.
+    const r = await sh(a.instanceId, 'for i in $(seq 1 400); do sleep 60 >/dev/null 2>&1 & done');
     expect(r.code).not.toBe(0);
     expect(r.out).toContain("can't fork");
     const top = await docker.getContainer(`hermes-${a.instanceId}`).top();
