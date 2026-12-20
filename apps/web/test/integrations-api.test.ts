@@ -72,7 +72,7 @@ describe("customer API: AI provider", () => {
       providerName: "openai",
       baseUrl: "https://api.openai.com/v1",
       model: " gpt-4o-mini ",
-      apiKey: "sk-test-1234567890abcd",
+      apiKey: "sk-test-1234567890abcd", // gitleaks:allow
     })
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe(`https://api.example.test/api/v1/instances/${ID}/providers`)
@@ -80,14 +80,14 @@ describe("customer API: AI provider", () => {
     expect(JSON.parse(init!.body as string)).toEqual({
       baseUrl: "https://api.openai.com/v1",
       model: "gpt-4o-mini",
-      apiKey: "sk-test-1234567890abcd",
+      apiKey: "sk-test-1234567890abcd", // gitleaks:allow
     })
     expect(JSON.stringify(saved)).not.toContain("sk-test")
   })
 
   it("rejects before any request when the model or key is missing", async () => {
     const { api, fetchMock } = setup()
-    const base = { kind: "byok" as const, baseUrl: "https://api.openai.com/v1", model: "m", apiKey: "sk-test-1234567890" }
+    const base = { kind: "byok" as const, baseUrl: "https://api.openai.com/v1", model: "m", apiKey: "sk-test-1234567890" } // gitleaks:allow
     await expect(api.preview.saveProvider(ID, { ...base, model: "" })).rejects.toMatchObject({ status: 400 })
     await expect(api.preview.saveProvider(ID, { ...base, model: "bad model!" })).rejects.toMatchObject({ status: 400 })
     await expect(api.preview.saveProvider(ID, { ...base, apiKey: "" })).rejects.toMatchObject({ status: 400 })
@@ -120,7 +120,7 @@ describe("customer API: AI provider", () => {
     const { api, fetchMock } = setup()
     fetchMock.mockResolvedValue(json({ error: { code: "validation_error", message: "baseUrl must be an https URL" } }, 400))
     await expect(
-      api.preview.saveProvider(ID, { kind: "byok", baseUrl: "http://x.example", model: "m", apiKey: "sk-test-1234567890" })
+      api.preview.saveProvider(ID, { kind: "byok", baseUrl: "http://x.example", model: "m", apiKey: "sk-test-1234567890" }) // gitleaks:allow
     ).rejects.toMatchObject({ status: 400, message: "baseUrl must be an https URL" })
   })
 
@@ -139,11 +139,11 @@ describe("customer API: AI provider", () => {
     const { api, fetchMock } = setup()
     const models = [{ id: "gpt-4o", name: "gpt-4o" }]
     fetchMock.mockResolvedValue(json({ models }))
-    expect(await api.preview.byokModels(ID, { baseUrl: "https://api.openai.com/v1", apiKey: "sk-test-1234567890" })).toEqual(models)
+    expect(await api.preview.byokModels(ID, { baseUrl: "https://api.openai.com/v1", apiKey: "sk-test-1234567890" })).toEqual(models) // gitleaks:allow
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe(`https://api.example.test/api/v1/instances/${ID}/providers/models`)
     expect(init!.method).toBe("POST")
-    expect(JSON.parse(init!.body as string)).toEqual({ baseUrl: "https://api.openai.com/v1", apiKey: "sk-test-1234567890" })
+    expect(JSON.parse(init!.body as string)).toEqual({ baseUrl: "https://api.openai.com/v1", apiKey: "sk-test-1234567890" }) // gitleaks:allow
 
     fetchMock.mockResolvedValue(json({ models }))
     expect(await api.preview.byokModels(ID)).toEqual(models)

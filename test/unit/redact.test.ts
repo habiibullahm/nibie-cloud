@@ -18,7 +18,7 @@ describe('redactLines', () => {
       `telegram token ${TG}`,
       `key sk-abcdef0123456789abcdef`,
       `derived ${'a'.repeat(64)}`,
-      `password=hunter2hunter2 token: abc123def456ghi789`,
+      `password=hunter2hunter2 token: abc123def456ghi789`, // gitleaks:allow
       `api_key="quoted-secret-value-1234"`,
     ];
     const joined = redactLines(lines, []).join('\n');

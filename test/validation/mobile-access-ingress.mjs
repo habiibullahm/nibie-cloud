@@ -8,7 +8,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const KEY = 'test-ingress-key-0123456789abcdefghij';
+const KEY = 'test-ingress-key-0123456789abcdefghij'; // gitleaks:allow
 const DOMAIN = 'nibie.test';
 const GOOD = `agent-abcdefghijk2.${DOMAIN}`;
 const NAME = 'ma-ingress-' + process.pid;

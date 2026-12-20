@@ -1,0 +1,35 @@
+{
+  "schema": "nibie.harness.config/v1",
+  "product": "nibie-cloud",
+  "profile": "docker-vps",
+  "policyVersion": "2026-12-20.1",
+  "semgrepConfig": "security/semgrep.yml",
+  "audits": [
+    { "manager": "pnpm", "dir": "." },
+    { "manager": "pnpm", "dir": "apps/web" },
+    { "manager": "pnpm", "dir": "apps/landing" },
+    { "manager": "pnpm", "dir": "apps/docs" },
+    { "manager": "pnpm", "dir": "e2e" }
+  ],
+  "workflowPolicy": {
+    "writeWorkflows": ["deploy.yml"],
+    "writeSecrets": ["DEPLOY_SSH_KEY", "DEPLOY_HOST", "DEPLOY_KNOWN_HOSTS"],
+    "writeCommands": ["ssh\\s+.*\\bdeploy\\b"],
+    "requireActionShaPins": true
+  },
+  "customControls": [
+    {
+      "id": "SEC-INTEGRATION-01",
+      "title": "Cloud auto-deploy requires integration and security CI",
+      "command": ["node", "security/verify-cloud-gates.mjs"],
+      "success": "ci workflow includes integration and security jobs; host auto-deploy waits for ci success"
+    }
+  ],
+  "deferredControls": [
+    {
+      "id": "SEC-DAST-01",
+      "title": "Staging DAST",
+      "reason": "No isolated staging URL is provisioned for this product; tracked as a Phase 3 gap"
+    }
+  ]
+}

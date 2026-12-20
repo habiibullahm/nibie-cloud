@@ -67,7 +67,7 @@ async function ensureDatabases() {
     for (const db of [E2E_DB_NAME, AUTH_DB_NAME]) {
       const res = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [db])
       if (res.rowCount === 0) {
-        await client.query(`CREATE DATABASE "${db}"`)
+        await client.query(`CREATE DATABASE "${db}"`) // nosemgrep: nibie.no-dynamic-sql-string
       }
     }
   } finally {

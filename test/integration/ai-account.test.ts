@@ -176,7 +176,7 @@ describe('AI account (NibieRouter balance in Rupiah)', () => {
 
     const made = await a.inject({ method: 'POST', url, headers: c.headers, payload: { name: ' my script ' } });
     expect(made.statusCode).toBe(201);
-    expect(made.json()).toMatchObject({ key: { id: 'k-1', name: 'my script', revoked: false }, secret: 'sk-secret-k-1-0123456789', baseUrl: 'https://router.nibie.app/v1' });
+    expect(made.json()).toMatchObject({ key: { id: 'k-1', name: 'my script', revoked: false }, secret: 'sk-secret-k-1-0123456789', baseUrl: 'https://router.nibie.app/v1' }); // gitleaks:allow
     expect(router.keys.get('ru-k')!.find((k) => k.id === 'k-1')).toMatchObject({ name: 'usr-my script', rpmLimit: 20 });
 
     const list = (await a.inject({ method: 'GET', url, headers: c.headers })).json();

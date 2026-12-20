@@ -1,0 +1,64 @@
+rules:
+  - id: nibie.no-dynamic-code-execution
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Avoid eval() or new Function() with dynamic input. Parse data explicitly or use a reviewed interpreter.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: nibie.dangerous-html-review
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Review dangerouslySetInnerHTML usage. Keep the value static or sanitize it with a reviewed library.
+    pattern-either:
+      - pattern: $PROPS.dangerouslySetInnerHTML = $VALUE
+      - pattern: <$TAG dangerouslySetInnerHTML={...} />
+
+  - id: nibie.no-shell-true
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Avoid child_process calls with shell true. Use execFile/spawn with an argument array.
+    pattern-either:
+      - pattern: '$CP.exec($CMD, ..., {..., shell: true, ...}, ...)'
+      - pattern: '$CP.execSync($CMD, ..., {..., shell: true, ...}, ...)'
+      - pattern: '$CP.spawn($CMD, ..., {..., shell: true, ...}, ...)'
+
+  - id: nibie.no-tls-verification-disabled
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Do not disable TLS certificate verification.
+    pattern-either:
+      - pattern: 'rejectUnauthorized: false'
+      - pattern: 'process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"'
+      - pattern: 'NODE_TLS_REJECT_UNAUTHORIZED = "0"'
+
+  - id: nibie.no-dynamic-sql-string
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Do not interpolate values into SQL/D1 statements. Use parameter binding or the ORM query builder.
+    patterns:
+      - pattern-either:
+          - pattern: '$DB.query(`...${...}...`, ...)'
+          - pattern: '$DB.execute(`...${...}...`, ...)'
+          - pattern: '$DB.raw(`...${...}...`, ...)'
+          - pattern: '$DB.prepare(`...${...}...`)'
+      - metavariable-regex:
+          metavariable: $DB
+          regex: '^(db|prisma|sql|client|pool|conn|connection|database|d1|stmt|statement)$'
+
+  - id: nibie.no-wildcard-cors-with-credentials
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Do not combine wildcard CORS origin with credentials. Use an explicit origin allowlist.
+    pattern-either:
+      - pattern: 'cors({..., origin: "*", ..., credentials: true, ...})'
+      - pattern: 'cors({..., origin: true, ..., credentials: true, ...})'
+
+  - id: nibie.no-insecure-cookie
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Do not set session cookies with secure false.
+    patterns:
+      - pattern-inside: '$CTX.cookies.set(...)'
+      - pattern: 'secure: false'
