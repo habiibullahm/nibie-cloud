@@ -135,7 +135,11 @@ describe('admin api keys', () => {
         turnstile: true, maxInstancesPerTenant: 1, maxTotalInstances: null,
       },
       ai: { configured: true, defaultModel: 'nibie/default', userEmailDomain: 'users.nibie.app', creditRate: null },
-      images: { approved: IMAGE, approvedLabel: IMAGE, webMobileSupported: false },
+      images: {
+        approved: IMAGE, approvedLabel: IMAGE, webMobileSupported: false,
+        candidate: null, candidateLabel: null, candidateWebMobileSupported: false,
+        canaryInstanceId: null, maxActiveUpgrades: 1,
+      },
       mcpPath: '/api/v1/admin/mcp',
     });
     for (const s of secrets) expect(res.body, s).not.toContain(s);

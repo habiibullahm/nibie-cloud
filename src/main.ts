@@ -116,6 +116,14 @@ const upgradeCapacityCheck = async (inst: { nodeId: string }, plan: { storageMb:
 };
 const imageUpgrades = new ImageUpgradeService({
   prisma, runtime, logger, approvedImage, approvedImageLabel, production: config.nodeEnv === 'production',
+  ...(config.candidateImage ? {
+    candidateImage: config.candidateImage,
+    candidateImageLabel: config.candidateImageLabel ?? config.candidateImage,
+  } : {}),
+  ...(config.canaryInstanceId ? {
+    canaryInstanceId: config.canaryInstanceId,
+    canaryOwnerEmails: config.adminEmails,
+  } : {}),
   masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers,
   diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig,
   mobileAccessImages: config.mobileAccess?.images ?? [],

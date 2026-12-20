@@ -62,6 +62,11 @@ export interface InstanceImageInfo {
   upgradeEligible?: boolean
   /** Machine-readable reason when upgradeEligible is false; absent on an older backend. */
   upgradeBlockedReason?: string | null
+  /** Present only for the designated founder-owned canary instance when candidate mode is configured. */
+  candidateImage?: string | null
+  candidateLabel?: string | null
+  canary?: boolean
+  candidateWebMobileSupported?: boolean
 }
 
 export interface InstanceStatusView {

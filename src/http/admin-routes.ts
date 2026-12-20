@@ -16,7 +16,7 @@ import { hasStock, totalLoad } from '../modules/instances/capacity.js';
 import type { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
 import type { ImageUpgradeService } from '../modules/instances/image-upgrade-service.js';
-import { imageInfoFor, loadImageInfos, nodeUpgradeEligibilityFor, type ImageInfoConfig } from '../modules/instances/image-info.js';
+import { imageInfoConfigFrom, imageInfoFor, loadImageInfos, nodeUpgradeEligibilityFor } from '../modules/instances/image-info.js';
 import { trialDataUntil } from '../modules/instances/free-trial.js';
 import { inviteWaitlistEntry } from '../modules/waitlist/waitlist-inviter.js';
 import { readHostUsage } from '../modules/admin/host-usage.js';
@@ -145,14 +145,12 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
   // Empty list means nobody: a missing or misspelled variable must never open the panel.
   const allowed = new Set(config.adminEmails);
   const dataUntil = (end: Date | null): Date | null => (end ? trialDataUntil(end, config.freeRetentionDays) : null);
-  const imageConfig: ImageInfoConfig = {
-    stableImage: config.stableImage ?? config.hermesImage,
-    stableLabel: config.stableImageLabel ?? config.hermesImage,
-    mobileAccessImages: config.mobileAccess?.images ?? [],
-    ...(deps.admin.fleet
-      ? { nodeEligibility: (nodeId: string) => nodeUpgradeEligibilityFor((id) => deps.admin.fleet!.nodeStatus(id), nodeId) }
-      : {}),
-  };
+  const imageConfig = imageInfoConfigFrom(
+    config,
+    deps.admin.fleet
+      ? (nodeId: string) => nodeUpgradeEligibilityFor((id) => deps.admin.fleet!.nodeStatus(id), nodeId)
+      : undefined,
+  );
 
   // Cache sign-ins to skip repeat database lookups. Throttle denial audits per account in this process.
   // shortcut: clearing a full denial cache can record another denial within the window; acceptable at current traffic.
@@ -296,6 +294,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           approved: imageConfig.stableImage,
           approvedLabel: imageConfig.stableLabel,
           webMobileSupported: imageConfig.mobileAccessImages.includes(imageConfig.stableImage),
+          candidate: imageConfig.candidateImage ?? null,
+          candidateLabel: imageConfig.candidateLabel ?? null,
+          candidateWebMobileSupported: imageConfig.candidateImage
+            ? imageConfig.mobileAccessImages.includes(imageConfig.candidateImage)
+            : false,
+          canaryInstanceId: imageConfig.canaryInstanceId ?? null,
+          maxActiveUpgrades: config.canaryInstanceId ? 1 : (config.imageUpgradeMaxActive ?? 1),
         },
         mcpPath: '/api/v1/admin/mcp',
       },
@@ -546,7 +551,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         },
       });
       const page = rows.slice(0, limit);
-      const infos = await loadImageInfos(prisma, page.map((i) => ({ id: i.id, image: i.image, nodeId: i.nodeId })), imageConfig);
+      const infos = await loadImageInfos(
+        prisma,
+        page.map((i) => ({ id: i.id, image: i.image, nodeId: i.nodeId, ownerEmails: i.tenant.members.map((m) => m.user.email) })),
+        imageConfig,
+      );
       return {
         instances: page.map((i) => ({
           id: i.id, name: i.name, status: i.status, statusReason: i.statusReason,
@@ -605,7 +614,11 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           tenantId: instance.tenant.id,
           email: instance.tenant.members[0]?.user.email ?? null,
           tenant: undefined,
-          imageInfo: imageInfoFor(instance, imageUpgrades[0] ?? null, imageConfig),
+          imageInfo: imageInfoFor(
+            { ...instance, ownerEmails: instance.tenant.members.map((m) => m.user.email) },
+            imageUpgrades[0] ?? null,
+            imageConfig,
+          ),
         },
         events,
         notifications,

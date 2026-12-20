@@ -43,6 +43,10 @@ DATABASE_URL=postgresql://hermes:hermes_dev_only@127.0.0.1:5433/hermes_test pnpm
 | `HERMES_IMAGE` | Pinned image. Tag != `latest` in dev/test; `name@sha256:<digest>` required when `NODE_ENV=production`. Startup fails otherwise |
 | `HERMES_STABLE_IMAGE` | Optional operator-approved stable digest used for new provisioning and managed image upgrades. Defaults to `HERMES_IMAGE`; must be digest-pinned in production. Pull it on every runtime node before upgrades |
 | `HERMES_STABLE_IMAGE_LABEL` | Optional short display label for the approved stable image (e.g. `v1.0.7`); defaults to a short digest label |
+| `HERMES_CANDIDATE_IMAGE` | Optional digest-pinned candidate image authorized **only** for `IMAGE_UPGRADE_CANARY_INSTANCE_ID`. Never changes new customer provisioning (kept on `HERMES_STABLE_IMAGE`/`HERMES_IMAGE`). Requires `IMAGE_UPGRADE_CANARY_INSTANCE_ID` (and `ADMIN_EMAILS` in production) |
+| `HERMES_CANDIDATE_IMAGE_LABEL` | Optional short display label for `HERMES_CANDIDATE_IMAGE` (e.g. `v1.0.7`); defaults to a short digest label |
+| `IMAGE_UPGRADE_CANARY_INSTANCE_ID` | Optional UUID of the single founder/admin-owned canary instance allowed to receive managed upgrades while canary mode is active. All other instances fail closed with `409 canary_restricted`; forces concurrency `1` |
+| `IMAGE_UPGRADE_MAX_ACTIVE` | Maximum active managed image upgrades/rollbacks at once across the deployment (default `1`, 1–50; must be `1` while `IMAGE_UPGRADE_CANARY_INSTANCE_ID` is set) |
 | `IMAGE_UPGRADE_BACKUP_RETENTION_DAYS` | Days a temporary pre-upgrade backup volume is kept for rollback after a terminal upgrade (default 7, 1–3650); cleaned by the maintenance tick |
 | `ADMIN_TOKEN` | Bearer token for the operator API (>= 24 chars). Never logged |
 | `PORT` | Default 3000. The API always binds `127.0.0.1` |

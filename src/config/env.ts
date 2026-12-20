@@ -62,10 +62,16 @@ const schema = z.object({
   HERMES_STABLE_IMAGE: z.preprocess(emptyToUndefined, z.string().max(512).optional()),
   /** Display label for the approved stable image, e.g. `v1.0.7`. Defaults to a short digest label. */
   HERMES_STABLE_IMAGE_LABEL: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(40).optional()),
+  /** Optional candidate Hermes image (digest-pinned in production) authorized ONLY for IMAGE_UPGRADE_CANARY_INSTANCE_ID. Never used for new provisioning. */
+  HERMES_CANDIDATE_IMAGE: z.preprocess(emptyToUndefined, z.string().max(512).optional()),
+  /** Display label for the candidate image, e.g. `v1.0.7`. Defaults to a short digest label. */
+  HERMES_CANDIDATE_IMAGE_LABEL: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(40).optional()),
+  /** Optional UUID of the single founder-owned canary instance allowed to receive upgrades (required when HERMES_CANDIDATE_IMAGE is set). */
+  IMAGE_UPGRADE_CANARY_INSTANCE_ID: z.preprocess(emptyToUndefined, z.string().uuid().optional()),
   /** Days the temporary pre-upgrade backup volume is kept after a terminal upgrade (default 7). */
   IMAGE_UPGRADE_BACKUP_RETENTION_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(3650).default(7)),
-  /** Maximum managed image upgrades/rollbacks active at once across the deployment (default 2). */
-  IMAGE_UPGRADE_MAX_ACTIVE: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(50).default(2)),
+  /** Maximum managed image upgrades/rollbacks active at once across the deployment (default 1). */
+  IMAGE_UPGRADE_MAX_ACTIVE: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(50).default(1)),
   ADMIN_TOKEN: z.string().min(24),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DOCKER_SOCKET_PATH: z.string().default('/var/run/docker.sock'),
@@ -238,6 +244,18 @@ const schema = z.object({
   if (e.NODE_ENV === 'production' && e.HERMES_STABLE_IMAGE !== undefined && !DIGEST_PINNED.test(e.HERMES_STABLE_IMAGE)) {
     ctx.addIssue({ code: 'custom', path: ['HERMES_STABLE_IMAGE'], message: 'must be name@sha256:<digest> in production' });
   }
+  if (e.NODE_ENV === 'production' && e.HERMES_CANDIDATE_IMAGE !== undefined && !DIGEST_PINNED.test(e.HERMES_CANDIDATE_IMAGE)) {
+    ctx.addIssue({ code: 'custom', path: ['HERMES_CANDIDATE_IMAGE'], message: 'must be name@sha256:<digest> in production' });
+  }
+  if (e.HERMES_CANDIDATE_IMAGE !== undefined && e.IMAGE_UPGRADE_CANARY_INSTANCE_ID === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['IMAGE_UPGRADE_CANARY_INSTANCE_ID'], message: 'required when HERMES_CANDIDATE_IMAGE is set' });
+  }
+  if (e.IMAGE_UPGRADE_CANARY_INSTANCE_ID !== undefined && e.IMAGE_UPGRADE_MAX_ACTIVE > 1) {
+    ctx.addIssue({ code: 'custom', path: ['IMAGE_UPGRADE_MAX_ACTIVE'], message: 'must be 1 while IMAGE_UPGRADE_CANARY_INSTANCE_ID is set' });
+  }
+  if (e.NODE_ENV === 'production' && (e.HERMES_CANDIDATE_IMAGE !== undefined || e.IMAGE_UPGRADE_CANARY_INSTANCE_ID !== undefined) && splitList(e.ADMIN_EMAILS ?? '').length === 0) {
+    ctx.addIssue({ code: 'custom', path: ['ADMIN_EMAILS'], message: 'required when canary image upgrade is configured in production' });
+  }
   // Without enforcement a tenant can fill the node's disk, so it is never allowed in production.
   if (e.NODE_ENV === 'production' && e.HERMES_DISK_QUOTA === 'off') {
     ctx.addIssue({ code: 'custom', path: ['HERMES_DISK_QUOTA'], message: 'must be enforce in production' });
@@ -359,9 +377,15 @@ export interface Config {
   stableImage?: string;
   /** Short human label for the stable image. */
   stableImageLabel?: string;
+  /** Optional candidate image authorized strictly for the designated founder canary instance. */
+  candidateImage?: string | null;
+  /** Short human label for the candidate image. */
+  candidateImageLabel?: string | null;
+  /** Optional UUID of the single founder-owned canary instance allowed to receive upgrades. */
+  canaryInstanceId?: string | null;
   /** Days a pre-upgrade backup volume is retained for rollback (default 7). */
   imageUpgradeBackupRetentionDays?: number;
-  /** Maximum active managed image upgrades/rollbacks (default 2). */
+  /** Maximum active managed image upgrades/rollbacks (default 1). */
   imageUpgradeMaxActive?: number;
   port: number;
   adminToken: string;
@@ -443,6 +467,11 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
   const stableImage = e.HERMES_STABLE_IMAGE ?? e.HERMES_IMAGE;
   const digest = stableImage.includes('@sha256:') ? stableImage.slice(stableImage.indexOf('@sha256:') + 8) : null;
   const stableImageLabel = e.HERMES_STABLE_IMAGE_LABEL ?? (digest ? `sha256:${digest.slice(0, 12)}` : stableImage);
+  const candidateImage = e.HERMES_CANDIDATE_IMAGE ?? null;
+  const candidateDigest = candidateImage && candidateImage.includes('@sha256:') ? candidateImage.slice(candidateImage.indexOf('@sha256:') + 8) : null;
+  const candidateImageLabel = candidateImage
+    ? (e.HERMES_CANDIDATE_IMAGE_LABEL ?? (candidateDigest ? `sha256:${candidateDigest.slice(0, 12)}` : candidateImage))
+    : null;
   return {
     nodeEnv: e.NODE_ENV,
     localQaPasswordOnly: e.LOCAL_QA_PASSWORD_ONLY === 'true',
@@ -452,6 +481,9 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     hermesImage: e.HERMES_IMAGE,
     stableImage,
     stableImageLabel,
+    candidateImage,
+    candidateImageLabel,
+    canaryInstanceId: e.IMAGE_UPGRADE_CANARY_INSTANCE_ID ?? null,
     imageUpgradeBackupRetentionDays: e.IMAGE_UPGRADE_BACKUP_RETENTION_DAYS,
     imageUpgradeMaxActive: e.IMAGE_UPGRADE_MAX_ACTIVE,
     port: e.PORT,

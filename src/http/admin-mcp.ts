@@ -74,10 +74,10 @@ function buildServer(api: FastifyInstance, authorization: string): McpServer {
   server.registerTool('get_instance', { description: 'One instance with its trial expiry (trialEndsAt, trialDataUntil, trialNotices), image status, image upgrade history, recent events and notification history.', inputSchema: { instanceId: z.string().uuid() }, annotations: ro },
     (a) => call('GET', `/instances/${encodeURIComponent(a.instanceId)}`));
   server.registerTool('upgrade_instance_image', {
-    description: 'Start a managed Hermes image upgrade for one instance to the operator-approved stable digest. Creates a verified pre-upgrade backup, recreates the container, verifies readiness, and rolls back on failure. Changes data: confirm with the human first.',
-    inputSchema: { instanceId: z.string().uuid(), reason },
+    description: 'Start a managed Hermes image upgrade for one instance to the operator-approved stable digest (or the configured candidate digest on the designated founder canary instance). Creates a verified pre-upgrade backup, recreates the container, verifies readiness, and rolls back on failure. Changes data: confirm with the human first.',
+    inputSchema: { instanceId: z.string().uuid(), reason, targetImage: z.string().max(512).optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, (a) => call('POST', `/instances/${encodeURIComponent(a.instanceId)}/image-upgrade`, { reason: a.reason }));
+  }, (a) => call('POST', `/instances/${encodeURIComponent(a.instanceId)}/image-upgrade`, { reason: a.reason, ...(a.targetImage ? { targetImage: a.targetImage } : {}) }));
   server.registerTool('rollback_instance_image', {
     description: 'Roll a completed image upgrade back to the previous image using the verified pre-upgrade backup. Changes data: confirm with the human first.',
     inputSchema: { instanceId: z.string().uuid(), upgradeId: z.string().uuid().optional(), reason },

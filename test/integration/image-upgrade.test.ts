@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
 import { buildServer } from '../../src/http/server.js';
+import { AuditService } from '../../src/modules/admin/audit-service.js';
+import { IdentityService } from '../../src/modules/auth/identity-service.js';
 import { InstanceCommands } from '../../src/modules/instances/instance-commands.js';
 import { InstanceService } from '../../src/modules/instances/instance-service.js';
 import { ImageUpgradeService } from '../../src/modules/instances/image-upgrade-service.js';
@@ -13,7 +15,7 @@ import type { RuntimeConfigLoader } from '../../src/modules/integrations/runtime
 import type { HealthResult, RuntimeSpec } from '../../src/modules/runtime/types.js';
 import type { FailedJob, InstanceOpPayload, JobQueue } from '../../src/modules/jobs/types.js';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { TEST_ADMIN_TOKEN, testConfig } from '../helpers/auth.js';
+import { TEST_ADMIN_TOKEN, createTestAuth, testConfig } from '../helpers/auth.js';
 import { resetDb } from '../helpers/db.js';
 import { FakeRuntime } from '../helpers/fake-runtime.js';
 import { TEST_MASTER_KEY, key, seed, silentLogger } from '../helpers/service-env.js';
@@ -471,5 +473,154 @@ describe('managed Hermes image upgrades', () => {
     }
     expect(await prisma.imageUpgrade.count()).toBe(0);
     expect(runtime.recreated).toEqual([]);
+  });
+
+  it('defaults concurrency to 1 and forces concurrency 1 while canary mode is active', async () => {
+    const runtime = new FakeRuntime();
+    const service = baseService(runtime);
+    const a = await makeInstance(runtime);
+    const b = await service.provision({ tenantId: s.tenant.id, planId: s.plan.id, name: 'agent-2', idempotencyKey: key() });
+    const queue = new StubQueue();
+    const defaultCommands = new ImageUpgradeCommands({ service: upgrades(runtime), queue, logger: silentLogger });
+    await defaultCommands.request({ instanceId: a.id, actorEmail: 'ops@nibie.app', reason: 'first upgrade' });
+    await expect(defaultCommands.request({ instanceId: b.id, actorEmail: 'ops@nibie.app', reason: 'second upgrade' }))
+      .rejects.toMatchObject({ code: 'image_upgrade_concurrency_limit' });
+
+    const canarySvc = upgrades(runtime, {
+      approvedImage: OLD_IMAGE,
+      candidateImage: NEW_IMAGE,
+      candidateImageLabel: 'v1.0.7',
+      canaryInstanceId: a.id,
+      maxActiveUpgrades: 5,
+    });
+    expect(canarySvc).toBeDefined();
+    await expect(canarySvc.request({ instanceId: b.id, actorEmail: 'ops@nibie.app', reason: 'blocked customer' }))
+      .rejects.toMatchObject({ code: 'canary_restricted' });
+  });
+
+  it('preserves STOPPED status when retrying a failed rollback', async () => {
+    const runtime = new FakeRuntime();
+    const inst = await makeInstance(runtime, 'STOPPED');
+    const svc = upgrades(runtime);
+    const commands = new ImageUpgradeCommands({ service: svc, queue: null, logger: silentLogger });
+    const up = await commands.request({ instanceId: inst.id, actorEmail: 'ops@nibie.app', reason: 'upgrade stopped' });
+    expect(up.upgrade.status).toBe('COMPLETED');
+    runtime.restoreFailure = true;
+    const failed = await commands.rollback({ instanceId: inst.id, upgradeId: up.upgrade.id, actorEmail: 'ops@nibie.app', reason: 'rollback fail' });
+    expect(failed.upgrade.status).toBe('ROLLBACK_FAILED');
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } })).status).toBe('DEGRADED');
+    runtime.restoreFailure = false;
+    const retried = await commands.rollback({ instanceId: inst.id, upgradeId: up.upgrade.id, actorEmail: 'ops@nibie.app', reason: 'rollback retry' });
+    expect(retried.upgrade.status).toBe('ROLLED_BACK');
+    const finalRow = await prisma.instance.findUniqueOrThrow({ where: { id: inst.id } });
+    expect(finalRow).toMatchObject({ image: OLD_IMAGE, status: 'STOPPED', hostPort: null });
+    expect((await runtime.inspect(inst.id)).state).not.toBe('running');
+  });
+
+  it('isolates candidate image provisioning and restricts candidate upgrades to the founder canary', async () => {
+    const runtime = new FakeRuntime();
+    const founderEmail = 'founder@nibie.app';
+    const customerEmail = 'customer@example.test';
+    const founderUser = await prisma.user.create({ data: { id: randomUUID(), email: founderEmail } });
+    const customerUser = await prisma.user.create({ data: { id: randomUUID(), email: customerEmail } });
+    await prisma.tenantMember.create({ data: { tenantId: s.tenant.id, userId: founderUser.id, role: 'OWNER' } });
+    await prisma.tenantMember.create({ data: { tenantId: s.other.id, userId: customerUser.id, role: 'OWNER' } });
+
+    const service = baseService(runtime);
+    const founderInst = await service.provision({ tenantId: s.tenant.id, planId: s.plan.id, name: 'founder-canary', idempotencyKey: key() });
+    const customerInst = await service.provision({ tenantId: s.other.id, planId: s.plan.id, name: 'customer-agent', idempotencyKey: key() });
+    runtime.volumeFiles.set(founderInst.id, new Map([['data.txt', 'canary-data'], ['config.yaml', 'model: canary']]));
+
+    // New customer instance must still use OLD_IMAGE (stableImage), never candidate NEW_IMAGE.
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: customerInst.id } })).image).toBe(OLD_IMAGE);
+
+    const svc = upgrades(runtime, {
+      approvedImage: OLD_IMAGE,
+      approvedImageLabel: 'v0.23.1',
+      candidateImage: NEW_IMAGE,
+      candidateImageLabel: 'v1.0.7',
+      canaryInstanceId: founderInst.id,
+      canaryOwnerEmails: [founderEmail],
+      mobileAccessImages: [OLD_IMAGE, NEW_IMAGE],
+    });
+    const commands = new ImageUpgradeCommands({ service: svc, queue: null, logger: silentLogger });
+
+    // Customer instances are refused individually and in batch even when targeting candidate explicitly.
+    await expect(commands.request({ instanceId: customerInst.id, actorEmail: founderEmail, reason: 'should fail default' }))
+      .rejects.toMatchObject({ code: 'canary_restricted' });
+    await expect(commands.request({ instanceId: customerInst.id, actorEmail: founderEmail, reason: 'should fail explicit', targetImage: NEW_IMAGE }))
+      .rejects.toMatchObject({ code: 'canary_restricted' });
+    expect(await prisma.imageUpgrade.count({ where: { instanceId: customerInst.id } })).toBe(0);
+
+    // Founder canary upgrades to candidate NEW_IMAGE while stableImage stays OLD_IMAGE, then rolls back cleanly.
+    const upgraded = await commands.request({ instanceId: founderInst.id, actorEmail: founderEmail, reason: 'canary upgrade' });
+    expect(upgraded.upgrade.status).toBe('COMPLETED');
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: founderInst.id } })).image).toBe(NEW_IMAGE);
+    const info = await svc.info(await prisma.instance.findUniqueOrThrow({ where: { id: founderInst.id } }));
+    expect(info).toMatchObject({ stableImage: OLD_IMAGE, candidateImage: NEW_IMAGE, canary: true, status: 'up_to_date', currentLabel: 'v1.0.7' });
+
+    const rolled = await commands.rollback({ instanceId: founderInst.id, upgradeId: upgraded.upgrade.id, actorEmail: founderEmail, reason: 'canary rollback drill' });
+    expect(rolled.upgrade.status).toBe('ROLLED_BACK');
+    expect((await prisma.instance.findUniqueOrThrow({ where: { id: founderInst.id } })).image).toBe(OLD_IMAGE);
+    expect(runtime.volumeFiles.get(founderInst.id)?.get('data.txt')).toBe('canary-data');
+
+    // Misconfiguring canaryInstanceId to a customer-owned instance fails closed.
+    const wrongOwnerSvc = upgrades(runtime, {
+      approvedImage: OLD_IMAGE,
+      approvedImageLabel: 'v0.23.1',
+      candidateImage: NEW_IMAGE,
+      candidateImageLabel: 'v1.0.7',
+      canaryInstanceId: customerInst.id,
+      canaryOwnerEmails: [founderEmail],
+    });
+    const wrongInfo = await wrongOwnerSvc.info(await prisma.instance.findUniqueOrThrow({ where: { id: customerInst.id } }));
+    expect(wrongInfo).toMatchObject({ upgradeEligible: false, upgradeBlockedReason: 'canary_owner_required' });
+    await expect(wrongOwnerSvc.request({ instanceId: customerInst.id, actorEmail: founderEmail, reason: 'wrong owner' }))
+      .rejects.toMatchObject({ code: 'canary_owner_required' });
+
+    // Admin API exposes settings.images without secrets and blocks customer instances in batch rollout.
+    const auth = await createTestAuth();
+    const token = await auth.signToken({ sub: founderUser.id, email: founderEmail, aal: 'aal2' });
+    const app = buildServer({
+      service,
+      commands: new InstanceCommands({ service, queue: null, logger: silentLogger }),
+      config: testConfig(OLD_IMAGE, TEST_MASTER_KEY, {
+        adminEmails: [founderEmail],
+        stableImage: OLD_IMAGE,
+        stableImageLabel: 'v0.23.1',
+        candidateImage: NEW_IMAGE,
+        candidateImageLabel: 'v1.0.7',
+        canaryInstanceId: founderInst.id,
+        imageUpgradeMaxActive: 1,
+      }),
+      logger: silentLogger,
+      customer: { verify: auth.verify, identity: new IdentityService({ prisma }), prisma },
+      admin: { verify: auth.verify, prisma, audit: new AuditService({ prisma }), imageUpgrades: svc, imageUpgradeCommands: commands },
+      imageUpgrades: svc,
+      imageUpgradeCommands: commands,
+    });
+    const sysRes = await app.inject({ method: 'GET', url: '/api/v1/admin/system', headers: { authorization: `Bearer ${token}` } });
+    expect(sysRes.statusCode).toBe(200);
+    expect(sysRes.json().settings.images).toEqual({
+      approved: OLD_IMAGE,
+      approvedLabel: 'v0.23.1',
+      webMobileSupported: false,
+      candidate: NEW_IMAGE,
+      candidateLabel: 'v1.0.7',
+      candidateWebMobileSupported: false,
+      canaryInstanceId: founderInst.id,
+      maxActiveUpgrades: 1,
+    });
+    const batchRes = await app.inject({
+      method: 'POST', url: '/api/v1/admin/image-upgrades/batch',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { instanceIds: [founderInst.id, customerInst.id], reason: 'canary batch test' },
+    });
+    expect(batchRes.statusCode).toBe(202);
+    expect(batchRes.json().results).toEqual([
+      expect.objectContaining({ instanceId: founderInst.id, created: true, errorCode: null }),
+      expect.objectContaining({ instanceId: customerInst.id, created: false, errorCode: 'canary_restricted' }),
+    ]);
+    await app.close();
   });
 });

@@ -362,7 +362,11 @@ export class DockerRuntimeManager implements RuntimeManager {
     if (existing) {
       const quota = readVolumeQuotaMb(existing);
       if (enforce && quota === null) throw new ImageBackupError();
-      return;
+      if (enforce && quota !== null && quota < spec.storageMb) {
+        await this.docker.getVolume(ref).remove({ force: true });
+      } else {
+        return;
+      }
     }
     try {
       await this.docker.createVolume({

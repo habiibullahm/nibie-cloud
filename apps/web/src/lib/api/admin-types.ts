@@ -57,7 +57,16 @@ export interface AdminSettings {
     creditRate?: { adminIdrPerUsd: number | null; routerIdrPerUsd: number | null } | null
   }
   /** Approved Hermes image and Web & Mobile allowlist compatibility. */
-  images?: { approved: string; approvedLabel: string; webMobileSupported: boolean }
+  images?: {
+    approved: string
+    approvedLabel: string
+    webMobileSupported: boolean
+    candidate?: string | null
+    candidateLabel?: string | null
+    candidateWebMobileSupported?: boolean
+    canaryInstanceId?: string | null
+    maxActiveUpgrades?: number
+  }
   /** Path of the admin MCP endpoint on the API origin. */
   mcpPath: string
 }
@@ -77,6 +86,11 @@ export interface AdminImageInfo {
   upgradeEligible?: boolean
   /** Machine-readable reason when upgradeEligible is false; absent on an older backend. */
   upgradeBlockedReason?: string | null
+  /** Present only for the designated founder-owned canary instance when candidate mode is configured. */
+  candidateImage?: string | null
+  candidateLabel?: string | null
+  canary?: boolean
+  candidateWebMobileSupported?: boolean
 }
 
 export interface AdminImageUpgrade {

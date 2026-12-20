@@ -164,6 +164,11 @@ export function AdminInstancesView() {
                 <div className="grid gap-1">
                   <span className="type-mono">{info?.currentLabel ?? formatImage(i.image)}</span>
                   <span className="type-label text-muted-foreground">{info ? imageStatusId(info.status) : "-"}</span>
+                  {info?.canary && info.candidateLabel ? (
+                    <span className="type-label text-muted-foreground">
+                      Canary → {info.candidateLabel}
+                    </span>
+                  ) : null}
                   {info?.upgradeEligible === false && info.status !== "up_to_date" && info.upgradeBlockedReason ? (
                     <span className="type-label text-muted-foreground">
                       {imageUpgradeBlockedReasonId(info.upgradeBlockedReason)}

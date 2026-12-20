@@ -57,7 +57,10 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
   const info = i.imageInfo
   const latest = imageUpgrades[0]
   const activeUpgrade = latest && ACTIVE_UPGRADE.has(latest.status)
-  const doneUpgrade = imageUpgrades.find((u) => u.status === "COMPLETED")
+  const rollbackUpgrade =
+    imageUpgrades.find((u) => u.status === "ROLLBACK_FAILED") ??
+    imageUpgrades.find((u) => u.status === "COMPLETED" && i.image === u.toImage)
+  const isCandidateCanary = Boolean(info?.canary && info.candidateImage)
 
   function openDialog(kind: "upgrade" | "rollback") {
     setDialog(kind)
@@ -80,7 +83,7 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
       })
     } else if (dialog === "rollback") {
       rollback.mutate(
-        { reason: reason.trim(), ...(doneUpgrade ? { upgradeId: doneUpgrade.id } : {}) },
+        { reason: reason.trim(), ...(rollbackUpgrade ? { upgradeId: rollbackUpgrade.id } : {}) },
         {
           onSuccess: () => { toast.success("Rollback image masuk antrean."); setDialog(null) },
           onError: (e) => setError(upgradeError(e)),
@@ -130,6 +133,12 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
             items={[
               { k: "Versi saat ini", v: <span className="type-mono break-all">{info?.currentLabel ?? imageShort(i.image)}</span> },
               { k: "Versi stabil tersedia", v: <span className="type-mono break-all">{info?.stableLabel ?? "-"}</span> },
+              ...(isCandidateCanary && info?.candidateLabel
+                ? [
+                    { k: "Versi kandidat (canary)", v: <span className="type-mono break-all">{info.candidateLabel}</span> },
+                    { k: "Web & Mobile (kandidat)", v: info.candidateWebMobileSupported ? "Didukung" : "Tidak didukung versi kandidat" },
+                  ]
+                : []),
               { k: "Status pembaruan", v: info ? imageStatusId(info.status) : "-" },
               {
                 k: "Kelayakan upgrade",
@@ -152,16 +161,20 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
               disabled={activeUpgrade || upgrade.isPending || info?.status === "up_to_date" || info?.upgradeEligible === false || i.status === "UPGRADING"}
               onClick={() => openDialog("upgrade")}
             >
-              {info?.status === "update_failed" || info?.status === "update_available" ? "Upgrade ke versi stabil" : "Upgrade image"}
+              {isCandidateCanary
+                ? "Upgrade canary ke kandidat"
+                : info?.status === "update_failed" || info?.status === "update_available"
+                  ? "Upgrade ke versi stabil"
+                  : "Upgrade image"}
             </Button>
-            {doneUpgrade && i.image === doneUpgrade.toImage ? (
+            {rollbackUpgrade ? (
               <Button
                 type="button"
                 variant="ghost"
                 disabled={activeUpgrade || rollback.isPending || i.status === "UPGRADING"}
                 onClick={() => openDialog("rollback")}
               >
-                Rollback ke versi sebelumnya
+                {rollbackUpgrade.status === "ROLLBACK_FAILED" ? "Coba lagi rollback" : "Rollback ke versi sebelumnya"}
               </Button>
             ) : null}
             {activeUpgrade && latest ? (
@@ -327,7 +340,9 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
             <AlertDialogDescription>
               {dialog === "rollback"
                 ? "Instance akan dihentikan sementara, backup pra-upgrade dipulihkan ke volume data, lalu container dibuat ulang dengan image sebelumnya dan diperiksa kesehatannya."
-                : "Instance akan dihentikan sementara, volume data dicadangkan dan diverifikasi, image diganti ke digest stabil yang disetujui, lalu gateway diperiksa kesiapannya. Bila gagal, image dan backup sebelumnya dipulihkan otomatis. Instance dan volume data tidak dihapus."}
+                : isCandidateCanary
+                  ? "Instance canary akan dihentikan sementara, volume data dicadangkan dan diverifikasi, image diganti ke digest kandidat canary, lalu gateway diperiksa kesiapannya. Provisioning pelanggan baru tetap di versi stabil. Bila gagal, image dan backup sebelumnya dipulihkan otomatis. Instance dan volume data tidak dihapus."
+                  : "Instance akan dihentikan sementara, volume data dicadangkan dan diverifikasi, image diganti ke digest stabil yang disetujui, lalu gateway diperiksa kesiapannya. Bila gagal, image dan backup sebelumnya dipulihkan otomatis. Instance dan volume data tidak dihapus."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-2">
@@ -366,6 +381,8 @@ function upgradeError(e: unknown): string {
     case "image_incompatible": return "Image target belum diizinkan untuk Web & Mobile Access."
     case "runtime_unavailable": return "Node runtime offline atau agent runtime belum diperbarui."
     case "image_upgrade_concurrency_limit": return "Batas pembaruan bersamaan sudah tercapai. Tunggu pembaruan yang berjalan selesai."
+    case "canary_restricted": return "Pembaruan sedang dibatasi hanya untuk instance canary yang ditunjuk."
+    case "canary_owner_required": return "Instance canary harus dimiliki oleh akun admin."
     case "capacity_unavailable":
     case "capacity_full": return "Kapasitas node tidak cukup untuk backup pra-upgrade."
     case "backup_missing": return "Belum ada backup pra-upgrade yang terverifikasi untuk rollback."

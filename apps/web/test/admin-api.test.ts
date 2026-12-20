@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { createAdminApi, toPage } from "../src/lib/api/admin"
 import { canInviteWaitlist, waitlistInviteErrorMessage, waitlistStatusLabel } from "../src/lib/admin-waitlist"
+import { imageUpgradeBlockedReasonId } from "../src/lib/admin-format"
 
 const BASE = "https://api.cloud.nibie.app"
 
@@ -129,5 +130,12 @@ describe("waiting list", () => {
 describe("toPage", () => {
   it("renames the cursor and keeps the array", () => {
     expect(toPage({ rows: [1, 2], nextCursor: "c" }, "rows")).toEqual({ items: [1, 2], nextCursor: "c" })
+  })
+})
+
+describe("image upgrade blocked reasons", () => {
+  it("maps canary restriction codes to Indonesian labels", () => {
+    expect(imageUpgradeBlockedReasonId("canary_restricted")).toBe("Dibatasi hanya untuk instance canary")
+    expect(imageUpgradeBlockedReasonId("canary_owner_required")).toBe("Instance canary harus milik akun admin")
   })
 })

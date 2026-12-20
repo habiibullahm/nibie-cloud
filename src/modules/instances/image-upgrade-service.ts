@@ -7,7 +7,7 @@ import { deriveApiKey } from '../runtime/api-key.js';
 import { AUTH_REJECTED_DETAIL, type DiskQuotaMode, type EgressPolicyMode, type RuntimeManager, type SupportedRuntime } from '../runtime/types.js';
 import { ConfigUnreadableError } from '../runtime/hermes-config.js';
 import { assertPinnedImage } from '../runtime/image-policy.js';
-import { ACTIVE_IMAGE_UPGRADE_STATUSES, loadImageInfos, type ImageInfo, type ImageInfoConfig } from './image-info.js';
+import { ACTIVE_IMAGE_UPGRADE_STATUSES, isCanaryOwner, loadImageInfos, type ImageInfo, type ImageInfoConfig } from './image-info.js';
 import { recordEvent, transition } from './instance-repo.js';
 import { newLease, startHeartbeat, type Lease } from './lease.js';
 import { markApplied, runtimeSpec } from './runtime-apply.js';
@@ -16,7 +16,7 @@ const LABEL_MAX = 40;
 const DEFAULT_UPGRADE_HEALTH_TIMEOUT_MS = 600_000;
 const DEFAULT_ROLLBACK_HEALTH_TIMEOUT_MS = 360_000;
 const DEFAULT_MAX_OPERATION_MS = 25 * 60_000;
-const DEFAULT_MAX_ACTIVE_UPGRADES = 2;
+const DEFAULT_MAX_ACTIVE_UPGRADES = 1;
 
 export interface ImageUpgradeAudit {
   record(input: {
@@ -35,6 +35,13 @@ export interface ImageUpgradeServiceDeps {
   logger: Logger;
   approvedImage: string;
   approvedImageLabel: string;
+  /** Optional candidate image authorized strictly for canaryInstanceId. Never used for new provisioning. */
+  candidateImage?: string | null;
+  candidateImageLabel?: string | null;
+  /** Optional UUID of the single founder-owned canary instance allowed to receive upgrades. */
+  canaryInstanceId?: string | null;
+  /** Lowercased admin/founder owner emails allowed to own the canary instance (required in production when canaryInstanceId is set). */
+  canaryOwnerEmails?: readonly string[];
   production: boolean;
   masterKey: string;
   containerRuntime?: SupportedRuntime;
@@ -45,7 +52,7 @@ export interface ImageUpgradeServiceDeps {
   mobileAccessImages?: readonly string[];
   /** Node/agent eligibility; offline nodes and outdated runtime agents are excluded from upgrades. */
   nodeEligibility?: (nodeId: string) => { eligible: boolean; reason: string | null };
-  /** Maximum active upgrade/rollback rows across the deployment (default 2 for the initial rollout). */
+  /** Maximum active upgrade/rollback rows across the deployment (default 1; forced to 1 when canaryInstanceId is set). */
   maxActiveUpgrades?: number;
   /**
    * Fail closed when the node cannot hold the temporary pre-upgrade archive. `reservedMb` is the
@@ -80,8 +87,15 @@ function fromStatusOf(upgrade: Pick<ImageUpgrade, 'fromStatus'>): UpgradableStat
   return upgrade.fromStatus === 'DEGRADED' || upgrade.fromStatus === 'STOPPED' ? upgrade.fromStatus : 'ACTIVE';
 }
 
-function digestLabel(image: string, stableImage: string, stableLabel: string): string {
+function digestLabel(
+  image: string,
+  stableImage: string,
+  stableLabel: string,
+  candidateImage?: string | null,
+  candidateLabel?: string | null,
+): string {
   if (image === stableImage) return stableLabel;
+  if (candidateImage && image === candidateImage) return candidateLabel ?? digestLabel(image, stableImage, stableLabel);
   const at = image.indexOf('@sha256:');
   if (at >= 0) return `sha256:${image.slice(at + 8, at + 20)}`;
   return image.length > LABEL_MAX ? image.slice(0, LABEL_MAX) : image;
@@ -124,6 +138,17 @@ export class ImageUpgradeService {
   constructor(private readonly d: ImageUpgradeServiceDeps) {
     assertPinnedImage(d.approvedImage, { production: d.production });
     if (!d.approvedImageLabel || d.approvedImageLabel.length > LABEL_MAX) throw new ValidationError('Invalid approved image label');
+    if (d.candidateImage) {
+      assertPinnedImage(d.candidateImage, { production: d.production });
+      if (!d.canaryInstanceId) throw new ValidationError('canaryInstanceId is required when candidateImage is set');
+      if (!d.candidateImageLabel || d.candidateImageLabel.length > LABEL_MAX) throw new ValidationError('Invalid candidate image label');
+    }
+    if (d.canaryInstanceId) {
+      if (!isUuid(d.canaryInstanceId)) throw new ValidationError('Invalid canaryInstanceId');
+      if (d.production && (!d.canaryOwnerEmails || d.canaryOwnerEmails.length === 0)) {
+        throw new ValidationError('canaryOwnerEmails is required in production when canaryInstanceId is set');
+      }
+    }
     this.pollIntervalMs = d.pollIntervalMs ?? 500;
     // First start of v1.0.7 on a volume was observed up to ~5m50s under local staging load (bundled
     // plugin discovery/updates). The upgrade-specific target timeout is 600 s; provisioning/reconcile
@@ -135,8 +160,9 @@ export class ImageUpgradeService {
     }
     this.leaseTtlMs = d.leaseTtlMs ?? 60_000;
     this.maxOperationMs = d.maxOperationMs ?? DEFAULT_MAX_OPERATION_MS;
-    this.maxActiveUpgrades = d.maxActiveUpgrades ?? DEFAULT_MAX_ACTIVE_UPGRADES;
-    if (!Number.isInteger(this.maxActiveUpgrades) || this.maxActiveUpgrades < 1) throw new ValidationError('Invalid max active image upgrades');
+    const configuredMax = d.maxActiveUpgrades ?? DEFAULT_MAX_ACTIVE_UPGRADES;
+    if (!Number.isInteger(configuredMax) || configuredMax < 1) throw new ValidationError('Invalid max active image upgrades');
+    this.maxActiveUpgrades = d.canaryInstanceId ? 1 : configuredMax;
     this.backupRetentionDays = d.backupRetentionDays ?? 7;
     if (!Number.isInteger(this.backupRetentionDays) || this.backupRetentionDays < 1) throw new ValidationError('Invalid backup retention days');
     this.now = d.now ?? (() => new Date());
@@ -151,21 +177,27 @@ export class ImageUpgradeService {
       stableImage: this.d.approvedImage,
       stableLabel: this.d.approvedImageLabel,
       mobileAccessImages: this.d.mobileAccessImages ?? [],
+      candidateImage: this.d.candidateImage ?? null,
+      candidateLabel: this.d.candidateImageLabel ?? null,
+      canaryInstanceId: this.d.canaryInstanceId ?? null,
+      ...(this.d.canaryOwnerEmails ? { canaryOwnerEmails: this.d.canaryOwnerEmails } : {}),
+      production: this.d.production,
       ...(this.d.nodeEligibility ? { nodeEligibility: this.d.nodeEligibility } : {}),
     };
   }
 
-  async infos(instances: Array<Pick<Instance, 'id' | 'image' | 'nodeId'>>): Promise<Map<string, ImageInfo>> {
+  async infos(instances: Array<Pick<Instance, 'id' | 'image' | 'nodeId'> & { ownerEmails?: readonly string[] }>): Promise<Map<string, ImageInfo>> {
     return loadImageInfos(this.d.prisma, instances, this.imageConfig());
   }
 
-  async info(instance: Pick<Instance, 'id' | 'image' | 'nodeId'>): Promise<ImageInfo> {
+  async info(instance: Pick<Instance, 'id' | 'image' | 'nodeId'> & { ownerEmails?: readonly string[] }): Promise<ImageInfo> {
     return (await this.infos([instance])).get(instance.id)!;
   }
 
   /**
-   * Creates one idempotent upgrade request for the approved digest. The row is the durable intent;
-   * duplicate requests while an upgrade is active return the same row without creating a second job.
+   * Creates one idempotent upgrade request for the approved digest (or candidate digest on the designated
+   * founder canary). The row is the durable intent; duplicate requests while an upgrade is active return
+   * the same row without creating a second job.
    */
   async request(input: {
     instanceId: string;
@@ -175,9 +207,6 @@ export class ImageUpgradeService {
     targetImage?: string;
   }): Promise<{ upgrade: ImageUpgrade; created: boolean }> {
     if (!isUuid(input.instanceId)) throw new NotFoundError('Instance not found');
-    const target = input.targetImage ?? this.d.approvedImage;
-    if (target !== this.d.approvedImage) throw new ValidationError('Target image is not the operator-approved stable image');
-    assertPinnedImage(target, { production: this.d.production });
     if (!input.actorEmail || !input.actorEmail.trim()) throw new ValidationError('Actor is required');
     if (!input.reason || input.reason.trim().length < 3) throw new ValidationError('Reason is required');
 
@@ -187,9 +216,32 @@ export class ImageUpgradeService {
         ...(input.tenantId ? { tenantId: input.tenantId } : {}),
         status: { not: 'DELETED' },
       },
-      include: { plan: true },
+      include: {
+        plan: true,
+        tenant: { select: { members: { select: { user: { select: { email: true } } } } } },
+      },
     });
     if (!inst) throw new NotFoundError('Instance not found');
+
+    // Enforce canary restriction before target image matching so non-canary instances always fail closed.
+    if (this.d.canaryInstanceId) {
+      if (inst.id !== this.d.canaryInstanceId) {
+        throw new ConflictError('Managed image upgrades are restricted to the designated founder canary instance', 'canary_restricted');
+      }
+      if (this.d.production || (this.d.canaryOwnerEmails && this.d.canaryOwnerEmails.length > 0)) {
+        const memberEmails = inst.tenant.members.map((m) => m.user.email);
+        if (!isCanaryOwner(memberEmails, this.d.canaryOwnerEmails, this.d.production)) {
+          throw new ConflictError('The designated canary instance must be owned by an admin account', 'canary_owner_required');
+        }
+      }
+    }
+
+    const candidateAllowed = Boolean(this.d.candidateImage && this.d.canaryInstanceId && inst.id === this.d.canaryInstanceId);
+    const defaultTarget = candidateAllowed ? this.d.candidateImage! : this.d.approvedImage;
+    const target = input.targetImage ?? defaultTarget;
+    const allowedTargets = candidateAllowed ? [this.d.candidateImage!, this.d.approvedImage] : [this.d.approvedImage];
+    if (!allowedTargets.includes(target)) throw new ValidationError('Target image is not an operator-approved image');
+    assertPinnedImage(target, { production: this.d.production });
 
     const existing = await this.d.prisma.imageUpgrade.findFirst({
       where: { instanceId: inst.id, status: { in: [...ACTIVE_IMAGE_UPGRADE_STATUSES] } },
@@ -433,7 +485,9 @@ export class ImageUpgradeService {
       if (e instanceof ConflictError) return this.getUpgrade(upgrade.id);
       throw e;
     }
-    const targetStatus: UpgradableStatus = inst.status === 'DEGRADED' ? 'ACTIVE' : (inst.status as UpgradableStatus);
+    const targetStatus: UpgradableStatus = inst.status === 'DEGRADED'
+      ? (fromStatusOf(upgrade) === 'STOPPED' ? 'STOPPED' : 'ACTIVE')
+      : (inst.status as UpgradableStatus);
     const fresh = await this.d.prisma.instance.findUniqueOrThrow({ where: { id: inst.id } });
     return this.leased(inst.id, lease, async (owner) => {
       await this.rollbackHeld(fresh, upgrade, plan, owner, targetStatus, 'manual_rollback', 'Manual rollback to the previous image');
@@ -744,14 +798,14 @@ export class ImageUpgradeService {
     }
   }
 
-  /** Worst-case plan storage reserved by other active/retained upgrade backups (one deterministic volume per instance). */
-  private async reservedBackupStorageMb(db: Prisma.TransactionClient | PrismaClient, excludeUpgradeId?: string): Promise<number> {
+  /** Worst-case plan storage reserved by other active/retained upgrade backups on the same node (one deterministic volume per instance). */
+  private async reservedBackupStorageMb(db: Prisma.TransactionClient | PrismaClient, nodeId: string, excludeUpgradeId?: string): Promise<number> {
     const cutoff = this.retentionCutoff();
     const rows = await db.imageUpgrade.findMany({
       where: {
         ...(excludeUpgradeId ? { id: { not: excludeUpgradeId } } : {}),
         backupPrunedAt: null,
-        instance: { status: { not: 'DELETED' } },
+        instance: { nodeId, status: { not: 'DELETED' } },
         OR: [
           { status: { in: [...ACTIVE_IMAGE_UPGRADE_STATUSES] } },
           {
@@ -781,7 +835,7 @@ export class ImageUpgradeService {
     excludeUpgradeId?: string,
   ): Promise<void> {
     if (!this.d.capacityCheck) return;
-    const reservedMb = await this.reservedBackupStorageMb(db, excludeUpgradeId);
+    const reservedMb = await this.reservedBackupStorageMb(db, inst.nodeId, excludeUpgradeId);
     const result = await this.d.capacityCheck(inst, plan, reservedMb);
     if (!result.ok) throw new AppError('The node cannot hold the temporary pre-upgrade backup', 409, 'capacity_full');
   }
@@ -808,7 +862,7 @@ export class ImageUpgradeService {
   }
 
   private label(image: string): string {
-    return digestLabel(image, this.d.approvedImage, this.d.approvedImageLabel);
+    return digestLabel(image, this.d.approvedImage, this.d.approvedImageLabel, this.d.candidateImage, this.d.candidateImageLabel);
   }
 
   private newLease(): Lease {

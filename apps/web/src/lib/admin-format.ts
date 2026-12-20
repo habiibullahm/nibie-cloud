@@ -119,6 +119,8 @@ const IMAGE_UPGRADE_BLOCKED_REASON: Record<string, string> = {
   upgrade_in_progress: "Pembaruan sedang berjalan",
   node_offline: "Node runtime offline",
   runtime_agent_outdated: "Agent runtime belum diperbarui",
+  canary_restricted: "Dibatasi hanya untuk instance canary",
+  canary_owner_required: "Instance canary harus milik akun admin",
 }
 
 const IMAGE_UPGRADE_STATUS: Record<string, string> = {

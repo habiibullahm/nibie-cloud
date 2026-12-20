@@ -1,6 +1,88 @@
 # Current State — Hermes Cloud
 
-## 2026-12-20 · PR #173 release preparation and controlled rollout gate (branch `feat/managed-image-upgrade`; not merged/deployed)
+## 2026-12-20 · PR #173 candidate-image isolation, founder canary restriction & full 74-file regression (branch `feat/managed-image-upgrade`; not merged/deployed)
+
+This entry supersedes the earlier PR #173 status notes below for candidate/canary isolation, default
+concurrency, live production telemetry, billing timeout investigation and the complete 74-file integration
+regression.
+
+- **Gate status.** PR #173 remains a draft; **no merge, no production deploy, no migration, no env change and
+  no customer container change were made.** Ready for founder review / **GO for Gate 1 (pending founder
+  approval)**; **NO-GO for unapproved merge, activation or customer upgrades**.
+- **Resolved release blockers on branch.**
+  - **Candidate vs. stable provisioning isolation:** added optional `HERMES_CANDIDATE_IMAGE`,
+    `HERMES_CANDIDATE_IMAGE_LABEL` and `IMAGE_UPGRADE_CANARY_INSTANCE_ID` (digest-pinned in production;
+    candidate requires canary UUID; production canary requires `ADMIN_EMAILS`). `InstanceService` stays
+    strictly on `HERMES_STABLE_IMAGE`/`HERMES_IMAGE` and never receives the candidate digest.
+  - **Single founder-owned canary enforcement & concurrency=1:** `IMAGE_UPGRADE_MAX_ACTIVE` now defaults to
+    **1** (config rejects `> 1` while `IMAGE_UPGRADE_CANARY_INSTANCE_ID` is set; service forces `1` in canary
+    mode). Non-canary instances fail closed with `409 canary_restricted` before target comparison (individual
+    and batch); non-admin/non-founder owners on the canary UUID fail closed with `409 canary_owner_required`.
+    Non-canary `ImageInfo` omits candidate metadata.
+  - **Shared config & backup/rollback fixes:** extracted `imageInfoConfigFrom` (shared by `main.ts` and
+    `admin-routes.ts`), extended admin `GET /system` `settings.images` and MCP `upgrade_instance_image`
+    optional `targetImage`, updated dashboard admin UI (canary label, candidate rows, rollback retry button,
+    Indonesian error/reason mappings), scoped `reservedBackupStorageMb` by `nodeId`, preserved `STOPPED` status
+    when retrying a `ROLLBACK_FAILED` rollback, and recreated undersized upgrade backup volumes when enforced
+    quota `< Plan.storageMb`.
+  - **Runbook (`docs/runbook-image-upgrade.md`):** rewritten with exact **Gate 1–5** sequencing, env diffs,
+    Gate 2 founder-canary provisioning step (0 admin-owned live instances exist), browser-assisted founder
+    canary protocol (Webapp, Nous auth, Telegram, BYOK/NibieRouter, persistence, egress, backup, manual
+    rollback), rollback commands, and quantitative halt thresholds.
+- **Read-only production inspection (`jkt-1`, `2026-12-20T08:01:01Z`, re-checked after cleanup).**
+  Backend `hermes-cloud-backend:da2b3e2` running/healthy; `40` migrations applied; no `ImageUpgrade` table;
+  `HERMES_STABLE_IMAGE`, `HERMES_STABLE_IMAGE_LABEL`, `HERMES_CANDIDATE_IMAGE`, `HERMES_CANDIDATE_IMAGE_LABEL`,
+  `IMAGE_UPGRADE_CANARY_INSTANCE_ID` and `IMAGE_UPGRADE_MAX_ACTIVE` all unset; `HERMES_IMAGE` and single
+  `MOBILE_ACCESS_IMAGES` entry remain v0.23.1 digest `276d44685c65…bda08`. **41 live instances**
+  (`30 ACTIVE`, `11 STOPPED`) + `20 DELETED`; 41 tenant containers (`30 running`, `11 exited`) all on
+  `276d44685c65`. Plans: `40 beta-starter` (`3,072 MiB`) + `1 hosting` (`10,240 MiB`); `4 ACTIVE`
+  `configRevision` gaps; `MobileAccess`: `3 READY`, `5 AUTH_REQUIRED`; `0` admin-owned live instances.
+  Nodes: `jkt-1` local/schedulable, `jkt-2` `agentManaged`/unschedulable (offline, 0 instances).
+  Host: `4` vCPU, `load1 = 0.41`; RAM `15,485` total / `9,857` used / **`5,627 MiB` available** (30 tenants =
+  `8,589 MiB`); root `221,621` total / `55,596` used / **`156,896 MiB (~153 GiB)` free**; XFS `/dev/loop0`
+  `163,776` total / `4,736` used / `4,753` peak -> **`159,023 MiB` free after peak** (`df -BM`: `159,041 MiB`).
+  Backup reservation: 1 `beta-starter` canary = `3,072 MiB` (`1.9%` of free XFS); worst-case all-41 retained
+  backups = `133,120 MiB` -> **`25,903 MiB` margin (`~16.3%`)**.
+- **Billing timeout investigation.** Ran all 5 billing integration suites individually with `DATABASE_URL` and
+  `REDIS_URL`: **138/138 passed in 147.88s wall time** (`billing-api` 27/27 in 26.55s, `billing-plan-change`
+  16/16 in 21.81s, `billing-service` 55/55 in 23.83s, `billing-tick` 20/20 in 18.36s, `billing-upgrade` 20/20
+  in 41.80s). No hang, leak or assertion failure was found; the earlier 1500 s all-in-one timeout was
+  cumulative serial runtime across 74 files under Docker Desktop load (plus 7x `1500 ms` `settle()` sleeps in
+  `billing-api.test.ts`).
+- **Complete verification evidence (final code head; temporary Docker resources cleaned up).**
+  - Backend `pnpm build` (`tsc --noEmit`): passed.
+  - Linux/WSL backend unit suite (`/home/dans/nibie-ci`): **64/64 files, 691/691 tests passed, 0 failed,
+    0 skipped** (includes `egress-canary`, `egress-rules`, `secrets-boundary`, `image-upgrade-release`).
+  - Migration compatibility (fresh PG16, 40 pre-PR migrations + existing `ACTIVE` v0.23.1 `Instance` +
+    migration `20261219110000_image_upgrades`): existing row intact, `UPGRADING` enum present, `ImageUpgrade`
+    RLS enabled, historic `COMPLETED` allowed, one active `PENDING` allowed, duplicate active `PENDING`
+    rejected by `ImageUpgrade_one_active_per_instance`.
+  - **All 74/74 integration test files passed (855 passed, 2 skipped, 0 failed):**
+    - Batch 0 (8 files, Windows + PG16 + Redis7 + Docker): `image-upgrade` **22/22**, `image-upgrade-docker`
+      **1/1**, `admin-api-keys` **7/7**, 5 billing suites **138/138** (subtotal **168 passed, 0 failed**).
+    - Batch 1 (22 files, Windows + PG16 + Redis7 + Docker): **210 passed, 2 skipped** (`egress-canary.test.ts`
+      host-rules cases requiring `HERMES_CANARY_IMAGE` + `HERMES_EGRESS_RULES`; **not counted as passed**).
+    - Batch 2 (22 files): 21 files Windows (**177 passed**) + `job-shutdown.test.ts` WSL with `redis-server`
+      (**3 passed**; Windows `ENOENT`) -> subtotal **180 passed, 0 failed**.
+    - Batch 3 (22 files): 21 files Windows (**273 passed**) + `safe-fetch.test.ts` WSL with `openssl`
+      (**24 passed**; Windows `ENOENT`) -> subtotal **297 passed, 0 failed**.
+  - Dashboard (`apps/web`): `pnpm typecheck`, `pnpm lint`, **40/40 files (325/325 tests)**, `pnpm build`
+    passed.
+  - Landing (`apps/landing`): `pnpm typecheck`, `pnpm lint`, **6/6 files (91/91 tests)**, `pnpm build`
+    (static export + 20 CSP hashes) passed.
+  - Docs (`apps/docs`): `node_modules` not installed in this worktree (`fumadocs-mdx` unavailable locally);
+    verified by GitHub CI `docs` job.
+  - E2E (`e2e`): `pnpm typecheck` and `pnpm test:t0` **57/57 passed** (3.6m) against fresh builds.
+  - Real official-image staging acceptance (prior code head, unchanged image/backup/health paths): 41/41
+    persisted checks + `--final-only` **11/11** passed (STOPPED Webapp port 9120 + fresh v1.0.7 provisioning
+    70.9 s).
+- **Remaining non-technical gates / blockers.** Founder approval for Gate 1 (merge & backend-only deploy with
+  stable/candidate/canary vars unset); Gate 2 founder-owned canary instance creation + candidate env activation;
+  Gate 3 live browser-assisted verification (Nous Portal sign-in/ownership, Telegram test bot, real BYOK/
+  NibieRouter inference, production egress policy during v1.0.7 first-start plugin setup, manual rollback drill);
+  `jkt-2` remains offline (0 instances).
+
+## 2026-12-20 · PR #173 release preparation and controlled rollout gate (superseded by entry above)
 
 This entry supersedes the earlier PR #173 verification record below for timeout defaults, staging final
 checks, rollout concurrency, node/agent eligibility and deployment/canary preparation.
