@@ -166,7 +166,8 @@ describe('DockerRuntimeManager.logs (real Docker)', () => {
   }
 
   it('returns stdout and stderr lines, oldest first, limited to the tail', async () => {
-    const id = await printing('for i in 1 2 3 4 5; do echo "line $i"; done; echo "oops" >&2');
+    // Docker's stdout and stderr log copiers are independent, so pace the streams to fix their order.
+    const id = await printing('for i in 1 2 3 4 5; do echo "line $i"; done; sleep 1; echo "oops" >&2');
     const all = await realRuntime().logs(id, { tail: 100 });
     expect(all).toHaveLength(6);
     expect(all[0]).toContain('line 1');

@@ -14,6 +14,7 @@ const sh = (id: string, script: string) => execIn(docker, id, ['sh', '-c', scrip
 
 let a: RuntimeSpec;
 let b: RuntimeSpec;
+let image: string;
 
 const spec = (image: string): RuntimeSpec => ({
   instanceId: randomUUID(),
@@ -27,7 +28,7 @@ const spec = (image: string): RuntimeSpec => ({
 
 describe('tenant isolation', () => {
   beforeAll(async () => {
-    const image = await ensureStubImage();
+    image = await ensureStubImage();
     a = spec(image);
     b = spec(image);
     for (const s of [a, b]) {
@@ -112,13 +113,21 @@ describe('tenant isolation', () => {
   });
 
   it('caps the number of processes at the PID limit', async () => {
-    // Keep the shell's fork error visible, but let its exec stream close while the children are alive.
-    const r = await sh(a.instanceId, 'for i in $(seq 1 400); do sleep 60 >/dev/null 2>&1 & done');
-    expect(r.code).not.toBe(0);
-    expect(r.out).toContain("can't fork");
-    const top = await docker.getContainer(`hermes-${a.instanceId}`).top();
-    expect(top.Processes.length).toBeGreaterThan(50);
-    expect(top.Processes.length).toBeLessThanOrEqual(128);
-    expect((await manager.inspect(a.instanceId)).state).toBe('running');
+    // A separate container keeps this probe independent from the OOM history of the shared one.
+    const c = spec(image);
+    await manager.ensure(c);
+    await manager.start(c.instanceId);
+    try {
+      // Keep the shell's fork error visible, but let its exec stream close while the children are alive.
+      const r = await sh(c.instanceId, 'for i in $(seq 1 400); do sleep 60 >/dev/null 2>&1 & done');
+      expect(r.code).not.toBe(0);
+      expect(r.out).toContain("can't fork");
+      const top = await docker.getContainer(`hermes-${c.instanceId}`).top();
+      expect(top.Processes.length).toBeGreaterThan(50);
+      expect(top.Processes.length).toBeLessThanOrEqual(128);
+      expect((await manager.inspect(c.instanceId)).state).toBe('running');
+    } finally {
+      await manager.remove(c.instanceId, { deleteVolume: true });
+    }
   });
 });
