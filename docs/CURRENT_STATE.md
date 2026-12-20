@@ -1,5 +1,12 @@
 # Current State — Hermes Cloud
 
+## 2026-12-20 · Retired `jkt-2` runtime node fully removed (production DB, `jkt-1` and former host verified)
+
+- **Production DB (`jkt-1`).** Took a fresh backup (`/var/backups/hermes-cloud/hermes-20261220T091200Z.dump`, `525,975` bytes), then ran an atomic Prisma transaction deleting the `jkt-2` `RuntimeNode` row (`0982a95f-18c8-4851-852b-7b3c16469bf3`), its only two referencing Nov 23 internal `DELETED` test rows (`1649186e-bcc2-4515-ae65-dd79a20a767a` / `fleet-recovery-drill` and `b0b33751-537f-4dcb-90b8-42aff8e0d814` / `fleet-test-jkt2`), and their `27` `InstanceEvent` rows after asserting zero live, recovery, retired, reservation, provider, Telegram, mobile-access, subscription, notification, ticket, or router-provisioning references. Verified `RuntimeNode` now contains only `jkt-1` (`c65b7971-63b2-46f8-9026-7ff5f98d3f69`, `id-jakarta`, `schedulable: true`, `agentManaged: false`), loopback `GET /api/v1/runtime-nodes` returns only `jkt-1` (`online: true`), `/readyz` returns `200`, and single-node baseline is **41 live instances** (`30 ACTIVE`, `11 STOPPED`) + **`18 DELETED`**.
+- **`jkt-1` cleanup.** Disabled/removed `hermes-fleet-tunnel-jkt-2.service` (`daemon-reload`), deleted `hermes_fleet_jkt2`, `hermes_fleet_jkt2.pub`, and `known_hosts_fleet` from `/home/ubuntu/.ssh`, and removed the 4 pre-retirement manifest backups (`fleet.json.bak-20261123-cpu`, `fleet.json.bak-20261123-region`, `fleet.json.bak-20261206`, `fleet.json.bak-20261211T061008Z`). Kept live `/etc/hermes-cloud/fleet/fleet.json` (`local: jkt-1`, `remote: []`) and post-retirement backups intact. Case-insensitive grep across `/etc/hermes-cloud` and `/etc/systemd/system` returned no `jkt-2`/`jkt2`/`sg-singapore` matches; `/readyz` `200` and all `41` tenant containers (`30 running`, `11 exited` on `276d44685c65`) remained untouched.
+- **Former `jkt-2` host cleanup.** Disabled/stopped `hermes-egress.service` and removed leftover Nibie Cloud fleet units/drop-ins (`hermes-egress.service`, `hermes-tenant-backup.{service,timer}`, `hermes-tenant-verify.{service,timer}`, `hermes-usage.{service,timer}`, `hermes-volume-quota.{service,timer}`, `hermes-watchdog.{service,timer}`), `/usr/local/sbin` fleet scripts (`hermes-tenant-backup*`, `hermes-tenant-restore`, `hermes-usage`, `hermes-volume-quota`, `hermes-watchdog`), `/etc/hermes-cloud`, `/etc/hermes-egress`, `/opt/hermes-cloud`, `/var/lib/hermes-usage`, `/var/lib/hermes-backup-metadata`, usage/quota logs and logrotate config, Docker volume `hermes-dns-resolv-conf`, and images `hermes-cloud-backend:b604968` and `nibie-canary:binding1`. Personal services remained `active` (`hermes-dash.service`, `hermes-ops.service`, `hermes-backup.timer`) and `systemctl list-unit-files 'hermes-*'` lists only personal units.
+- **Intentionally left unchanged.** The `/srv/hermes-node-volumes.img` XFS mount on `/var/lib/docker/volumes` (holds a non-Hermes Docker volume), the local workstation SSH config alias (shared host block), and generic multi-node test/E2E fixtures in `test/` and `e2e/`. No PR #173 deployment, `backend.env`, or Hermes image changes were made.
+
 ## 2026-12-20 · PR #173 candidate-image isolation, founder canary restriction & full 74-file regression (branch `feat/managed-image-upgrade`; not merged/deployed)
 
 This entry supersedes the earlier PR #173 status notes below for candidate/canary isolation, default
@@ -79,8 +86,8 @@ regression.
 - **Remaining non-technical gates / blockers.** Founder approval for Gate 1 (merge & backend-only deploy with
   stable/candidate/canary vars unset); Gate 2 founder-owned canary instance creation + candidate env activation;
   Gate 3 live browser-assisted verification (Nous Portal sign-in/ownership, Telegram test bot, real BYOK/
-  NibieRouter inference, production egress policy during v1.0.7 first-start plugin setup, manual rollback drill);
-  `jkt-2` remains offline (0 instances).
+  NibieRouter inference, production egress policy during v1.0.7 first-start plugin setup, manual rollback drill).
+  (`jkt-2` was fully removed on 2026-12-20; see entry above.)
 
 ## 2026-12-20 · PR #173 release preparation and controlled rollout gate (superseded by entry above)
 

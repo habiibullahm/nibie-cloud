@@ -50,13 +50,13 @@ Read-only inspection of `jkt-1` (no production files, env vars, DB rows, or cont
   - `MOBILE_ACCESS_IMAGES=<v0.23.1 digest only>`
   - `HERMES_STABLE_IMAGE`, `HERMES_STABLE_IMAGE_LABEL`, `HERMES_CANDIDATE_IMAGE`, `HERMES_CANDIDATE_IMAGE_LABEL`, `IMAGE_UPGRADE_CANARY_INSTANCE_ID` are all **unset**.
 - **Instances & containers:**
-  - **41 live instances** (`30 ACTIVE`, `11 STOPPED`) + `20 DELETED`.
+  - **41 live instances** (`30 ACTIVE`, `11 STOPPED`) + `18 DELETED` (2 Nov 23 internal `DELETED` `jkt-2` test rows were removed during full `jkt-2` cleanup on 2026-12-20; was `20 DELETED` at `08:01:01Z`).
   - Docker: 41 tenant containers (`30 running`, `11 exited`), all on image ID `276d44685c65`.
   - Plans: **40 `beta-starter`** (`3,072 MiB` quota, `1,024 MiB` RAM, `1,000` cpuMillis) + **1 `hosting`** (`10,240 MiB` quota, `1,024 MiB` RAM, `1,000` cpuMillis).
   - `configRevision > appliedRevision`: `4 ACTIVE`, `0 STOPPED`.
   - `MobileAccess`: `3 READY`, `5 AUTH_REQUIRED`.
   - Admin/founder-owned live instances: **0** (`ADMIN_EMAILS` count = 1). A dedicated founder canary instance must be created before Gate 2/3.
-- **Nodes:** `jkt-1` (`id-jakarta`, local, `schedulable: true`, fleet limits `33,000` cpuMillis / `33,792` MiB RAM / `131,072` MiB storage); `jkt-2` (`sg-singapore`, `agentManaged: true`, `schedulable: false`, offline, 0 instances).
+- **Nodes:** `jkt-1` (`id-jakarta`, local, `schedulable: true`, fleet limits `33,000` cpuMillis / `33,792` MiB RAM / `131,072` MiB storage). Former remote node `jkt-2` (`sg-singapore`) was fully removed on 2026-12-20 (DB row, 2 Nov 23 deleted internal test rows and 27 events, `jkt-1` tunnel/SSH keys/pre-retirement manifest backups, and leftover fleet artifacts on the former host).
 - **Host telemetry (`/var/lib/hermes-usage/node.json`, `2026-12-20T08:01:01Z`):**
   - CPU: `4` vCPU, `load1 = 0.41` (uptime load avg `1.19, 0.69, 0.67`).
   - RAM: `15,485` MiB total, `9,857` MiB used, **`5,627` MiB available** (30 running tenants = `8,589` MiB). Swap: `1,987` MiB total, `28` MiB used.
@@ -111,7 +111,7 @@ sudo cp -p /etc/hermes-cloud/backend.env /etc/hermes-cloud/backend.env.bak-pre-p
 2. DB migration count is `41`; `ImageUpgrade` table has RLS enabled and `0` rows; `0` instances in `UPGRADING`.
 3. `GET /api/v1/admin/system` -> `settings.images` shows `approved = <v0.23.1>`, `candidate = null`, `canaryInstanceId = null`, `maxActiveUpgrades = 1`.
 4. `GET /api/v1/admin/instances` and Docker show all `41` live tenant containers still on v0.23.1 (`30 running`, `11 exited`), none recreated or stopped.
-5. `jkt-2` stays unschedulable/offline (`upgradeEligible = false` for any remote/outdated agent).
+5. Only `jkt-1` appears in `RuntimeNode` (`jkt-2` was fully removed on 2026-12-20; `upgradeEligible = false` still applies to any future remote/outdated agent).
 
 **Gate 1 rollback:**
 Confirm zero active `ImageUpgrade` rows and zero `Instance.status = 'UPGRADING'`, then deploy previous backend tag (`da2b3e2`, kept on disk) with the backed-up env file. **Do not drop** the additive enum value or `ImageUpgrade` table.
@@ -229,7 +229,7 @@ Set `HERMES_IMAGE` and `HERMES_STABLE_IMAGE` back to v0.23.1 digest (or unset `H
 - **Wave 1 (concurrency `1`):** upgrade 1–2 low-risk instances (include 1 `STOPPED` and 1 `ACTIVE` non-MobileAccess, or verify the 4 `configRevision`-gap instances carefully). Wait for terminal state, inspect events/logs/metrics/halt thresholds.
 - **Wave 2 (concurrency `1`):** upgrade 1 `MobileAccess` instance (`READY` or `AUTH_REQUIRED`); confirm Web & Mobile stays compatible and `MOBILE_ACCESS_IMAGES` holds both digests.
 - **Wave 3+ (optional `IMAGE_UPGRADE_MAX_ACTIVE=2`):** only after Waves 1–2 succeed with zero rollbacks/failures and healthy RAM/XFS margins, optionally raise `IMAGE_UPGRADE_MAX_ACTIVE=2` and recreate backend. Submit explicit batches of 2–4 instances (`POST /api/v1/admin/image-upgrades/batch`), waiting for terminal rows and checking halt thresholds between every wave. Never submit all 41 instances at once.
-- **Remote nodes:** `jkt-2` is offline/unschedulable with 0 instances; before enabling upgrades on any remote node, deploy the updated backend/agent image (`AGENT_VERSION=2`) and pre-pull v1.0.7 there.
+- **Remote nodes:** no remote nodes remain (`jkt-2` was fully removed on 2026-12-20); before enabling upgrades on any future remote node, deploy the updated backend/agent image (`AGENT_VERSION=2`) and pre-pull v1.0.7 there.
 - **Post-rollout cleanup (after 7-day rollback window):**
   1. Confirm all live instances are on v1.0.7 (`GET /api/v1/admin/instances`), zero `ROLLBACK_FAILED` rows, and zero failed jobs.
   2. Remove the old v0.23.1 digest from `MOBILE_ACCESS_IMAGES` and recreate backend.
