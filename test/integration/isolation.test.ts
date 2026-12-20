@@ -112,8 +112,22 @@ describe('tenant isolation', () => {
     await manager.ensure(c);
     await manager.start(c.instanceId);
     try {
-      const r = await sh(c.instanceId, 'x=$(head -c 400000000 /dev/zero | tr "\\0" a); echo ${#x}');
-      expect(r.out.trim()).not.toBe('400000000');
+      let ready = false;
+      for (let i = 0; i < 40; i += 1) {
+        const ps = await sh(c.instanceId, 'ps -o user,args');
+        if (/^hermes\s+nc -lk/m.test(ps.out)) {
+          ready = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      expect(ready, 'stub gateway did not finish booting').toBe(true);
+      const r = await sh(
+        c.instanceId,
+        'echo 1000 > /proc/self/oom_score_adj && exec awk \'BEGIN { s = "a"; while (length(s) < 400000000) s = s s; print length(s) }\'',
+      );
+      expect(r.code).not.toBe(0);
+      expect(r.out.trim()).not.toMatch(/^[4-9]\d{8,}$/);
       const info = await manager.inspect(c.instanceId);
       expect(info.state, JSON.stringify(info)).toBe('running');
     } finally {
