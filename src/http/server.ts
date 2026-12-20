@@ -5,6 +5,8 @@ import type { Config } from '../config/env.js';
 import { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { JobQueue } from '../modules/jobs/types.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
+import type { ImageUpgradeService } from '../modules/instances/image-upgrade-service.js';
+import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
 import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { isDatabaseUnavailable } from '../db/errors.js';
@@ -62,6 +64,9 @@ export function buildServer(deps: {
   mobileAccess?: MobileAccessService | null;
   /** First-party ownership verification transactions for Mobile & Web Access. */
   mobileVerifier?: MobileAccessVerifier | null;
+  /** Managed Hermes image upgrades (status/history + operator commands). Absent: those routes answer 404. */
+  imageUpgrades?: ImageUpgradeService | null;
+  imageUpgradeCommands?: ImageUpgradeCommands | null;
 }): FastifyInstance {
   const { service, config, logger, customer } = deps;
   const integrations = deps.integrations ?? null;
@@ -108,7 +113,11 @@ export function buildServer(deps: {
   app.get('/healthz', async () => ({ status: 'ok' }));
   registerReadyz(app, deps.readiness ?? {});
 
-  registerOperatorRoutes(app, { service, commands, queue: deps.queue ?? null, config, integrations, nodes: deps.nodes });
+  registerOperatorRoutes(app, {
+    service, commands, queue: deps.queue ?? null, config, integrations, nodes: deps.nodes,
+    ...(deps.imageUpgrades ? { imageUpgrades: deps.imageUpgrades } : {}),
+    ...(deps.imageUpgradeCommands ? { imageUpgradeCommands: deps.imageUpgradeCommands } : {}),
+  });
   const billing = deps.billing ?? null;
   if (customer) registerPublicRoutes(app, { prisma: customer.prisma, config, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ...(customer.fleet ? { fleet: customer.fleet } : {}) });
   if (customer) registerCustomerRoutes(app, { customer, service, commands, config, integrations, logs: deps.logs ?? null, billing, mailer: deps.mailer ?? null, captcha: deps.captcha ?? null, ai: deps.ai ?? null, router: deps.router ?? null, mobileAccess: deps.mobileAccess ?? null });

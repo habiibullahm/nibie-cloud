@@ -14,6 +14,7 @@ import type { NodeScheduler } from './node-scheduler.js';
 import { totalLoad } from './capacity.js';
 import { waitingQueueCount } from './free-beta.js';
 import { trialDataUntil } from './free-trial.js';
+import { assertNoActiveImageUpgrade, type ImageInfo } from './image-info.js';
 
 export interface InstanceView {
   id: string;
@@ -28,6 +29,8 @@ export interface InstanceView {
   /** Free trial: when the instance is stopped, and when its kept data is deleted. Null: no trial. */
   trialEndsAt: Date | null;
   trialDataUntil: Date | null;
+  /** Managed Hermes image status for the customer overview (absent on older/unit-test wiring). */
+  imageInfo?: ImageInfo;
 }
 
 export interface ProvisionInput {
@@ -95,6 +98,8 @@ export interface InstanceServiceDeps {
   ) => Promise<string | null>;
   /** Best-effort immediate delivery after the ACTIVE transaction commits; pending rows are retried by the billing tick. */
   deliverInstanceNotification?: (notificationId: string) => Promise<unknown>;
+  /** Batch image status loader for customer views (wired to ImageUpgradeService in production). */
+  imageStatus?: (instances: Instance[]) => Promise<Map<string, ImageInfo>>;
 }
 
 class HealthTimeout extends Error {}
@@ -179,6 +184,7 @@ export class InstanceService {
   private readonly freeRetentionDays: number;
   private readonly onInstanceActive?: InstanceServiceDeps['onInstanceActive'];
   private readonly deliverInstanceNotification?: InstanceServiceDeps['deliverInstanceNotification'];
+  private readonly imageStatus?: InstanceServiceDeps['imageStatus'];
 
   constructor(deps: InstanceServiceDeps) {
     assertPinnedImage(deps.image, { production: deps.production });
@@ -194,8 +200,9 @@ export class InstanceService {
     this.pollIntervalMs = deps.pollIntervalMs ?? 500;
     // The official Hermes image takes 45-77s to answer its authenticated readiness probe on a
     // 1 CPU / 1 GiB tenant (canary 2026-12-17; 70.5s measured locally on 2026-12-18). A 30s
-    // budget failed real provisioning with health_check_timeout; 120s keeps margin for slow hosts.
-    this.healthTimeoutMs = deps.healthTimeoutMs ?? 120_000;
+    // First start of a newer Hermes image can take 2-3 minutes (observed 1.5-4 min on v1.0.7), so
+    // keep a 6-minute budget for provisioning/start/restart health checks.
+    this.healthTimeoutMs = deps.healthTimeoutMs ?? 360_000;
     this.leaseTtlMs = deps.leaseTtlMs ?? 60_000;
     this.maxOperationMs = deps.maxOperationMs ?? 10 * 60_000;
     this.now = deps.now ?? (() => new Date());
@@ -208,11 +215,30 @@ export class InstanceService {
     this.freeRetentionDays = deps.freeRetentionDays ?? DEFAULT_FREE_RETENTION_DAYS;
     this.onInstanceActive = deps.onInstanceActive;
     this.deliverInstanceNotification = deps.deliverInstanceNotification;
+    this.imageStatus = deps.imageStatus;
   }
 
   /** The customer-facing shape of an instance, with the trial dates this deployment's retention gives. */
   view(i: Instance): InstanceView {
     return toView(i, this.freeRetentionDays);
+  }
+
+  private async enrich(i: Instance): Promise<InstanceView> {
+    const v = this.view(i);
+    if (!this.imageStatus) return v;
+    const infos = await this.imageStatus([i]);
+    const imageInfo = infos.get(i.id);
+    return imageInfo ? { ...v, imageInfo } : v;
+  }
+
+  private async enrichMany(rows: Instance[]): Promise<InstanceView[]> {
+    if (!this.imageStatus) return rows.map((r) => this.view(r));
+    const infos = await this.imageStatus(rows);
+    return rows.map((r) => {
+      const v = this.view(r);
+      const imageInfo = infos.get(r.id);
+      return imageInfo ? { ...v, imageInfo } : v;
+    });
   }
 
   /**
@@ -222,7 +248,7 @@ export class InstanceService {
    */
   async provision(input: ProvisionInput): Promise<InstanceView> {
     const { instance, plan, needsRun } = await this.createProvisioning(input);
-    return needsRun ? this.runProvision(instance, plan) : this.view(instance);
+    return needsRun ? this.runProvision(instance, plan) : this.enrich(instance);
   }
 
   /**
@@ -350,13 +376,14 @@ export class InstanceService {
   }
 
   async get(tenantId: string, instanceId: string): Promise<InstanceView> {
-    return this.view(await findOwned(this.prisma, tenantId, instanceId));
+    return this.enrich(await findOwned(this.prisma, tenantId, instanceId));
   }
 
   async getForCommand(tenantId: string, instanceId: string): Promise<InstanceView> {
     const instance = await findOwned(this.prisma, tenantId, instanceId);
     if (instance.recoveryNodeId) throw new ConflictError('Instance is being restored by an operator');
-    return this.view(instance);
+    await assertNoActiveImageUpgrade(this.prisma, instance.id);
+    return this.enrich(instance);
   }
 
   /**
@@ -374,7 +401,7 @@ export class InstanceService {
   async list(tenantId: string): Promise<InstanceView[]> {
     if (!isUuid(tenantId)) throw new NotFoundError('Tenant not found');
     const rows = await this.prisma.instance.findMany({ where: { tenantId, deletedAt: null }, orderBy: { createdAt: 'asc' } });
-    return rows.map((r) => this.view(r));
+    return this.enrichMany(rows);
   }
 
   async events(tenantId: string, instanceId: string) {
@@ -385,19 +412,22 @@ export class InstanceService {
 
   async start(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
-    if (decideOp('start', i.status) === 'noop') return this.view(i);
+    await assertNoActiveImageUpgrade(this.prisma, i.id);
+    if (decideOp('start', i.status) === 'noop') return this.enrich(i);
     return this.startFlow(i, 'start');
   }
 
   async restart(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.prisma, i.id);
     decideOp('restart', i.status);
     return this.startFlow(i, i.status === 'STOPPED' ? 'start' : 'restart');
   }
 
   async stop(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
-    if (decideOp('stop', i.status) === 'noop') return this.view(i);
+    await assertNoActiveImageUpgrade(this.prisma, i.id);
+    if (decideOp('stop', i.status) === 'noop') return this.enrich(i);
     const from = i.status;
     const lease = this.newLease();
     await transition(this.prisma, { id: i.id, from, to: 'STOPPING', eventType: 'instance.stopping', message: 'Instance stopping', lease });
@@ -417,7 +447,8 @@ export class InstanceService {
 
   async delete(tenantId: string, instanceId: string): Promise<InstanceView> {
     const i = await findOwned(this.prisma, tenantId, instanceId);
-    if (decideOp('delete', i.status) === 'noop') return this.view(i);
+    await assertNoActiveImageUpgrade(this.prisma, i.id);
+    if (decideOp('delete', i.status) === 'noop') return this.enrich(i);
     const from = i.status;
     const lease = this.newLease();
     await transition(this.prisma, { id: i.id, from, to: 'DELETING', eventType: 'deletion.started', message: 'Deletion started', lease });
@@ -437,6 +468,7 @@ export class InstanceService {
         data: { deletedAt: new Date(), hostPort: null },
       });
       await this.retireCopies(i.id);
+      await this.runtime.removeBackupVolume(i.id).catch(() => undefined);
     });
     return this.get(tenantId, instanceId);
   }
@@ -464,7 +496,7 @@ export class InstanceService {
    */
   async runProvisionById(tenantId: string, instanceId: string): Promise<InstanceView> {
     const inst = await findOwned(this.prisma, tenantId, instanceId);
-    if (inst.status !== 'PENDING' && inst.status !== 'FAILED') return this.view(inst);
+    if (inst.status !== 'PENDING' && inst.status !== 'FAILED') return this.enrich(inst);
     const plan = await this.prisma.plan.findUniqueOrThrow({ where: { id: inst.planId } });
     return this.runProvision(inst, plan);
   }

@@ -80,7 +80,52 @@ export function useAdminInstances(status: string) {
 }
 
 export function useAdminInstance(id: string) {
-  return useQuery({ queryKey: adminKeys.instance(id), queryFn: () => getAdminApi().instance(id), staleTime: LONG })
+  return useQuery({
+    queryKey: adminKeys.instance(id),
+    queryFn: () => getAdminApi().instance(id),
+    staleTime: LONG,
+    refetchInterval: (q) => {
+      const upgrades = q.state.data?.imageUpgrades ?? []
+      const active = upgrades[0] && ["PENDING", "BACKING_UP", "UPGRADING", "VERIFYING", "ROLLING_BACK"].includes(upgrades[0].status)
+      return active ? 2_000 : false
+    },
+  })
+}
+
+function useRefreshAfterImageChange(instanceId?: string) {
+  const qc = useQueryClient()
+  return () => {
+    if (instanceId) void qc.invalidateQueries({ queryKey: adminKeys.instance(instanceId) })
+    void qc.invalidateQueries({ queryKey: ["admin", "instances"] })
+    void qc.invalidateQueries({ queryKey: adminKeys.overview })
+    void qc.invalidateQueries({ queryKey: adminKeys.audit })
+  }
+}
+
+export function useUpgradeInstanceImage(instanceId: string) {
+  const refresh = useRefreshAfterImageChange(instanceId)
+  return useMutation({
+    mutationFn: (reason: string) => getAdminApi().upgradeInstanceImage(instanceId, reason),
+    onSuccess: refresh,
+  })
+}
+
+export function useRollbackInstanceImage(instanceId: string) {
+  const refresh = useRefreshAfterImageChange(instanceId)
+  return useMutation({
+    mutationFn: ({ reason, upgradeId }: { reason: string; upgradeId?: string }) =>
+      getAdminApi().rollbackInstanceImage(instanceId, reason, upgradeId),
+    onSuccess: refresh,
+  })
+}
+
+export function useBatchUpgradeImages() {
+  const refresh = useRefreshAfterImageChange()
+  return useMutation({
+    mutationFn: ({ instanceIds, reason }: { instanceIds: string[]; reason: string }) =>
+      getAdminApi().batchUpgradeImages(instanceIds, reason),
+    onSuccess: refresh,
+  })
 }
 
 export function useAdminPlans() {

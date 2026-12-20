@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError, OutboundFailedError, ValidationError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import type { SecretStore } from '../secrets/secret-store.js';
+import { assertNoActiveImageUpgrade } from '../instances/image-info.js';
 import { defaultFetcher, type Fetcher } from './fetcher.js';
 
 export type { Fetcher } from './fetcher.js';
@@ -57,6 +58,7 @@ export class TelegramService {
     const allowed = normalizeUserIds(input.allowedUserIds);
     if (typeof token !== 'string' || !TOKEN_FORMAT.test(token)) throw new ValidationError('The Telegram token has an invalid format');
     await this.instance(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
 
     const bot = await this.getMe(token);
     if (!bot) throw new ValidationError('Telegram rejected the token');
@@ -87,6 +89,7 @@ export class TelegramService {
 
   async remove(tenantId: string, instanceId: string): Promise<{ restartRequired: boolean }> {
     await this.instance(tenantId, instanceId);
+    await assertNoActiveImageUpgrade(this.d.prisma, instanceId);
     await this.d.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Instance" WHERE id = ${instanceId}::uuid FOR UPDATE`;
       const existing = await tx.telegramConnection.findUnique({ where: { instanceId } });

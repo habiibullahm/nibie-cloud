@@ -1,17 +1,35 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
 import { CircleX } from "lucide-react"
+import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { PageHeader } from "@/components/app/page-header"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { StatusBadge } from "@/components/app/status-badge"
 import { KeyValue } from "@/components/app/key-value"
-import { useAdminInstance } from "@/hooks/use-admin"
+import { useAdminInstance, useRollbackInstanceImage, useUpgradeInstanceImage } from "@/hooks/use-admin"
 import {
   EMPTY,
   formatBytesId,
   formatDateTimeId,
+  imageStatusId,
+  imageUpgradeBlockedReasonId,
+  imageUpgradeStatusId,
   instanceStatusId,
   integrationStatusId,
   notificationStatusId,
@@ -20,14 +38,59 @@ import {
 import { formatCpu, formatMb } from "@/lib/format"
 import type { BackendStatus } from "@/lib/api/types"
 
+const MIN_REASON = 3
+const ACTIVE_UPGRADE = new Set(["PENDING", "BACKING_UP", "UPGRADING", "VERIFYING", "ROLLING_BACK"])
+
 export function AdminInstanceView({ instanceId }: { instanceId: string }) {
   const q = useAdminInstance(instanceId)
+  const upgrade = useUpgradeInstanceImage(instanceId)
+  const rollback = useRollbackInstanceImage(instanceId)
+  const [dialog, setDialog] = useState<"upgrade" | "rollback" | null>(null)
+  const [reason, setReason] = useState("")
+  const [error, setError] = useState<string | null>(null)
 
   if (q.isPending || q.error) return <QueryFallback what="instance" queries={[q]} />
 
-  const { instance, events, notifications } = q.data!
+  const { instance, events, notifications, imageUpgrades = [] } = q.data!
   const i = instance
   const history = notifications ?? []
+  const info = i.imageInfo
+  const latest = imageUpgrades[0]
+  const activeUpgrade = latest && ACTIVE_UPGRADE.has(latest.status)
+  const rollbackUpgrade =
+    imageUpgrades.find((u) => u.status === "ROLLBACK_FAILED") ??
+    imageUpgrades.find((u) => u.status === "COMPLETED" && i.image === u.toImage)
+  const isCandidateCanary = Boolean(info?.canary && info.candidateImage)
+
+  function openDialog(kind: "upgrade" | "rollback") {
+    setDialog(kind)
+    setReason("")
+    setError(null)
+  }
+
+  function submit() {
+    if (reason.trim().length < MIN_REASON) {
+      setError(`Alasan minimal ${MIN_REASON} karakter.`)
+      return
+    }
+    if (dialog === "upgrade") {
+      upgrade.mutate(reason.trim(), {
+        onSuccess: (out) => {
+          toast.success(out.jobId ? "Pembaruan image masuk antrean." : out.upgrade.status === "FAILED" ? "Pembaruan gagal; lihat riwayat." : "Pembaruan image selesai diproses.")
+          setDialog(null)
+        },
+        onError: (e) => setError(upgradeError(e)),
+      })
+    } else if (dialog === "rollback") {
+      rollback.mutate(
+        { reason: reason.trim(), ...(rollbackUpgrade ? { upgradeId: rollbackUpgrade.id } : {}) },
+        {
+          onSuccess: () => { toast.success("Rollback image masuk antrean."); setDialog(null) },
+          onError: (e) => setError(upgradeError(e)),
+        }
+      )
+    }
+  }
 
   return (
     <div className="grid gap-8">
@@ -59,6 +122,69 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
           <span className="min-w-0 break-words">Alasan: {i.statusReason}</span>
         </p>
       ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Versi Hermes</CardTitle>
+          <CardDescription>Image stabil yang disetujui operator, status pembaruan, dan kompatibilitas Web &amp; Mobile Access.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <KeyValue
+            items={[
+              { k: "Versi saat ini", v: <span className="type-mono break-all">{info?.currentLabel ?? imageShort(i.image)}</span> },
+              { k: "Versi stabil tersedia", v: <span className="type-mono break-all">{info?.stableLabel ?? "-"}</span> },
+              ...(isCandidateCanary && info?.candidateLabel
+                ? [
+                    { k: "Versi kandidat (canary)", v: <span className="type-mono break-all">{info.candidateLabel}</span> },
+                    { k: "Web & Mobile (kandidat)", v: info.candidateWebMobileSupported ? "Didukung" : "Tidak didukung versi kandidat" },
+                  ]
+                : []),
+              { k: "Status pembaruan", v: info ? imageStatusId(info.status) : "-" },
+              {
+                k: "Kelayakan upgrade",
+                v: info
+                  ? info.upgradeEligible === false && info.upgradeBlockedReason
+                    ? imageUpgradeBlockedReasonId(info.upgradeBlockedReason)
+                    : "Siap"
+                  : "-",
+              },
+              { k: "Web & Mobile Access", v: info ? (info.webMobileSupported ? "Didukung" : "Tidak didukung versi ini") : "-" },
+              ...(info?.errorCode ? [{ k: "Kode kegagalan", v: <span className="type-mono">{info.errorCode}</span> }] : []),
+              ...(latest?.errorMessage ? [{ k: "Detail kegagalan", v: latest.errorMessage }] : []),
+              ...(latest?.backupRef ? [{ k: "Backup pra-upgrade", v: <span className="type-mono break-all">{latest.backupRef}</span> }] : []),
+            ]}
+          />
+          <div className="flex flex-wrap gap-2 border-t pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={activeUpgrade || upgrade.isPending || info?.status === "up_to_date" || info?.upgradeEligible === false || i.status === "UPGRADING"}
+              onClick={() => openDialog("upgrade")}
+            >
+              {isCandidateCanary
+                ? "Upgrade canary ke kandidat"
+                : info?.status === "update_failed" || info?.status === "update_available"
+                  ? "Upgrade ke versi stabil"
+                  : "Upgrade image"}
+            </Button>
+            {rollbackUpgrade ? (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={activeUpgrade || rollback.isPending || i.status === "UPGRADING"}
+                onClick={() => openDialog("rollback")}
+              >
+                {rollbackUpgrade.status === "ROLLBACK_FAILED" ? "Coba lagi rollback" : "Rollback ke versi sebelumnya"}
+              </Button>
+            ) : null}
+            {activeUpgrade && latest ? (
+              <span className="type-label self-center text-muted-foreground">
+                {imageUpgradeStatusId(latest.status)}…
+              </span>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -160,6 +286,35 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
       </section>
 
       <section className="grid gap-3">
+        <h2 className="type-label text-foreground">Riwayat pembaruan image ({imageUpgrades.length})</h2>
+        {imageUpgrades.length === 0 ? (
+          <p className="text-muted-foreground">Belum ada pembaruan image.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {imageUpgrades.map((u) => (
+              <li key={u.id} className="grid gap-1 rounded-sm border px-4 py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <span className="flex flex-wrap items-baseline gap-3">
+                    <span className="type-mono text-muted-foreground">{formatDateTimeId(u.createdAt)}</span>
+                    <span className="type-label">{imageUpgradeStatusId(u.status)}</span>
+                  </span>
+                  <span className="type-mono text-muted-foreground">
+                    {imageShort(u.fromImage)} → {imageShort(u.toImage)}
+                  </span>
+                </div>
+                <span className="text-muted-foreground">
+                  {u.requestedByEmail} · {u.reason}
+                  {u.errorCode ? ` · ${u.errorCode}` : ""}
+                  {u.errorMessage ? ` · ${u.errorMessage}` : ""}
+                  {u.completedAt ? ` · selesai ${formatDateTimeId(u.completedAt)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="grid gap-3">
         <h2 className="type-label text-foreground">Riwayat kejadian ({events.length})</h2>
         {events.length === 0 ? (
           <p className="text-muted-foreground">Belum ada kejadian.</p>
@@ -177,6 +332,61 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
           </ul>
         )}
       </section>
+
+      <AlertDialog open={dialog !== null} onOpenChange={(o) => { if (!o) { setDialog(null); setError(null) } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{dialog === "rollback" ? "Rollback image Hermes" : "Upgrade image Hermes"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {dialog === "rollback"
+                ? "Instance akan dihentikan sementara, backup pra-upgrade dipulihkan ke volume data, lalu container dibuat ulang dengan image sebelumnya dan diperiksa kesehatannya."
+                : isCandidateCanary
+                  ? "Instance canary akan dihentikan sementara, volume data dicadangkan dan diverifikasi, image diganti ke digest kandidat canary, lalu gateway diperiksa kesiapannya. Provisioning pelanggan baru tetap di versi stabil. Bila gagal, image dan backup sebelumnya dipulihkan otomatis. Instance dan volume data tidak dihapus."
+                  : "Instance akan dihentikan sementara, volume data dicadangkan dan diverifikasi, image diganti ke digest stabil yang disetujui, lalu gateway diperiksa kesiapannya. Bila gagal, image dan backup sebelumnya dipulihkan otomatis. Instance dan volume data tidak dihapus."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="grid gap-2">
+            <Label htmlFor="image-reason">Alasan</Label>
+            <Input id="image-reason" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            {error ? (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <Button type="button" disabled={upgrade.isPending || rollback.isPending} onClick={submit}>
+              {upgrade.isPending || rollback.isPending ? "Memproses…" : dialog === "rollback" ? "Mulai rollback" : "Mulai upgrade"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
+}
+
+function imageShort(image?: string | null): string {
+  if (!image) return EMPTY
+  const at = image.indexOf("@sha256:")
+  return at >= 0 ? `sha256:${image.slice(at + 8, at + 20)}` : image
+}
+
+function upgradeError(e: unknown): string {
+  const err = e as { code?: string; message?: string }
+  switch (err.code) {
+    case "image_up_to_date": return "Instance sudah memakai versi stabil."
+    case "image_upgrade_in_progress": return "Pembaruan lain sedang berjalan untuk instance ini."
+    case "image_unavailable": return "Image belum tersedia di node instance. Tarik image terlebih dahulu."
+    case "image_incompatible": return "Image target belum diizinkan untuk Web & Mobile Access."
+    case "runtime_unavailable": return "Node runtime offline atau agent runtime belum diperbarui."
+    case "image_upgrade_concurrency_limit": return "Batas pembaruan bersamaan sudah tercapai. Tunggu pembaruan yang berjalan selesai."
+    case "canary_restricted": return "Pembaruan sedang dibatasi hanya untuk instance canary yang ditunjuk."
+    case "canary_owner_required": return "Instance canary harus dimiliki oleh akun admin."
+    case "capacity_unavailable":
+    case "capacity_full": return "Kapasitas node tidak cukup untuk backup pra-upgrade."
+    case "backup_missing": return "Belum ada backup pra-upgrade yang terverifikasi untuk rollback."
+    case "rollback_not_allowed": return "Rollback tidak diizinkan untuk state instance saat ini."
+    default: return err.message ?? "Gagal memproses permintaan."
+  }
 }

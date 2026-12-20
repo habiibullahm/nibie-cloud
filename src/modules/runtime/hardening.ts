@@ -12,6 +12,8 @@ export const DATA_MOUNT = '/opt/data';
 export const LABEL_MANAGED = 'hermes.cloud/managed';
 export const LABEL_INSTANCE = 'hermes.cloud/instance-id';
 export const LABEL_TENANT = 'hermes.cloud/tenant-id';
+export const LABEL_PURPOSE = 'hermes.cloud/purpose';
+export const UPGRADE_BACKUP_PURPOSE = 'image-upgrade-backup';
 
 /**
  * Capabilities the official `nousresearch/hermes-agent` image needs from its s6-overlay init.
@@ -62,6 +64,11 @@ function uuid(id: string): string {
 export const containerName = (id: string): string => `hermes-${uuid(id)}`;
 export const volumeName = (id: string): string => `hermes-data-${uuid(id)}`;
 export const networkName = (id: string): string => `hermes-net-${uuid(id)}`;
+/** Short-lived helper container used only to archive/restore a tenant volume during a managed image upgrade. */
+export const upgradeContainerName = (id: string): string => `hermes-upgrade-${uuid(id)}`;
+/** One temporary backup volume per instance; overwritten by the next upgrade and never a tenant data volume. */
+export const backupVolumeName = (id: string): string => `hermes-upgrade-backup-${uuid(id)}`;
+export const isBackupVolumeName = (name: string): boolean => /^hermes-upgrade-backup-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(name);
 
 export const BRIDGE_NAME_OPTION = 'com.docker.network.bridge.name';
 

@@ -56,8 +56,78 @@ export interface AdminSettings {
     /** Rupiah per US$1 for AI credit: the admin override (null: none) and the router's own rate. Null without NibieRouter. */
     creditRate?: { adminIdrPerUsd: number | null; routerIdrPerUsd: number | null } | null
   }
+  /** Approved Hermes image and Web & Mobile allowlist compatibility. */
+  images?: {
+    approved: string
+    approvedLabel: string
+    webMobileSupported: boolean
+    candidate?: string | null
+    candidateLabel?: string | null
+    candidateWebMobileSupported?: boolean
+    canaryInstanceId?: string | null
+    maxActiveUpgrades?: number
+  }
   /** Path of the admin MCP endpoint on the API origin. */
   mcpPath: string
+}
+
+export interface AdminImageInfo {
+  currentImage: string
+  currentLabel: string
+  stableImage: string
+  stableLabel: string
+  status: "up_to_date" | "update_available" | "updating" | "update_failed"
+  upgradeId: string | null
+  upgradeStatus: string | null
+  errorCode: string | null
+  webMobileSupported: boolean
+  stableWebMobileSupported: boolean
+  /** Whether an operator can request an upgrade now; absent on an older backend. */
+  upgradeEligible?: boolean
+  /** Machine-readable reason when upgradeEligible is false; absent on an older backend. */
+  upgradeBlockedReason?: string | null
+  /** Present only for the designated founder-owned canary instance when candidate mode is configured. */
+  candidateImage?: string | null
+  candidateLabel?: string | null
+  canary?: boolean
+  candidateWebMobileSupported?: boolean
+}
+
+export interface AdminImageUpgrade {
+  id: string
+  fromImage: string
+  toImage: string
+  fromStatus: string
+  status: string
+  backupRef: string | null
+  backupVerifiedAt: string | null
+  requestedByEmail: string
+  reason: string
+  errorCode: string | null
+  errorMessage: string | null
+  createdAt: string
+  startedAt: string | null
+  completedAt: string | null
+  rolledBackAt: string | null
+}
+
+export interface AdminImageUpgradeResult {
+  upgrade: {
+    id: string
+    instanceId: string
+    fromImage: string
+    toImage: string
+    status: string
+  }
+  jobId: string | null
+}
+
+export interface AdminBatchImageUpgradeResult {
+  instanceId: string
+  upgradeId: string | null
+  jobId: string | null
+  created: boolean
+  errorCode: string | null
 }
 
 /** An admin API key as the list shows it. The key itself is only ever in `AdminApiKeyCreated`. */
@@ -186,6 +256,8 @@ export interface AdminInstance {
   email: string | null
   plan: string
   node: string
+  image?: string
+  imageInfo?: AdminImageInfo
 }
 
 export interface AdminInstanceDetail {
@@ -194,6 +266,7 @@ export interface AdminInstanceDetail {
   status: string
   statusReason: string | null
   image: string
+  imageInfo?: AdminImageInfo
   hostPort: number | null
   createdAt: string
   updatedAt: string

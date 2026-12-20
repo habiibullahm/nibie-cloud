@@ -38,7 +38,7 @@ export function buildRuntimeAgent(d: {
     if (!parsed.success) return reply.code(400).send({ error: 'invalid_request' });
     const call = parsed.data;
     const id = 'spec' in call ? call.spec.instanceId : 'instanceId' in call ? call.instanceId : undefined;
-    const mutates = id !== undefined && ['ensure', 'recreate', 'start', 'stop', 'restart', 'remove'].includes(call.op);
+    const mutates = id !== undefined && ['ensure', 'recreate', 'start', 'stop', 'restart', 'remove', 'backupVolume', 'restoreVolume', 'removeBackupVolume'].includes(call.op);
     if (mutates && working.has(id)) return reply.code(503).send({ error: 'runtime_unavailable' });
     if (mutates) working.add(id);
     try {
@@ -66,6 +66,18 @@ export function buildRuntimeAgent(d: {
           value = await runtime[call.op](spec);
           break;
         }
+        case 'imageAvailable': value = await runtime.imageAvailable(call.instanceId, call.image); break;
+        case 'backupVolume': {
+          assertPinnedImage(call.spec.image, { production: d.production });
+          value = await runtime.backupVolume({ ...call.spec, runtime: config.runtime, diskQuota: config.diskQuota });
+          break;
+        }
+        case 'restoreVolume': {
+          assertPinnedImage(call.spec.image, { production: d.production });
+          value = await runtime.restoreVolume({ ...call.spec, runtime: config.runtime });
+          break;
+        }
+        case 'removeBackupVolume': await runtime.removeBackupVolume(call.instanceId); break;
         case 'assertVolumeQuota': await runtime.assertVolumeQuota(call.instanceId, config.diskQuota); break;
         case 'assertNetworkPolicy': await runtime.assertNetworkPolicy(call.instanceId, config.egressPolicy); break;
         case 'start':

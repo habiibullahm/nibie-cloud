@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
+import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
+import type { ImageUpgradeService } from '../modules/instances/image-upgrade-service.js';
 import type { JobQueue } from '../modules/jobs/types.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
@@ -39,7 +41,10 @@ const PROXY_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-fo
  * Operator-only API (bearer ADMIN_TOKEN). It is NOT the customer API: customers use the Supabase-token
  * surface in customer-routes.ts. Bind it to loopback; never route it from the public proxy.
  */
-export function registerOperatorRoutes(app: FastifyInstance, deps: { service: InstanceService; commands: InstanceCommands; queue: JobQueue | null; config: Config; integrations: Integrations | null; nodes?: NodeOperatorDeps }): void {
+export function registerOperatorRoutes(app: FastifyInstance, deps: {
+  service: InstanceService; commands: InstanceCommands; queue: JobQueue | null; config: Config; integrations: Integrations | null; nodes?: NodeOperatorDeps;
+  imageUpgrades?: ImageUpgradeService; imageUpgradeCommands?: ImageUpgradeCommands;
+}): void {
   const { service, commands, queue, config } = deps;
   app.register(async (api) => {
     api.addHook('onRequest', async (req, reply) => {
@@ -142,5 +147,31 @@ export function registerOperatorRoutes(app: FastifyInstance, deps: { service: In
       const { instance, jobId } = await commands.delete(req.params.tenantId, req.params.instanceId);
       return reply.status(202).send({ instance, jobId });
     });
+
+    if (deps.imageUpgrades && deps.imageUpgradeCommands) {
+      const upgradeCommands = deps.imageUpgradeCommands;
+      const upgrades = deps.imageUpgrades;
+      const upgradeReason = z.string().trim().min(3).max(500);
+      api.get<{ Params: Params }>(`${base}/:instanceId/image-upgrades`, async (req) => {
+        await service.get(req.params.tenantId, req.params.instanceId);
+        return { upgrades: await upgrades.listForInstance(req.params.instanceId) };
+      });
+      api.post<{ Params: Params }>(`${base}/:instanceId/image-upgrade`, async (req, reply) => {
+        const body = z.strictObject({ reason: upgradeReason, targetImage: z.string().max(512).optional() }).parse(req.body);
+        const out = await upgradeCommands.request({
+          instanceId: req.params.instanceId, tenantId: req.params.tenantId, actorEmail: 'operator', reason: body.reason,
+          ...(body.targetImage ? { targetImage: body.targetImage } : {}),
+        });
+        return reply.status(202).send(out);
+      });
+      api.post<{ Params: Params }>(`${base}/:instanceId/image-upgrade/rollback`, async (req, reply) => {
+        const body = z.strictObject({ reason: upgradeReason, upgradeId: z.string().uuid().optional() }).parse(req.body);
+        const out = await upgradeCommands.rollback({
+          instanceId: req.params.instanceId, tenantId: req.params.tenantId, actorEmail: 'operator', reason: body.reason,
+          ...(body.upgradeId ? { upgradeId: body.upgradeId } : {}),
+        });
+        return reply.status(202).send(out);
+      });
+    }
   }, { prefix: '/api/v1' });
 }

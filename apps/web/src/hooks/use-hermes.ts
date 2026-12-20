@@ -151,7 +151,7 @@ export function useInstances() {
       prunePendingActions(rows.map((r) => r.id))
       return rows.map((r) => reconcilePendingAction(r.id, r))
     },
-    refetchInterval: (q) => (q.state.data?.some((i) => isTransitional(i.status)) ? POLL_MS : false),
+    refetchInterval: (q) => (q.state.data?.some((i) => isTransitional(i.status) || i.imageInfo?.status === "updating") ? POLL_MS : false),
   })
 }
 
@@ -160,7 +160,7 @@ export function useInstance(id: string) {
     queryKey: keys.instance(id),
     queryFn: async () => reconcilePendingAction(id, await getApi().instances.get(id)),
     refetchInterval: (q) =>
-      q.state.data && (isTransitional(q.state.data.status) || hasPendingAction(id)) ? POLL_MS : false,
+      q.state.data && (isTransitional(q.state.data.status) || q.state.data.imageInfo?.status === "updating" || hasPendingAction(id)) ? POLL_MS : false,
   })
 }
 
