@@ -107,9 +107,18 @@ describe('tenant isolation', () => {
   });
 
   it('enforces the memory limit: an over-allocating process is killed, the container survives', async () => {
-    const r = await sh(a.instanceId, 'x=$(head -c 400000000 /dev/zero | tr "\\0" a); echo ${#x}');
-    expect(r.out.trim()).not.toBe('400000000');
-    expect((await manager.inspect(a.instanceId)).state).toBe('running');
+    // A separate container isolates the OOM probe from the shared fixtures used by the other assertions.
+    const c = spec(image);
+    await manager.ensure(c);
+    await manager.start(c.instanceId);
+    try {
+      const r = await sh(c.instanceId, 'x=$(head -c 400000000 /dev/zero | tr "\\0" a); echo ${#x}');
+      expect(r.out.trim()).not.toBe('400000000');
+      const info = await manager.inspect(c.instanceId);
+      expect(info.state, JSON.stringify(info)).toBe('running');
+    } finally {
+      await manager.remove(c.instanceId, { deleteVolume: true });
+    }
   });
 
   it('caps the number of processes at the PID limit', async () => {
