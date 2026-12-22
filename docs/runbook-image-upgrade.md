@@ -85,7 +85,7 @@ Verified official digests (checked 2026-12-19):
 - **Current stable (v0.23.1):** `nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08`
 - **Candidate target (v1.0.7):** `nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f`
 
-Re-checked 2026-12-22: v1.0.8 (`nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`) is now the `stable` and `latest` tag. The commands below still name v1.0.7, the only target that passed local staging. To use v1.0.8, run `test/validation/image-upgrade-staging.ts` against it first, then replace the digest and label in Gates 2–5.
+Re-checked 2026-12-22: v1.0.8 (`nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`) is now the `stable` and `latest` tag. Both versions passed the local staging scenarios (v1.0.8 on 2026-12-22, 52/52). The commands below still name v1.0.7; to use v1.0.8, replace the digest, label and expected `/health` version in Gates 2–5.
 
 Do not run any gate below without explicit founder approval. Never print values from `/etc/hermes-cloud/backend.env`.
 

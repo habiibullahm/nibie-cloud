@@ -29,8 +29,12 @@
 - **v1.0.7 is no longer the latest stable.** v1.0.8 was published 2026-12-20; the Docker Hub tags `v1.0.8`, `stable` and `latest`
   all resolve to `sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`. `Dockerfile` and `docker/` are
   identical between the two tags, but the release has 2,058 commits and adds config migration v60 (resets `lsp.enabled` and
-  `lsp.install_strategy` from their old defaults). Only v1.0.7 has passed `test/validation/image-upgrade-staging.ts`.
-  The Gate 2 target is an open owner decision; neither image is pulled on `jkt-1`.
+  `lsp.install_strategy` from their old defaults). The Gate 2 target is an open owner decision; neither image is pulled on `jkt-1`.
+- **v1.0.8 passed local staging (2026-12-22, 14:53Z to 15:06Z): 52/52 checks.** The scenarios of `test/validation/image-upgrade-staging.ts` ran
+  from temporary copies with the v1.0.8 digest and label, split in two parallel parts (41 + 11), on Docker Desktop with the official
+  v0.23.1 and v1.0.8 images. Covered: `ACTIVE` and `STOPPED` upgrades, data and SQLite integrity, manual and automatic rollback, backup
+  failure, interrupted-upgrade recovery, the Webapp listener and fresh provisioning. The `ACTIVE` upgrade took 75 s and a fresh start 80 s.
+  Not covered: `runsc`, the production egress policy, disk quota enforcement, real model providers, Telegram and Nous sign-in (Gate 3).
 - **Gate 2 progress.** The canary instance exists (see the entry above). Remaining: choose the target, pull it, set the candidate env.
 
 ## 2026-12-20 · Retired `jkt-2` runtime node fully removed (production DB, `jkt-1` and former host verified)
