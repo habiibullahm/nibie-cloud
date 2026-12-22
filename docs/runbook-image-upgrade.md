@@ -1,6 +1,6 @@
 # Managed Hermes image upgrade runbook
 
-Status: implementation, local/staging verification and release preparation complete on PR #173 (`feat/managed-image-upgrade`). **Not merged, not deployed, and production remains untouched.** Production customer instances must not be upgraded until explicit founder release approval is granted and the Gate 1–3 canary checks pass.
+Status: **Gate 1 is live** (PR #173 merged as `3602390` on 2026-12-20; production runs `fabbf8c` with upgrades inactive). **Gate 2 has started:** the founder canary exists (step 2, 2026-12-22), but no candidate image is pulled or configured and every tenant container is still on v0.23.1. Each remaining gate needs explicit founder approval, and customer instances must not be upgraded until the Gate 3 canary checks pass.
 
 ## Architecture and safety controls
 
@@ -85,6 +85,8 @@ Verified official digests (checked 2026-12-19):
 - **Current stable (v0.23.1):** `nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08`
 - **Candidate target (v1.0.7):** `nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f`
 
+Re-checked 2026-12-22: v1.0.8 (`nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`) is now the `stable` and `latest` tag. The commands below still name v1.0.7, the only target that passed local staging. To use v1.0.8, run `test/validation/image-upgrade-staging.ts` against it first, then replace the digest and label in Gates 2–5.
+
 Do not run any gate below without explicit founder approval. Never print values from `/etc/hermes-cloud/backend.env`.
 
 ---
@@ -128,7 +130,7 @@ Confirm zero active `ImageUpgrade` rows and zero `Instance.status = 'UPGRADING'`
    sudo docker pull nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
    df -BM /
    ```
-2. Provision **one** dedicated founder-owned canary instance on v0.23.1 (currently `0` admin-owned live instances exist, and `MAX_TOTAL_INSTANCES=33 < 41`, so customer signup is closed — use the loopback operator API against the founder's tenant ID with a `beta-starter` plan ID, never touching customer tenants):
+2. Provision **one** dedicated founder-owned canary instance on v0.23.1 (done 2026-12-22; if it must be recreated, use the loopback operator API against the founder's tenant ID with a `beta-starter` plan ID, never touching customer tenants):
    ```bash
    # Use ADMIN_TOKEN from backend.env in a root/ubuntu subshell without printing it
    curl -fsS -X POST "http://127.0.0.1:3000/api/v1/tenants/<founder-tenant-id>/instances" \
@@ -138,6 +140,8 @@ Confirm zero active `ImageUpgrade` rows and zero `Instance.status = 'UPGRADING'`
      -d '{"name":"founder-canary-v107","planId":"<beta-starter-plan-id>"}'
    ```
    Wait until `ACTIVE` on v0.23.1. Record `<canary-instance-id>`.
+
+   **Capacity:** the operator API skips `MAX_TOTAL_INSTANCES` but not `NodeScheduler`, which needs `1,000` cpuMillis and `1,024` MiB free. `MAX_TOTAL_INSTANCES` does not count stopped, ended free trials, so comparing it with the number of live instances does not tell you whether signup is closed. When a trial ends and is stopped, both limits free one slot and the next public signup can take it. To hold that slot, keep `MAX_TOTAL_INSTANCES` one below the number of instances the `NodeScheduler` budgets can hold until the canary exists. The canary counts toward `MAX_TOTAL_INSTANCES` once created, so raise the cap by one afterwards. Once `MAX_TOTAL_INSTANCES` is reached, new signups and new paid checkouts answer `capacity_full`; upgrades of existing instances are not affected by this cap.
 3. Back up `/etc/hermes-cloud/backend.env` and set **candidate** vars (leaving `HERMES_STABLE_IMAGE` unset and `HERMES_IMAGE=<v0.23.1>`!):
    ```ini
    HERMES_IMAGE=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08

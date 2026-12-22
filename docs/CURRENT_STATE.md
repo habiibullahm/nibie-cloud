@@ -1,5 +1,38 @@
 # Current State — Hermes Cloud
 
+## 2026-12-22 · Free slots raised to leave a 2 GiB RAM buffer (production)
+
+- **Change (14:03Z, owner request).** `jkt-1` manifest: `cpuMillis` 33,000 to 42,000, `memoryMb` 33,792 to 43,008, `storageMb` 131,072 to
+  147,398 (90% of the 163,776 MiB XFS volume, the ceiling the code enforces). `MAX_TOTAL_INSTANCES` 33 to 41. Backups:
+  `fleet.json.bak-20261222T140309Z` and `backend.env.bak-capacity-20261222T140309Z`. Only the backend was recreated.
+- **Sizing.** 5,379 MiB was available with 30 tenants running at 287 MiB on average. Subtracting the 2,048 MiB buffer and about 735 MiB
+  for three stopped instances that may start again leaves room for 9 instances. The storage ceiling also allows 9.
+- **Result.** `/readyz` 200, all 42 tenant containers kept their start time, and `GET /api/v1/public/beta-slots` went from 0 to 8.
+  The founder canary then took one place under the same cap, so `MAX_TOTAL_INSTANCES` was raised from 41 to 42 at 14:44Z (second
+  `backend.env.bak-capacity-*` backup) to keep 8 public slots. The scheduler budget is also 42.
+- **Founder canary created (14:42Z, owner approval).** Instance `507d3565-0318-40d7-b15d-cb48ae3228e4`, Starter Free on `jkt-1`, no trial
+  end, v0.23.1. `ACTIVE`, `/health` reports 0.23.1, anonymous `/api/sessions` 401, `runsc`, read-only rootfs, 3,072 MiB volume quota,
+  bridge `hn507d35650318`. The free NibieRouter key was attached with one automatic restart. No candidate setting is active yet.
+- **Limits.** The budgets are based on measured use, not on the 1,024 MiB each plan allows. If many tenants grow at once the buffer
+  shrinks, so watch `memAvailableMb`; image upgrades stop below 2,000 MiB. To undo, restore both 14:03Z backups and recreate the backend.
+
+## 2026-12-22 · Managed image upgrade: Gate 1 live, Gate 2 started
+
+- **Gate 1 is deployed.** PR #173 merged as `3602390` (2026-12-20T09:20Z), followed by PR #175 `3aed0c6` and PR #176
+  `fabbf8c`. CI and e2e passed on `fabbf8c`; the `ci` run on `3aed0c6` failed and PR #176 fixed the flaky isolation probe.
+  This supersedes the "not merged/deployed" status in the 2026-12-20 entries below.
+- **Checked read-only on `jkt-1` (2026-12-22T13:46Z to 13:50Z).** Backend `hermes-cloud-backend:fabbf8c` healthy, `/readyz` 200,
+  `0` failed jobs. `42` live instances (`30 ACTIVE`, `12 STOPPED`); all 42 tenant containers on v0.23.1. Stable, candidate and
+  canary settings are unset: `GET /admin/system` shows `candidate: null`, `canaryInstanceId: null`, `maxActiveUpgrades: 1`.
+  RAM `5,385` MiB available, root `158,604` MiB free, tenant XFS peak `4,813 / 163,776` MiB, `load1 = 0.85`.
+  The 41-migration count and `0` `ImageUpgrade` rows come from the operator handoff of 13:45Z and were not re-read in this pass.
+- **v1.0.7 is no longer the latest stable.** v1.0.8 was published 2026-12-20; the Docker Hub tags `v1.0.8`, `stable` and `latest`
+  all resolve to `sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`. `Dockerfile` and `docker/` are
+  identical between the two tags, but the release has 2,058 commits and adds config migration v60 (resets `lsp.enabled` and
+  `lsp.install_strategy` from their old defaults). Only v1.0.7 has passed `test/validation/image-upgrade-staging.ts`.
+  The Gate 2 target is an open owner decision; neither image is pulled on `jkt-1`.
+- **Gate 2 progress.** The canary instance exists (see the entry above). Remaining: choose the target, pull it, set the candidate env.
+
 ## 2026-12-20 · Retired `jkt-2` runtime node fully removed (production DB, `jkt-1` and former host verified)
 
 - **Production DB (`jkt-1`).** Took a fresh backup (`/var/backups/hermes-cloud/hermes-20261220T091200Z.dump`, `525,975` bytes), then ran an atomic Prisma transaction deleting the `jkt-2` `RuntimeNode` row (`0982a95f-18c8-4851-852b-7b3c16469bf3`), its only two referencing Nov 23 internal `DELETED` test rows (`1649186e-bcc2-4515-ae65-dd79a20a767a` / `fleet-recovery-drill` and `b0b33751-537f-4dcb-90b8-42aff8e0d814` / `fleet-test-jkt2`), and their `27` `InstanceEvent` rows after asserting zero live, recovery, retired, reservation, provider, Telegram, mobile-access, subscription, notification, ticket, or router-provisioning references. Verified `RuntimeNode` now contains only `jkt-1` (`c65b7971-63b2-46f8-9026-7ff5f98d3f69`, `id-jakarta`, `schedulable: true`, `agentManaged: false`), loopback `GET /api/v1/runtime-nodes` returns only `jkt-1` (`online: true`), `/readyz` returns `200`, and single-node baseline is **41 live instances** (`30 ACTIVE`, `11 STOPPED`) + **`18 DELETED`**.
