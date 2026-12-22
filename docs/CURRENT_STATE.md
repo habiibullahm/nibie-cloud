@@ -12,7 +12,8 @@
   other running tenants would need roughly 7 GiB more, with 4.9 GiB available; the 2,000 MiB halt line would be reached after about 12 upgrades.
   The 42-instance budget above was sized on 287 MiB per tenant and does not hold for v1.0.8. One canary was measured, so treat this as an estimate.
   The canary peaked at 935 MiB of its 1,024 MiB limit during the first start and two chats.
-- **Observed.** The canary was `DEGRADED` for 12 s (19:27:18Z to 19:27:30Z) while v1.0.8 was still warming up, and recovered without a restart.
+- **Observed twice in two starts.** 11 to 19 s after v1.0.8 became `ACTIVE`, one health check failed while the gateway was still warming up; the canary
+  was `DEGRADED` for about 12 s and recovered without a restart (19:27:18Z after the upgrade, 19:29:48Z after a manual restart).
 - **Not done.** Telegram round-trip, Webapp and Nous sign-in (founder), and the manual rollback drill. The upgrade backup is kept for 7 days.
 
 ## 2026-12-22 · Managed image upgrade: Gate 2 complete, v1.0.8 candidate active for the founder canary (production)
