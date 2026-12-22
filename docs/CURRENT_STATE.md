@@ -1,5 +1,18 @@
 # Current State — Hermes Cloud
 
+## 2026-12-22 · Managed image upgrade: Gate 2 complete, v1.0.8 candidate active for the founder canary (production)
+
+- **Change (16:36Z, owner approval).** v1.0.8 (`sha256:9e2becbb852d…`) pulled on `jkt-1` and set as `HERMES_CANDIDATE_IMAGE` for instance
+  `507d3565-0318-40d7-b15d-cb48ae3228e4` only, `IMAGE_UPGRADE_MAX_ACTIVE=1`, both digests in `MOBILE_ACCESS_IMAGES`. `HERMES_IMAGE` stays v0.23.1
+  and `HERMES_STABLE_IMAGE` stays unset. Backup: `backend.env.bak-pre-gate2-20261222T163606Z`. Only the backend was recreated (ready in about 8 s).
+- **Verified.** `/readyz` 200, 0 failed jobs, 0 error log lines; all 44 tenant containers kept their id, state and start time. Admin settings show
+  approved v0.23.1, candidate v1.0.8 and the canary id. The canary is `upgradeEligible`; the other 43 instances are `up_to_date` with no candidate
+  field, and no instance has an upgrade row. RAM 5,198 MiB available, root 153,138 MiB free.
+- **Not run in production:** the `409 canary_restricted` request against a customer instance (covered by `test/integration/image-upgrade.test.ts`), and
+  provisioning a new instance after the change (the loaded config keeps v0.23.1 for new instances).
+- **Seen once.** Three router warnings in the first seconds after the restart; the router rate was readable again within a minute.
+- **Next.** Gate 3 upgrades the canary to v1.0.8 and needs separate owner approval. The canary still runs v0.23.1.
+
 ## 2026-12-22 · Free slots raised to leave a 2 GiB RAM buffer (production)
 
 - **Change (14:03Z, owner request).** `jkt-1` manifest: `cpuMillis` 33,000 to 42,000, `memoryMb` 33,792 to 43,008, `storageMb` 131,072 to
@@ -12,7 +25,7 @@
   `backend.env.bak-capacity-*` backup) to keep 8 public slots. The scheduler budget is also 42.
 - **Founder canary created (14:42Z, owner approval).** Instance `507d3565-0318-40d7-b15d-cb48ae3228e4`, Starter Free on `jkt-1`, no trial
   end, v0.23.1. `ACTIVE`, `/health` reports 0.23.1, anonymous `/api/sessions` 401, `runsc`, read-only rootfs, 3,072 MiB volume quota,
-  bridge `hn507d35650318`. The free NibieRouter key was attached with one automatic restart. No candidate setting is active yet.
+  bridge `hn507d35650318`. The free NibieRouter key was attached with one automatic restart. No candidate setting was active at that time.
 - **Limits.** The budgets are based on measured use, not on the 1,024 MiB each plan allows. If many tenants grow at once the buffer
   shrinks, so watch `memAvailableMb`; image upgrades stop below 2,000 MiB. To undo, restore both 14:03Z backups and recreate the backend.
 
@@ -29,13 +42,13 @@
 - **v1.0.7 is no longer the latest stable.** v1.0.8 was published 2026-12-20; the Docker Hub tags `v1.0.8`, `stable` and `latest`
   all resolve to `sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`. `Dockerfile` and `docker/` are
   identical between the two tags, but the release has 2,058 commits and adds config migration v60 (resets `lsp.enabled` and
-  `lsp.install_strategy` from their old defaults). The Gate 2 target is an open owner decision; neither image is pulled on `jkt-1`.
+  `lsp.install_strategy` from their old defaults). The owner chose v1.0.8 as the Gate 2 target.
 - **v1.0.8 passed local staging (2026-12-22, 14:53Z to 15:06Z): 52/52 checks.** The scenarios of `test/validation/image-upgrade-staging.ts` ran
   from temporary copies with the v1.0.8 digest and label, split in two parallel parts (41 + 11), on Docker Desktop with the official
   v0.23.1 and v1.0.8 images. Covered: `ACTIVE` and `STOPPED` upgrades, data and SQLite integrity, manual and automatic rollback, backup
   failure, interrupted-upgrade recovery, the Webapp listener and fresh provisioning. The `ACTIVE` upgrade took 75 s and a fresh start 80 s.
   Not covered: `runsc`, the production egress policy, disk quota enforcement, real model providers, Telegram and Nous sign-in (Gate 3).
-- **Gate 2 progress.** The canary instance exists (see the entry above). Remaining: choose the target, pull it, set the candidate env.
+- **Gate 2 progress.** Completed later the same day; see the Gate 2 entry above.
 
 ## 2026-12-20 · Retired `jkt-2` runtime node fully removed (production DB, `jkt-1` and former host verified)
 
