@@ -1,6 +1,6 @@
 # Managed Hermes image upgrade runbook
 
-Status: **Gate 1 is live** (PR #173 merged as `3602390` on 2026-12-20; production runs `fabbf8c`). **Gate 2 is complete** (2026-12-22): v1.0.8 is pulled on `jkt-1` and is the candidate for the founder canary only; every tenant container is still on v0.23.1. Each remaining gate needs explicit founder approval, and customer instances must not be upgraded until the Gate 3 canary checks pass.
+Status: **Gate 1 is live** (PR #173 merged as `3602390` on 2026-12-20; production runs `fabbf8c`). **Gate 2 is complete** and **Gate 3 is in progress** (2026-12-22): only the founder canary runs v1.0.8; its automated checks passed, the founder tests and rollback drill are open. **Do not start Gate 4 or 5 before the v1.0.8 memory use is solved** (about 460 MiB idle against about 240 MiB on v0.23.1, see `docs/CURRENT_STATE.md`). Each remaining gate needs explicit founder approval, and customer instances must not be upgraded until the Gate 3 canary checks pass.
 
 ## Architecture and safety controls
 

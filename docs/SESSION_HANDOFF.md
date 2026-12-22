@@ -13,8 +13,9 @@
 ## Update: managed image upgrade, Gate 1 live (2026-12-22)
 
 - Done: Gate 1 (PR #173) is deployed; production runs `fabbf8c` with upgrades inactive and every tenant on v0.23.1.
-- Done: Gate 2. The founder canary runs v0.23.1 and v1.0.8 is the active candidate for that instance only.
-- Next: Gate 3 (upgrade the canary) in `docs/runbook-image-upgrade.md`. Gates 3 to 5 each need explicit owner approval.
+- Done: Gate 2, and the Gate 3 upgrade of the founder canary to v1.0.8 with the automated checks.
+- Blocker: idle v1.0.8 uses about twice the memory of v0.23.1; `jkt-1` cannot hold every tenant on v1.0.8. Solve this before Gate 4.
+- Next: founder tests (Telegram, Webapp, Nous) and the rollback drill, `docs/runbook-image-upgrade.md` Gate 3. Gates 4 and 5 need explicit owner approval.
   Evidence: `docs/CURRENT_STATE.md`, 2026-12-22 entries.
 
 ## Update: dashboard antislop pass (2026-11-12, branch `fix/web-antislop-review`)

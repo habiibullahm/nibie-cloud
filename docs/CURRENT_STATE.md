@@ -1,5 +1,20 @@
 # Current State — Hermes Cloud
 
+## 2026-12-22 · Managed image upgrade: Gate 3 in progress, memory blocks the customer rollout (production)
+
+- **Canary upgraded (19:25:51Z to 19:26:59Z, owner approval).** `founder-canary` went from v0.23.1 to v1.0.8 in 67 s (upgrade
+  `9c7e4ae0-daa7-4184-83c2-19288cb93266`, `COMPLETED`). It is the only instance on v1.0.8; the other 43 tenant containers did not change.
+- **Passed.** Gateway (`/health` 1.0.8, authenticated `/api/sessions` 200, anonymous 401); real NibieRouter chat before and after; conversation,
+  memory, skill, SOUL, `.env`, uploaded file and model block kept through the upgrade and one extra restart; SQLite `integrity_check` ok on 4 databases;
+  config schema 53 to 60; backup verified (372 files, no `.env*`); `runsc`, read-only rootfs and bridge name; metadata and private addresses
+  blocked while router, Telegram and Nous HTTPS are reachable; no provider or gateway key in logs or backup; 0 failed jobs.
+- **Blocker for Gates 4 and 5: memory.** Idle v1.0.8 uses about 460 to 470 MiB after a restart. Most v0.23.1 tenants use about 240 MiB. Moving the 31
+  other running tenants would need roughly 7 GiB more, with 4.9 GiB available; the 2,000 MiB halt line would be reached after about 12 upgrades.
+  The 42-instance budget above was sized on 287 MiB per tenant and does not hold for v1.0.8. One canary was measured, so treat this as an estimate.
+  The canary peaked at 935 MiB of its 1,024 MiB limit during the first start and two chats.
+- **Observed.** The canary was `DEGRADED` for 12 s (19:27:18Z to 19:27:30Z) while v1.0.8 was still warming up, and recovered without a restart.
+- **Not done.** Telegram round-trip, Webapp and Nous sign-in (founder), and the manual rollback drill. The upgrade backup is kept for 7 days.
+
 ## 2026-12-22 · Managed image upgrade: Gate 2 complete, v1.0.8 candidate active for the founder canary (production)
 
 - **Change (16:36Z, owner approval).** v1.0.8 (`sha256:9e2becbb852d…`) pulled on `jkt-1` and set as `HERMES_CANDIDATE_IMAGE` for instance
