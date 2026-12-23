@@ -1,5 +1,6 @@
 "use client"
 
+import { FirstChatCard } from "./first-chat-card"
 import { MobileAccessCard } from "./mobile-access-card"
 import { ImageVersionCard } from "./image-version-card"
 import Link from "next/link"
@@ -44,6 +45,7 @@ export default function OverviewPage() {
           </CardContent>
         </Card>
       ) : null}
+      <FirstChatCard instance={instance} />
       <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
       <ImageVersionCard info={instance.imageInfo} />
       <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
@@ -57,7 +59,7 @@ export default function OverviewPage() {
 
 function StatusCard({ instance }: { instance: Instance }) {
   // The access URL is the host-internal address of the container, useless to a customer. Customers reach Hermes
-  // through Web & Mobile Access or an optional Telegram bot, so the internal URL is only shown outside customer mode.
+  // through a Telegram bot or Web & Mobile Access, so the internal URL is only shown outside customer mode.
   const showUrl = useApiMode() !== "customer"
   const p = presentStatus(instance.status)
   const reason = instance.statusReason ?? p.defaultReason
@@ -158,7 +160,7 @@ function HealthCard({ instance }: { instance: Instance }) {
     : !telegram.data
     ? ["none", "Loading"]
     : !telegram.data.configured
-      ? ["none", "Not set up (optional)"]
+      ? ["none", "Not set up"]
       : telegram.data.verified
         ? ["ok", `@${telegram.data.botUsername}`]
         : ["warn", "Not verified"]
@@ -179,7 +181,7 @@ function HealthCard({ instance }: { instance: Instance }) {
           <HealthRow label="Runtime" state={runtime[0]} text={runtime[1]} />
           <HealthRow label="Hermes gateway" state={gateway[0]} text={gateway[1]} />
           <HealthRow label="AI provider" state={prov[0]} text={prov[1]} />
-          <HealthRow label="Telegram (optional)" state={tg[0]} text={tg[1]} />
+          <HealthRow label="Telegram" state={tg[0]} text={tg[1]} />
         </ul>
         <div className="flex flex-wrap gap-2 pt-4">
           <Button asChild variant={provider.data && !provider.data.configured && !billingLate ? "default" : "outline"} size="sm">
@@ -187,7 +189,7 @@ function HealthCard({ instance }: { instance: Instance }) {
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href={`/instances/${instance.id}/configuration?tab=telegram`}>
-              {telegram.data?.configured ? "Telegram settings (optional)" : "Connect Telegram (optional)"}
+              {telegram.data?.configured ? "Telegram settings" : "Connect Telegram"}
             </Link>
           </Button>
         </div>

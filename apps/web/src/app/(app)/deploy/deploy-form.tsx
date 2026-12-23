@@ -14,6 +14,7 @@ import { RouterModelList } from "@/components/app/router-model-list"
 import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
+import { WaitlistJoin } from "@/components/app/waitlist-join"
 import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
@@ -56,7 +57,6 @@ export function DeployForm() {
   const openPlans = availablePlans.filter((p) => p.available)
   const freePlan = availablePlans.find((p) => p.monthlyPriceIdr === null)
   const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
-  const waitlistHref = `${process.env.NEXT_PUBLIC_LANDING_URL ?? ""}/#daftar-tunggu`
   const [expanded, setExpanded] = useState(false)
   const preferred = search.get("package")
   const initial = availablePlans.find(p => p.name === preferred) ?? availablePlans.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
@@ -193,17 +193,7 @@ export function DeployForm() {
                   </AlertDescription>
                 </Alert>
               ) : null}
-              {freeFull ? (
-                <Alert>
-                  <Info aria-hidden="true" />
-                  <AlertTitle>Starter Free sedang penuh</AlertTitle>
-                  <AlertDescription>
-                    Slot gratis belum tersedia.{" "}
-                    <a className="text-foreground underline underline-offset-4" href={waitlistHref}>{t("Join Waitlist")}</a>{" "}
-                    untuk diundang saat kapasitas dibuka, atau pilih paket berbayar yang tersedia.
-                  </AlertDescription>
-                </Alert>
-              ) : null}
+              {freeFull ? <WaitlistJoin /> : null}
               <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>

@@ -49,6 +49,17 @@ function offerLines(offer: TrialOffer | null | undefined): string[] {
   return [`Lanjutkan dengan paket ${offer.planName}: ${monthly}.`];
 }
 
+/** The ready email leads with the shortest way to a first reply; trial dates and prices come after it. */
+function firstChatLines(name: string): string[] {
+  return [
+    `Instance "${name}" sudah aktif dan siap dipakai. Tinggal satu langkah lagi: hubungkan Telegram supaya Anda bisa mulai chat.`,
+    '1. Di Telegram, buka @BotFather, kirim /newbot, lalu salin token bot Anda.',
+    '2. Kirim pesan ke @userinfobot untuk melihat ID Telegram Anda (berupa angka).',
+    '3. Klik tombol di bawah, pilih "Hubungkan Telegram", isi token dan ID tadi, simpan, lalu mulai ulang Hermes.',
+    'Setelah itu kirim "Halo" ke bot Anda.',
+  ];
+}
+
 interface Copy { subject: string; heading: string; tag: string; paragraphs: string[]; button: string | null }
 
 export function copyFor(kind: EmailKind, c: EmailContext): Copy {
@@ -77,18 +88,18 @@ export function copyFor(kind: EmailKind, c: EmailContext): Copy {
     case 'instance_ready': {
       const trial = c.trialEndsAt && c.dataUntil
         ? [
-            `Uji coba gratis instance "${name}" berjalan sampai ${fmtDate(c.trialEndsAt)}. Setelah itu instance dihentikan.`,
+            ...firstChatLines(name),
+            `Uji coba gratis berjalan sampai ${fmtDate(c.trialEndsAt)}. Setelah itu instance dihentikan.`,
             `Data Anda tetap kami simpan sampai ${fmtDate(c.dataUntil)}, lalu dihapus permanen.`,
             ...offerLines(c.offer),
           ]
         : [
-            `Instance "${name}" sudah aktif dan siap dipakai.`,
-            'Buka dashboard untuk melihat detail dan menghubungkan Telegram atau provider AI.',
+            ...firstChatLines(name),
           ];
       return {
         subject: 'Instance Hermes Anda sudah aktif - Nibie Cloud', heading: 'Instance Hermes Anda sudah aktif', tag: 'INSTANCE',
         paragraphs: trial,
-        button: 'Buka instance di dashboard',
+        button: 'Hubungkan Telegram',
       };
     }
     case 'topup_received':
@@ -225,6 +236,8 @@ export interface WaitlistInviteContext {
   /** `FREE_TRIAL_DAYS` and `FREE_RETENTION_DAYS`: when the trial is on (> 0) the mail says how long the free instance runs. */
   trialDays?: number;
   retentionDays?: number;
+  /** The address already has an account: `registerUrl` is then the deploy page, and the mail asks to sign in, not to register. */
+  hasAccount?: boolean;
 }
 
 export interface WaitlistConfirmContext {
@@ -258,13 +271,13 @@ export function renderWaitlistInvite(ctx: WaitlistInviteContext): RenderedEmail 
     paragraphs: [
       `Halo ${ctx.name},`,
       'Satu slot trial gratis Nibie Cloud sekarang kosong dan kami simpan untuk Anda.',
-      `Daftar dengan alamat email ini sebelum ${fmtDate(ctx.claimUntil)}. Setelah itu slot diberikan ke orang berikutnya di daftar tunggu.`,
+      `${ctx.hasAccount ? 'Masuk' : 'Daftar'} dengan alamat email ini sebelum ${fmtDate(ctx.claimUntil)}. Setelah itu slot diberikan ke orang berikutnya di daftar tunggu.`,
       'Setelah masuk, buat instance Hermes Anda dengan paket trial gratis.',
       ...(ctx.trialDays && ctx.trialDays > 0
         ? [`Paket gratis berupa uji coba ${ctx.trialDays} hari sejak instance dibuat. Setelah itu instance dihentikan dan datanya disimpan ${ctx.retentionDays ?? 14} hari lagi. Pilih paket berbayar dalam masa itu untuk menjalankan instance yang sama kembali. Setiap akun mendapat satu uji coba.`]
         : []),
     ],
-    button: 'Daftar sekarang',
+    button: ctx.hasAccount ? 'Buat Hermes sekarang' : 'Daftar sekarang',
   }, ctx.registerUrl);
 }
 

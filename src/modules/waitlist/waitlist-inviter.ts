@@ -167,6 +167,8 @@ export interface ManualInviteDeps {
   mailer: Mailer | null;
   logger: Pick<Logger, 'warn'>;
   registerUrl: string;
+  /** Where someone who already has an account creates their instance. */
+  deployUrl?: string;
   trialDays?: number;
   retentionDays?: number;
   now?: () => Date;
@@ -209,10 +211,13 @@ export async function inviteWaitlistEntry(deps: ManualInviteDeps, entryId: strin
   let emailSent = false;
   if (deps.mailer?.enabled) {
     try {
+      const hasAccount = deps.deployUrl !== undefined
+        && (await deps.prisma.user.count({ where: { email: { equals: claimed.entry.email, mode: 'insensitive' } } })) > 0;
       await deps.mailer.send({
         to: claimed.entry.email,
         ...renderWaitlistInvite({
-          name: claimed.entry.name, claimUntil: claimed.expiresAt, registerUrl: deps.registerUrl,
+          name: claimed.entry.name, claimUntil: claimed.expiresAt,
+          registerUrl: hasAccount ? deps.deployUrl! : deps.registerUrl, hasAccount,
           ...(deps.trialDays ? { trialDays: deps.trialDays } : {}),
           ...(deps.retentionDays !== undefined ? { retentionDays: deps.retentionDays } : {}),
         }),

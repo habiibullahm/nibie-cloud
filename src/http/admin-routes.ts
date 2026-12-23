@@ -836,6 +836,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         mailer,
         logger: req.log,
         registerUrl: `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/register`,
+        deployUrl: `${config.dashboardOrigin ?? 'https://cloud.nibie.app'}/dashboard/deploy`,
         trialDays: config.freeTrialDays,
         retentionDays: config.freeRetentionDays,
       }, id);

@@ -1,5 +1,17 @@
 # Current State — Hermes Cloud
 
+## 2026-12-23 · First chat onboarding and one-click waiting list (not deployed)
+
+- **Telegram first.** The ready email explains the Telegram steps, the instance overview starts with one Telegram card (connect, restart, open the
+  bot), and Quickstart step 3 is Telegram. Web & Mobile stays available as the second option. The Telegram form guide is in Indonesian.
+- **One-click waiting list.** New customer routes `GET/POST /api/v1/waitlist`: a signed-in customer who finds Starter Free full joins as `WAITING`
+  without a second form or confirmation email. Refused with 409 while a free slot is open, after a used trial, or at the instance limit.
+  The admin invitation sends people who already have an account to `/dashboard/deploy`. Approval stays manual.
+- **Effect to know.** Any `WAITING` entry closes Starter Free for everybody not invited until an admin invites it (existing rule). With an easier
+  join, check "Daftar tunggu" often.
+- **Deploy order.** Backend and the host's Caddyfile (`/api/v1/waitlist` is new in the allowlist) first, then the dashboard. No migration, no new setting.
+- **Not verified.** A real Telegram bot and a real invitation email; the dashboard was checked in mock mode only.
+
 ## 2026-12-23 · Memory-saving start for Hermes v1.x (PR #178, deployed)
 
 - **What.** New optional `HERMES_LEAN_START_IMAGES` (default empty: no change for any container). A container created from a

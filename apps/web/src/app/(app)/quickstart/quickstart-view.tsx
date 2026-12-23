@@ -13,7 +13,7 @@ import type { MobileAccess } from "@/lib/api"
 import type { Instance, ProviderConfig, TelegramConfig } from "@/lib/api/types"
 import { useT } from "@/lib/i18n"
 import { trialEnded } from "@/lib/trial"
-import { quickstartDone, quickstartInstance } from "@/lib/quickstart"
+import { quickstartDone, quickstartInstance, telegramStep } from "@/lib/quickstart"
 
 export function QuickstartView() {
   const t = useT()
@@ -23,7 +23,7 @@ export function QuickstartView() {
     <div className="mx-auto grid w-full max-w-[720px] gap-6">
       <PageHeader
         title={name.data ? t("Welcome, {name}", { name: name.data }) : t("Welcome")}
-        description={t("Get your Hermes agent running on Web and Mobile in a few minutes.")}
+        description={t("Get your Hermes agent answering on Telegram in a few minutes.")}
       />
       <InstanceChecklist instances={instances} />
     </div>
@@ -66,9 +66,9 @@ function Checklist({
   const overview = instance ? `/instances/${instance.id}` : null
   const config = overview ? `${overview}/configuration` : null
   const ended = instance && trialEnded(instance)
-  // A verified Telegram bot does not grant Webapp access.
-  const { deploy: running, provider: ai, channel: connected } = quickstartDone(instance, provider, undefined, mobile)
-  const pending = mobile?.statusReason === "owner_unverified"
+  const { deploy: running, provider: ai, channel: connected, telegram: onTelegram } = quickstartDone(instance, provider, telegram, mobile)
+  const tgStep = telegram ? telegramStep(telegram) : "connect"
+  const webReady = mobile?.status === "READY" && !!mobile.url
   const steps = [
     {
       id: "deploy", done: running, title: "Agen aktif",
@@ -87,11 +87,12 @@ function Checklist({
       action: config ? { href: provider?.restartRequired ? overview! : `${config}?tab=provider`, label: provider?.restartRequired ? "Kelola agen" : "Periksa AI" } : null,
     },
     {
-      id: "channel", done: connected, title: "Hubungkan akun Nous",
-      body: connected ? "Akses Web & Mobile terverifikasi." : mobile?.unavailableReason || !mobile && instance
-        ? "Akses web belum tersedia. Periksa bantuan atau gunakan Telegram."
-        : "Gunakan akun Nous pribadi yang sama untuk pendaftaran dan verifikasi.",
-      action: overview ? { href: mobile && !mobile.unavailableReason ? `${overview}#web-mobile` : "/support", label: pending ? "Verifikasi Nous" : "Lanjutkan setup" } : null,
+      id: "channel", done: connected, title: "Hubungkan Telegram",
+      body: onTelegram ? `Bot @${telegram?.botUsername} terhubung.` : connected ? "Akses Web & Mobile terverifikasi."
+        : tgStep === "restart" ? "Bot tersimpan. Mulai ulang agen supaya bot mulai menjawab."
+        : tgStep === "open" ? "Bot tersimpan. Kirim pesan uji untuk memastikan bot menjawab."
+        : "Buat bot di Telegram, tempel token-nya, lalu kirim pesan pertamamu.",
+      action: config ? { href: `${config}?tab=telegram`, label: tgStep === "connect" ? "Hubungkan Telegram" : tgStep === "restart" ? "Mulai ulang" : "Kirim pesan uji" } : null,
     },
   ]
   const next = steps.find(step => !step.done)?.id
@@ -135,17 +136,23 @@ function Checklist({
         ))}
       </ol>
 
-      {connected && mobile?.url && (
+      {connected ? (
         <div className="grid gap-3">
           <p>Kirim “Halo” dan pastikan kamu menerima balasan dari model.</p>
-          <Button asChild className="justify-self-start"><a href={mobile.url} target="_blank" rel="noreferrer">Buka Hermes Webapp</a></Button>
+          <Button asChild className="justify-self-start">
+            {onTelegram ? (
+              <a href={`https://t.me/${telegram?.botUsername}`} target="_blank" rel="noreferrer">{t("Open the bot in Telegram")}</a>
+            ) : (
+              <a href={mobile?.url ?? undefined} target="_blank" rel="noreferrer">Buka Hermes Webapp</a>
+            )}
+          </Button>
         </div>
-      )}
-      {config ? (
+      ) : null}
+      {overview && mobile && !mobile.unavailableReason ? (
         <p className="text-sm text-muted-foreground">
-          {telegram?.verified ? "Telegram terhubung." : t("Prefer Telegram?")}{" "}
-          <Link className="underline underline-offset-4" href={`${config}?tab=telegram`}>
-            {telegram?.verified ? "Kelola Telegram" : t("Connect Telegram (optional)")}
+          {webReady ? "Web & Mobile terhubung." : "Lebih suka browser atau aplikasi?"}{" "}
+          <Link className="underline underline-offset-4" href={`${overview}#web-mobile`}>
+            {webReady ? "Kelola Web & Mobile" : "Siapkan Web & Mobile"}
           </Link>
         </p>
       ) : null}
