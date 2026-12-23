@@ -21,6 +21,7 @@ const spec = z.strictObject({
   runtime: z.enum(['runc', 'runsc']).optional(), dns: z.array(z.ipv4()).max(8).optional(),
   apiServerKey: key.optional(),
   modelConfig: z.strictObject({ default: key, baseUrl: z.url().max(4096), keyEnv: z.literal('HERMES_PROVIDER_API_KEY') }).nullish(),
+  leanStart: z.boolean().optional(),
 });
 
 const volumeBackupSpec = z.strictObject({

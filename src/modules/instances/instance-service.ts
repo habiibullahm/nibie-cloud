@@ -65,6 +65,7 @@ export interface InstanceServiceDeps {
   containerRuntime?: SupportedRuntime;
   /** See `RuntimeSpec.dns`. Empty or unset: the container keeps Docker's embedded resolver. */
   dnsResolvers?: string[];
+  leanStartImages?: string[];
   /** `enforce` creates tenant volumes with the plan's size quota and refuses to run without one. */
   diskQuota: DiskQuotaMode;
   /** `enforce` refuses to reuse a tenant network that lacks the bridge name the host ruleset matches. */
@@ -167,6 +168,7 @@ export class InstanceService {
   private readonly masterKey: string;
   private readonly containerRuntime: SupportedRuntime | undefined;
   private readonly dnsResolvers: string[] | undefined;
+  private readonly leanStartImages: string[] | undefined;
   private readonly diskQuota: DiskQuotaMode;
   private readonly egressPolicy: EgressPolicyMode;
   private readonly logger: Logger;
@@ -194,6 +196,7 @@ export class InstanceService {
     this.masterKey = deps.masterKey;
     this.containerRuntime = deps.containerRuntime;
     this.dnsResolvers = deps.dnsResolvers;
+    this.leanStartImages = deps.leanStartImages;
     this.diskQuota = deps.diskQuota;
     this.egressPolicy = deps.egressPolicy;
     this.logger = deps.logger;
@@ -628,7 +631,7 @@ export class InstanceService {
   }
 
   private specDeps() {
-    return { masterKey: this.masterKey, diskQuota: this.diskQuota, egressPolicy: this.egressPolicy, containerRuntime: this.containerRuntime, dnsResolvers: this.dnsResolvers };
+    return { masterKey: this.masterKey, diskQuota: this.diskQuota, egressPolicy: this.egressPolicy, containerRuntime: this.containerRuntime, dnsResolvers: this.dnsResolvers, leanStartImages: this.leanStartImages };
   }
 
   private apiKey(instanceId: string): string {
