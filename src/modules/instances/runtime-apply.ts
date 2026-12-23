@@ -10,6 +10,8 @@ export interface SpecDeps {
   containerRuntime?: SupportedRuntime | undefined;
   /** See `RuntimeSpec.dns`. Empty or unset: the container keeps Docker's embedded resolver. */
   dnsResolvers?: string[] | undefined;
+  /** Images (as stored in `Instance.image`) whose containers get `RuntimeSpec.leanStart`. */
+  leanStartImages?: string[] | undefined;
 }
 
 /** The one place a container's spec is assembled: platform defaults first, then the customer configuration. */
@@ -27,6 +29,7 @@ export function runtimeSpec(d: SpecDeps, inst: Pick<Instance, 'id' | 'tenantId' 
     ...(d.dnsResolvers && d.dnsResolvers.length > 0 ? { dns: d.dnsResolvers } : {}),
     ...(cfg.model !== undefined ? { modelConfig: cfg.model } : {}),
     ...(cfg.webapp !== undefined ? { webapp: cfg.webapp } : {}),
+    ...(d.leanStartImages?.includes(inst.image) ? { leanStart: true } : {}),
   };
 }
 

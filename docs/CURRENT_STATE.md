@@ -1,5 +1,18 @@
 # Current State — Hermes Cloud
 
+## 2026-12-23 · Memory-saving start for Hermes v1.x (branch `feat/hermes-v1-memory-defaults`; not merged/deployed)
+
+- **What.** New optional `HERMES_LEAN_START_IMAGES` (default empty: no change for any container). A container created from a
+  listed image gets `HERMES_STARTUP_WARMUP_TIMEOUT=0` and, once per volume, unused chat platforms in `plugins.disabled` and the
+  `google`, `qqbot` and `weixin` default plugins marked as already installed. Telegram and the Hermes Mobile connector stay on, as
+  does any platform the customer configured. Details: `docs/setup.md`.
+- **Measured on a laptop with `runc`, real v1.0.8 image, 1 GiB limit.** Idle after the first start 454 MiB standard and 316 MiB lean;
+  after a recreate 379 and 276 MiB; after two chats 457 and 405 MiB. The saving is mostly for idle instances. **Not measured under `runsc`.**
+- **Checks.** Type-check clean; new unit and Docker tests plus 8 related integration files pass (96 tests). Two `egress-canary` unit
+  tests fail on Windows only, also on `main`. The full integration suite was not run locally.
+- **Next, needs owner approval.** Deploy, list the v1.0.8 digest, then measure on the founder canary. Its volume already started on
+  v1.0.8, so it gets the plugin defaults only after a rollback and a new upgrade.
+
 ## 2026-12-22 · Managed image upgrade: Gate 3 in progress, memory blocks the customer rollout (production)
 
 - **Canary upgraded (19:25:51Z to 19:26:59Z, owner approval).** `founder-canary` went from v0.23.1 to v1.0.8 in 67 s (upgrade

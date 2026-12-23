@@ -1,4 +1,4 @@
-import { Document, isMap, parseDocument, YAMLMap } from 'yaml';
+import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
 import { AppError } from '../../shared/errors.js';
 
 /** The environment variable that carries the provider key; the file only ever names it (`key_env`). */
@@ -89,6 +89,74 @@ export function applyWebappBlock(existing: string | null, webapp: WebappConfig):
   const out = doc.toString();
   if (existing !== null && out === existing) return null;
   return out;
+}
+
+/** Chat platforms bundled with Hermes v1.x besides Telegram, with the prefix of the environment variables that configure each. */
+const OPTIONAL_PLATFORMS: Record<string, string> = {
+  a2a: 'A2A_', bluebubbles: 'BLUEBUBBLES_', buzz: 'BUZZ_', discord: 'DISCORD_', email: 'EMAIL_', google_chat: 'GOOGLE_',
+  irc: 'IRC_', line: 'LINE_', matrix: 'MATRIX_', mattermost: 'MATTERMOST_', ntfy: 'NTFY_', photon: 'PHOTON_', raft: 'RAFT_',
+  signal: 'SIGNAL_', simplex: 'SIMPLEX_', slack: 'SLACK_', sms: 'TWILIO_', teams: 'TEAMS_', whatsapp: 'WHATSAPP_',
+  whatsapp_cloud: 'WHATSAPP_CLOUD_',
+};
+
+/** Catalog plugins Hermes v1.x installs into every home on its first start; the Hermes Mobile connector is left out on purpose. */
+const OPTIONAL_DEFAULT_PLUGINS: Record<string, string> = { google: 'GOOGLE_', qqbot: 'QQ_', weixin: 'WEIXIN_' };
+
+/** Hermes records here which default plugins a home already got, and never installs a recorded one again. */
+const DEFAULT_PLUGINS_KEY = '_default_plugins_installed';
+
+/** Names (never values) of the variables an env file sets to something other than empty or off. */
+export function configuredEnvNames(envFile: string | null): string[] {
+  const names: string[] = [];
+  for (const line of (envFile ?? '').split(/\r?\n/)) {
+    const m = /^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!m) continue;
+    const value = m[2]!.replace(/^(["'])(.*)\1$/, '$2');
+    if (value !== '' && !value.startsWith('#') && !/^(false|0|no|off)$/i.test(value)) names.push(m[1]!);
+  }
+  return names;
+}
+
+/**
+ * Computes the new text of `config.yaml` with the memory-saving defaults for Hermes v1.x, or `null` when nothing changes:
+ * chat platforms the customer does not use go to `plugins.disabled`, and optional default plugins are marked as already
+ * installed. Written once per volume: a file that already has `_default_plugins_installed` is left alone, so a platform or
+ * plugin the customer turns on later stays on. `envNames` are the variables the customer set (`configuredEnvNames`).
+ */
+export function applyLeanStart(existing: string | null, envNames: readonly string[]): string | null {
+  const doc = existing === null ? new Document({}) : parseDocument(existing);
+  if (doc.errors.length > 0) throw new ConfigUnreadableError();
+  if (doc.contents !== null && !isMap(doc.contents)) throw new ConfigUnreadableError();
+  if (doc.has(DEFAULT_PLUGINS_KEY)) return null;
+
+  const listed = (key: 'enabled' | 'disabled'): string[] => {
+    const seq = doc.getIn(['plugins', key]);
+    return isSeq(seq) ? (seq.toJSON() as unknown[]).map(String) : [];
+  };
+  const enabled = listed('enabled');
+  const disabled = listed('disabled');
+  const inUse = (name: string, prefix: string): boolean =>
+    envNames.some((n) => n.startsWith(prefix))
+    || [name, `platforms/${name}`, `${name}-platform`].some((n) => enabled.includes(n))
+    || [['platforms', name], ['gateway', 'platforms', name]].some((path) => doc.hasIn(path) && doc.getIn([...path, 'enabled']) !== false);
+
+  const plugins = doc.get('plugins');
+  const current = isMap(plugins) ? plugins.get('disabled') : undefined;
+  // A `plugins` or `plugins.disabled` value of an unexpected shape is the customer's to fix; it is not replaced.
+  if ((plugins === undefined || plugins === null || isMap(plugins)) && (current === undefined || current === null || isSeq(current))) {
+    const add = Object.entries(OPTIONAL_PLATFORMS)
+      .filter(([name, prefix]) => !inUse(name, prefix) && !disabled.includes(`platforms/${name}`) && !disabled.includes(`${name}-platform`))
+      .map(([name]) => `platforms/${name}`);
+    if (add.length > 0) {
+      const block = isMap(plugins) ? plugins : new YAMLMap();
+      block.set('disabled', doc.createNode([...disabled, ...add]) as YAMLSeq);
+      doc.set('plugins', block);
+    }
+  }
+  doc.set(DEFAULT_PLUGINS_KEY, doc.createNode(
+    Object.entries(OPTIONAL_DEFAULT_PLUGINS).filter(([name, prefix]) => !inUse(name, prefix)).map(([name]) => name),
+  ));
+  return doc.toString();
 }
 
 /**

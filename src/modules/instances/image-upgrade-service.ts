@@ -46,6 +46,7 @@ export interface ImageUpgradeServiceDeps {
   masterKey: string;
   containerRuntime?: SupportedRuntime;
   dnsResolvers?: string[];
+  leanStartImages?: string[];
   diskQuota: DiskQuotaMode;
   egressPolicy: EgressPolicyMode;
   runtimeConfig: RuntimeConfigLoader;
@@ -854,6 +855,7 @@ export class ImageUpgradeService {
     return {
       masterKey: this.d.masterKey, diskQuota: this.d.diskQuota, egressPolicy: this.d.egressPolicy,
       containerRuntime: this.d.containerRuntime, dnsResolvers: this.d.dnsResolvers,
+      leanStartImages: this.d.leanStartImages,
     };
   }
 

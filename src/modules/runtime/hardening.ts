@@ -150,6 +150,11 @@ export function buildContainerConfig(spec: RuntimeSpec): Docker.ContainerCreateO
     envMap.API_SERVER_KEY = spec.apiServerKey;
   }
 
+  if (spec.leanStart) {
+    // Hermes then loads the model SDK and tools with the first chat instead of at every boot.
+    envMap.HERMES_STARTUP_WARMUP_TIMEOUT = '0';
+  }
+
   const hostConfig: Docker.HostConfig = {
       Privileged: false,
       // The official image's s6-overlay init must create /run/hermes-service, drop privileges to

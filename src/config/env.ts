@@ -95,6 +95,8 @@ const schema = z.object({
    * matching entry in `ops/egress/egress.conf`'s `RESOLVERS`, or the host ruleset blocks it.
    */
   HERMES_DNS_RESOLVERS: dnsResolvers,
+  /** Comma-separated images (as stored in `Instance.image`) that get the memory-saving start for Hermes v1.x. Empty: none. */
+  HERMES_LEAN_START_IMAGES: z.preprocess(emptyToUndefined, z.string().optional()),
   /** `https://<project-ref>.supabase.co`. Unset disables the customer API. */
   SUPABASE_URL: supabaseUrl,
   LOCAL_QA_PASSWORD_ONLY: z.enum(['true', 'false']).default('false'),
@@ -246,6 +248,9 @@ const schema = z.object({
   }
   if (e.NODE_ENV === 'production' && e.HERMES_CANDIDATE_IMAGE !== undefined && !DIGEST_PINNED.test(e.HERMES_CANDIDATE_IMAGE)) {
     ctx.addIssue({ code: 'custom', path: ['HERMES_CANDIDATE_IMAGE'], message: 'must be name@sha256:<digest> in production' });
+  }
+  if (e.NODE_ENV === 'production' && splitList(e.HERMES_LEAN_START_IMAGES ?? '').some((image) => !DIGEST_PINNED.test(image))) {
+    ctx.addIssue({ code: 'custom', path: ['HERMES_LEAN_START_IMAGES'], message: 'must be digest-pinned images in production' });
   }
   if (e.HERMES_CANDIDATE_IMAGE !== undefined && e.IMAGE_UPGRADE_CANARY_INSTANCE_ID === undefined) {
     ctx.addIssue({ code: 'custom', path: ['IMAGE_UPGRADE_CANARY_INSTANCE_ID'], message: 'required when HERMES_CANDIDATE_IMAGE is set' });
@@ -399,6 +404,8 @@ export interface Config {
   canaryPrivateIp: string | undefined;
   /** Empty when unset: tenant containers keep Docker's embedded resolver (see `HERMES_DNS_RESOLVERS`). */
   dnsResolvers: string[];
+  /** Images whose containers start in the memory-saving mode (`RuntimeSpec.leanStart`). */
+  leanStartImages?: string[];
   /** Origin without a trailing slash, or null when the customer API is disabled. */
   supabaseUrl: string | null;
   dashboardOrigin: string | null;
@@ -496,6 +503,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     egressPolicy: e.HERMES_EGRESS_POLICY,
     canaryImage: e.HERMES_CANARY_IMAGE,
     canaryPrivateIp: e.HERMES_CANARY_PRIVATE_IP,
+    leanStartImages: splitList(e.HERMES_LEAN_START_IMAGES ?? ''),
     dnsResolvers: (e.HERMES_DNS_RESOLVERS ?? '').split(/[,\s]+/).map((s) => s.trim()).filter((s) => s.length > 0),
     supabaseUrl: e.SUPABASE_URL ? e.SUPABASE_URL.replace(/\/$/, '') : null,
     dashboardOrigin: e.DASHBOARD_ORIGIN ?? null,

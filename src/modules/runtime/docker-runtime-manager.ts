@@ -23,7 +23,7 @@ import {
   volumeName,
 } from './hardening.js';
 import { demuxLogs } from './docker-logs.js';
-import { applyModelBlock, applyWebappBlock, type ModelConfig, type WebappConfig } from './hermes-config.js';
+import { applyLeanStart, applyModelBlock, applyWebappBlock, ConfigUnreadableError, configuredEnvNames, type ModelConfig, type WebappConfig } from './hermes-config.js';
 import { buildTar, collectCapped, MAX_CONFIG_BYTES, readFirstFile } from './tar.js';
 import {
   AUTH_REJECTED_DETAIL,
@@ -88,9 +88,9 @@ export class DockerRuntimeManager implements RuntimeManager {
           if (statusCode(e) !== 409) throw e; // lost a race with a concurrent ensure
           createdHere = false;
         }
-        if (createdHere && (spec.modelConfig !== undefined || spec.webapp !== undefined)) {
+        if (createdHere && (spec.modelConfig !== undefined || spec.webapp !== undefined || spec.leanStart)) {
           try {
-            await this.applyConfig(containerName(spec.instanceId), spec.modelConfig, spec.webapp);
+            await this.applyConfig(containerName(spec.instanceId), spec.modelConfig, spec.webapp, spec.leanStart ?? false);
           } catch (e) {
             // Never leave an unseeded container behind: the next ensure would skip the seed and start it.
             await this.docker.getContainer(containerName(spec.instanceId)).remove({ force: true }).catch(() => undefined);
@@ -468,19 +468,32 @@ export class DockerRuntimeManager implements RuntimeManager {
     });
   }
 
-  /** Writes the managed `model:` and `webapp:` blocks into the (stopped) container's data volume, keeping the rest of the file. */
-  private async applyConfig(name: string, model: ModelConfig | null | undefined, webapp: WebappConfig | undefined): Promise<void> {
+  /** Writes the managed `model:` and `webapp:` blocks and the lean-start defaults into the (stopped) container's data volume, keeping the rest of the file. */
+  private async applyConfig(name: string, model: ModelConfig | null | undefined, webapp: WebappConfig | undefined, leanStart: boolean): Promise<void> {
     const c = this.docker.getContainer(name);
-    let existing: string | null = null;
-    try {
-      const stream = await c.getArchive({ path: `${DATA_MOUNT}/config.yaml` });
-      existing = readFirstFile(await collectCapped(stream as AsyncIterable<Buffer>, MAX_CONFIG_BYTES));
-    } catch (e) {
-      if (statusCode(e) !== 404) throw e;
-    }
+    const read = async (file: string): Promise<string | null> => {
+      try {
+        const stream = await c.getArchive({ path: `${DATA_MOUNT}/${file}` });
+        return readFirstFile(await collectCapped(stream as AsyncIterable<Buffer>, MAX_CONFIG_BYTES));
+      } catch (e) {
+        if (statusCode(e) !== 404) throw e;
+        return null;
+      }
+    };
+    const existing = await read('config.yaml');
     let next: string | null = null;
     if (model !== undefined) next = applyModelBlock(existing, model);
     if (webapp !== undefined) next = applyWebappBlock(next ?? existing, webapp) ?? next;
+    if (leanStart) {
+      try {
+        // Only the variable names of the customer's .env are used, to keep a platform they configured switched on.
+        next = applyLeanStart(next ?? existing, configuredEnvNames(await read('.env'))) ?? next;
+      } catch (e) {
+        // Saving memory is optional: a file that cannot be read must not block a create or an image upgrade.
+        if (!(e instanceof ConfigUnreadableError)) throw e;
+        this.logger.warn({ container: name }, 'lean start defaults skipped: configuration not readable');
+      }
+    }
     if (next === null) return;
     // uid/gid 10000 is the `hermes` user the image drops to (ADR 0002).
     await c.putArchive(buildTar('config.yaml', next, { uid: 10000, gid: 10000, mode: 0o644 }), { path: DATA_MOUNT });
