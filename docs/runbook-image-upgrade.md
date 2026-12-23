@@ -1,6 +1,6 @@
 # Managed Hermes image upgrade runbook
 
-Status: implementation, local/staging verification and release preparation complete on PR #173 (`feat/managed-image-upgrade`). **Not merged, not deployed, and production remains untouched.** Production customer instances must not be upgraded until explicit founder release approval is granted and the Gate 1–3 canary checks pass.
+Status: **Gate 1 is live** (PR #173 merged as `3602390` on 2026-12-20; production runs `fabbf8c`). **Gate 2 is complete** and **Gate 3 is in progress** (2026-12-22): only the founder canary runs v1.0.8; its automated checks passed, the founder tests and rollback drill are open. **Do not start Gate 4 or 5 before the v1.0.8 memory use is solved** (about 460 MiB idle against about 240 MiB on v0.23.1, see `docs/CURRENT_STATE.md`). Each remaining gate needs explicit founder approval, and customer instances must not be upgraded until the Gate 3 canary checks pass.
 
 ## Architecture and safety controls
 
@@ -83,7 +83,9 @@ Stop immediately and do not start further upgrades if any of the following occur
 
 Verified official digests (checked 2026-12-19):
 - **Current stable (v0.23.1):** `nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08`
-- **Candidate target (v1.0.7):** `nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f`
+- **Candidate target (v1.0.8, chosen by the owner 2026-12-22):** `nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`
+
+v1.0.8 replaced v1.0.7 as the target on 2026-12-22: it is the upstream `stable` tag and passed the local staging scenarios (52/52).
 
 Do not run any gate below without explicit founder approval. Never print values from `/etc/hermes-cloud/backend.env`.
 
@@ -120,40 +122,42 @@ Confirm zero active `ImageUpgrade` rows and zero `Instance.status = 'UPGRADING'`
 
 ### Gate 2 — Host image pull, founder canary creation, and candidate activation
 
-**Goal:** make v1.0.7 available **only** to one dedicated founder-owned canary instance while keeping new customer provisioning pinned to v0.23.1 and all customer instances blocked from upgrades.
+**Goal:** make v1.0.8 available **only** to one dedicated founder-owned canary instance while keeping new customer provisioning pinned to v0.23.1 and all customer instances blocked from upgrades.
 
 **Steps (on `jkt-1`):**
-1. Pre-pull the v1.0.7 digest and confirm root disk headroom (`>= 20 GiB` free):
+1. Pre-pull the v1.0.8 digest and confirm root disk headroom (`>= 20 GiB` free):
    ```bash
-   sudo docker pull nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
+   sudo docker pull nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
    df -BM /
    ```
-2. Provision **one** dedicated founder-owned canary instance on v0.23.1 (currently `0` admin-owned live instances exist, and `MAX_TOTAL_INSTANCES=33 < 41`, so customer signup is closed — use the loopback operator API against the founder's tenant ID with a `beta-starter` plan ID, never touching customer tenants):
+2. Provision **one** dedicated founder-owned canary instance on v0.23.1 (done 2026-12-22; if it must be recreated, use the loopback operator API against the founder's tenant ID with a `beta-starter` plan ID, never touching customer tenants):
    ```bash
    # Use ADMIN_TOKEN from backend.env in a root/ubuntu subshell without printing it
    curl -fsS -X POST "http://127.0.0.1:3000/api/v1/tenants/<founder-tenant-id>/instances" \
      -H "authorization: Bearer $ADMIN_TOKEN" \
-     -H "idempotency-key: canary-v107-$(date -u +%Y%m%d)" \
+     -H "idempotency-key: canary-v108-$(date -u +%Y%m%d)" \
      -H "content-type: application/json" \
-     -d '{"name":"founder-canary-v107","planId":"<beta-starter-plan-id>"}'
+     -d '{"name":"founder-canary-v108","planId":"<beta-starter-plan-id>"}'
    ```
    Wait until `ACTIVE` on v0.23.1. Record `<canary-instance-id>`.
+
+   **Capacity:** the operator API skips `MAX_TOTAL_INSTANCES` but not `NodeScheduler`, which needs `1,000` cpuMillis and `1,024` MiB free. `MAX_TOTAL_INSTANCES` does not count stopped, ended free trials, so comparing it with the number of live instances does not tell you whether signup is closed. When a trial ends and is stopped, both limits free one slot and the next public signup can take it. To hold that slot, keep `MAX_TOTAL_INSTANCES` one below the number of instances the `NodeScheduler` budgets can hold until the canary exists. The canary counts toward `MAX_TOTAL_INSTANCES` once created, so raise the cap by one afterwards. Once `MAX_TOTAL_INSTANCES` is reached, new signups and new paid checkouts answer `capacity_full`; upgrades of existing instances are not affected by this cap.
 3. Back up `/etc/hermes-cloud/backend.env` and set **candidate** vars (leaving `HERMES_STABLE_IMAGE` unset and `HERMES_IMAGE=<v0.23.1>`!):
    ```ini
    HERMES_IMAGE=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08
-   HERMES_CANDIDATE_IMAGE=nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
-   HERMES_CANDIDATE_IMAGE_LABEL=v1.0.7
+   HERMES_CANDIDATE_IMAGE=nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+   HERMES_CANDIDATE_IMAGE_LABEL=v1.0.8
    IMAGE_UPGRADE_CANARY_INSTANCE_ID=<canary-instance-id>
    IMAGE_UPGRADE_MAX_ACTIVE=1
-   MOBILE_ACCESS_IMAGES=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08,nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
+   MOBILE_ACCESS_IMAGES=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08,nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
    ```
 4. Recreate backend only (`docker compose --env-file /etc/hermes-cloud/backend.env -f /opt/hermes-cloud/deploy/compose.prod.yaml -f /opt/hermes-cloud/deploy/compose.fleet.yaml up -d --force-recreate backend`) and wait for `/readyz` 200.
 
 **Verification criteria:**
-1. `GET /api/v1/admin/system` -> `approved` = v0.23.1, `candidate` = v1.0.7, `candidateWebMobileSupported = true`, `canaryInstanceId = <canary-instance-id>`, `maxActiveUpgrades = 1`.
-2. Founder canary shows `canary: true`, `candidateLabel: "v1.0.7"`, `upgradeEligible: true`.
+1. `GET /api/v1/admin/system` -> `approved` = v0.23.1, `candidate` = v1.0.8, `candidateWebMobileSupported = true`, `canaryInstanceId = <canary-instance-id>`, `maxActiveUpgrades = 1`.
+2. Founder canary shows `canary: true`, `candidateLabel: "v1.0.8"`, `upgradeEligible: true`.
 3. Every customer instance shows `status: "up_to_date"` (no `candidateImage` field leaked), and calling `POST /api/v1/admin/instances/<customer-id>/image-upgrade` returns `409 canary_restricted` with zero rows created.
-4. Any new instance provisioned through `InstanceService` still receives v0.23.1 (never v1.0.7).
+4. Any new instance provisioned through `InstanceService` still receives v0.23.1 (never v1.0.8).
 
 **Gate 2 rollback:**
 Remove `HERMES_CANDIDATE_IMAGE`, `HERMES_CANDIDATE_IMAGE_LABEL`, `IMAGE_UPGRADE_CANARY_INSTANCE_ID`, reset `MOBILE_ACCESS_IMAGES` to v0.23.1 only, recreate backend, and confirm `/readyz` 200. No customer container was touched.
@@ -162,7 +166,7 @@ Remove `HERMES_CANDIDATE_IMAGE`, `HERMES_CANDIDATE_IMAGE_LABEL`, `IMAGE_UPGRADE_
 
 ### Gate 3 — Browser-assisted founder canary verification and manual rollback
 
-**Goal:** prove v1.0.7 works end-to-end on real production infrastructure (`runsc`, egress policy, real integrations, Webapp/Nous, backup, and rollback) using **only** the dedicated founder-owned canary and dedicated test credentials. Never reuse customer secrets or paste tokens/cookies into evidence.
+**Goal:** prove v1.0.8 works end-to-end on real production infrastructure (`runsc`, egress policy, real integrations, Webapp/Nous, backup, and rollback) using **only** the dedicated founder-owned canary and dedicated test credentials. Never reuse customer secrets or paste tokens/cookies into evidence.
 
 #### Split of responsibilities
 
@@ -170,21 +174,21 @@ Remove `HERMES_CANDIDATE_IMAGE`, `HERMES_CANDIDATE_IMAGE_LABEL`, `IMAGE_UPGRADE_
 | --- | --- | --- |
 | Pre-upgrade seed & snapshot | Operator / agent | Seed non-sensitive markers (chat message, memory, skill, SOUL, `config.yaml`, live `.env`, uploaded file), record SQLite `state.db` `integrity_check` + table count + `/health` (`0.23.1`) + XFS/RAM baseline. |
 | Enable Mobile Access & attach dedicated test provider/Telegram | Operator + founder | Attach dedicated canary BYOK key or NibieRouter test key and dedicated `@BotFather` test bot token through normal encrypted dashboard/API flow (never print secrets). |
-| Trigger single canary upgrade | Operator (approved) | `POST /api/v1/admin/instances/<canary-id>/image-upgrade` with reason `"gate3 canary v1.0.7"`. Allow up to 10 min (600 s target timeout). |
+| Trigger single canary upgrade | Operator (approved) | `POST /api/v1/admin/instances/<canary-id>/image-upgrade` with reason `"gate3 canary v1.0.8"`. Allow up to 10 min (600 s target timeout). |
 | Automated health, egress, persistence, backup checks | Operator / agent | Verify items 1, 3, 6, 7, 8 below via API/Docker read-only commands. |
 | **Browser-assisted Nous & Webapp sign-in** | **Founder in browser** | Sign in to canary Webapp via registered Nous Portal personal client; verify ownership (`MobileAccess.status = READY`); test sending a message and refreshing/restarting; confirm a non-owner Nous account is rejected. |
 | **Telegram bot round-trip** | **Founder / operator** | Send a message to the dedicated test bot on Telegram and confirm a real agent reply. |
 | **Manual rollback drill** | Operator (approved) | `POST /api/v1/admin/instances/<canary-id>/image-upgrade/rollback` with reason `"gate3 rollback drill"`. Verify item 9 below. |
-| **Gate 4 decision** | **Founder** | Review PASS/FAIL table and explicitly approve or reject promoting v1.0.7 to stable. |
+| **Gate 4 decision** | **Founder** | Review PASS/FAIL table and explicitly approve or reject promoting v1.0.8 to stable. |
 
 #### Canary acceptance checklist (record PASS/FAIL, secrets redacted)
 
-1. **Gateway:** `Instance.image` = v1.0.7 digest; `imageInfo.status = up_to_date`; `upgradeStatus = COMPLETED`; `/health` reports `1.0.7`; authenticated `/api/sessions` = 200; anonymous = 401; no crash loop/restarts; no auth errors or secrets in logs.
+1. **Gateway:** `Instance.image` = v1.0.8 digest; `imageInfo.status = up_to_date`; `upgradeStatus = COMPLETED`; `/health` reports `1.0.8`; authenticated `/api/sessions` = 200; anonymous = 401; no crash loop/restarts; no auth errors or secrets in logs.
 2. **Webapp (browser-assisted):** container exposes `9120/tcp` on loopback; loopback `/api/status` returns 200 with `auth_required: true`, `auth_providers: ["nous"]`; ingress `/auth/login` redirects to registered Nous client with S256; founder login succeeds, reply works, history survives refresh + container restart; non-owner denied.
 3. **Real BYOK / NibieRouter inference:** completion returns real model output; provider key never appears in logs, API responses, or backup archive listing.
 4. **Telegram:** dedicated test bot reconnects cleanly, answers a round-trip message, and survives a container restart.
-5. **Nous authentication & ownership:** `MobileAccess.status = READY`, verified subject/revision match config; `webMobileSupported = true` on v1.0.7.
-6. **Egress policy (`runsc` + `enforce`):** bridge name matches `hn<12hex>`; `169.254.169.254` and private ranges blocked; provider/Telegram/Nous HTTPS reachable; v1.0.7 first-start plugin setup (`01-hermes-setup`) completed cleanly under production egress without `network_policy_missing`.
+5. **Nous authentication & ownership:** `MobileAccess.status = READY`, verified subject/revision match config; `webMobileSupported = true` on v1.0.8.
+6. **Egress policy (`runsc` + `enforce`):** bridge name matches `hn<12hex>`; `169.254.169.254` and private ranges blocked; provider/Telegram/Nous HTTPS reachable; v1.0.8 first-start plugin setup (`01-hermes-setup`) completed cleanly under production egress without `network_policy_missing`.
 7. **Persistence:** post-upgrade SQLite `state.db` passes `integrity_check`, pre-upgrade conversation marker survives, memories/skills/SOUL/`config.yaml` model+webapp blocks/uploaded files/live `.env*` preserved across an extra restart.
 8. **Backup verification:** `hermes-upgrade-backup-<canary-id>` exists, `verified = ok`, `count` matches archive listing, `.env*` excluded, within XFS quota, `backupVerifiedAt` set, `backupPrunedAt` null.
 9. **Manual rollback:** endpoint settles `ROLLED_BACK` (`errorCode = manual_rollback`); container runs v0.23.1 digest, `ACTIVE`/healthy, `/health` = `0.23.1`, authenticated `/api/sessions` = 200, SQLite + pre-upgrade files + live `.env*` restored, post-upgrade marker removed, BYOK/Telegram recover, `0` failed jobs.
@@ -198,27 +202,27 @@ Remove `HERMES_CANDIDATE_IMAGE`, `HERMES_CANDIDATE_IMAGE_LABEL`, `IMAGE_UPGRADE_
 
 ### Gate 4 — Promote candidate to stable (explicit founder approval)
 
-**Goal:** make v1.0.7 the approved stable image for **new provisioning** and unlock controlled customer upgrades (still concurrency `1`).
+**Goal:** make v1.0.8 the approved stable image for **new provisioning** and unlock controlled customer upgrades (still concurrency `1`).
 
 **Env update (`/etc/hermes-cloud/backend.env`, back up first):**
 ```ini
-HERMES_IMAGE=nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
-HERMES_STABLE_IMAGE=nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
-HERMES_STABLE_IMAGE_LABEL=v1.0.7
+HERMES_IMAGE=nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+HERMES_STABLE_IMAGE=nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+HERMES_STABLE_IMAGE_LABEL=v1.0.8
 # Unset HERMES_CANDIDATE_IMAGE, HERMES_CANDIDATE_IMAGE_LABEL, IMAGE_UPGRADE_CANARY_INSTANCE_ID
 IMAGE_UPGRADE_MAX_ACTIVE=1
 # Keep BOTH digests in MOBILE_ACCESS_IMAGES throughout Gate 5 and the 7-day rollback window
-MOBILE_ACCESS_IMAGES=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08,nousresearch/hermes-agent@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
+MOBILE_ACCESS_IMAGES=nousresearch/hermes-agent@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08,nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
 ```
 Recreate backend and confirm `/readyz` 200.
 
 **Verification criteria:**
-1. `GET /api/v1/admin/system` -> `approved = v1.0.7`, `approvedLabel = "v1.0.7"`, `webMobileSupported = true`, `candidate = null`, `canaryInstanceId = null`, `maxActiveUpgrades = 1`.
+1. `GET /api/v1/admin/system` -> `approved = v1.0.8`, `approvedLabel = "v1.0.8"`, `webMobileSupported = true`, `candidate = null`, `canaryInstanceId = null`, `maxActiveUpgrades = 1`.
 2. Existing 41 customer instances remain on v0.23.1 showing `status = update_available` and `upgradeEligible = true` (none auto-upgraded!).
-3. Re-upgrade the founder canary first under the promoted stable config if desired (or verify a fresh test instance provisions on v1.0.7).
+3. Re-upgrade the founder canary first under the promoted stable config if desired (or verify a fresh test instance provisions on v1.0.8).
 
 **Gate 4 rollback (demote stable):**
-Set `HERMES_IMAGE` and `HERMES_STABLE_IMAGE` back to v0.23.1 digest (or unset `HERMES_STABLE_IMAGE`), keep both digests in `MOBILE_ACCESS_IMAGES` until any v1.0.7 instances are rolled back, and recreate backend. Existing upgraded instances keep running until rolled back explicitly.
+Set `HERMES_IMAGE` and `HERMES_STABLE_IMAGE` back to v0.23.1 digest (or unset `HERMES_STABLE_IMAGE`), keep both digests in `MOBILE_ACCESS_IMAGES` until any v1.0.8 instances are rolled back, and recreate backend. Existing upgraded instances keep running until rolled back explicitly.
 
 ---
 
@@ -229,9 +233,9 @@ Set `HERMES_IMAGE` and `HERMES_STABLE_IMAGE` back to v0.23.1 digest (or unset `H
 - **Wave 1 (concurrency `1`):** upgrade 1–2 low-risk instances (include 1 `STOPPED` and 1 `ACTIVE` non-MobileAccess, or verify the 4 `configRevision`-gap instances carefully). Wait for terminal state, inspect events/logs/metrics/halt thresholds.
 - **Wave 2 (concurrency `1`):** upgrade 1 `MobileAccess` instance (`READY` or `AUTH_REQUIRED`); confirm Web & Mobile stays compatible and `MOBILE_ACCESS_IMAGES` holds both digests.
 - **Wave 3+ (optional `IMAGE_UPGRADE_MAX_ACTIVE=2`):** only after Waves 1–2 succeed with zero rollbacks/failures and healthy RAM/XFS margins, optionally raise `IMAGE_UPGRADE_MAX_ACTIVE=2` and recreate backend. Submit explicit batches of 2–4 instances (`POST /api/v1/admin/image-upgrades/batch`), waiting for terminal rows and checking halt thresholds between every wave. Never submit all 41 instances at once.
-- **Remote nodes:** no remote nodes remain (`jkt-2` was fully removed on 2026-12-20); before enabling upgrades on any future remote node, deploy the updated backend/agent image (`AGENT_VERSION=2`) and pre-pull v1.0.7 there.
+- **Remote nodes:** no remote nodes remain (`jkt-2` was fully removed on 2026-12-20); before enabling upgrades on any future remote node, deploy the updated backend/agent image (`AGENT_VERSION=2`) and pre-pull v1.0.8 there.
 - **Post-rollout cleanup (after 7-day rollback window):**
-  1. Confirm all live instances are on v1.0.7 (`GET /api/v1/admin/instances`), zero `ROLLBACK_FAILED` rows, and zero failed jobs.
+  1. Confirm all live instances are on v1.0.8 (`GET /api/v1/admin/instances`), zero `ROLLBACK_FAILED` rows, and zero failed jobs.
   2. Remove the old v0.23.1 digest from `MOBILE_ACCESS_IMAGES` and recreate backend.
   3. Confirm `pruneExpiredBackups()` cleared expired `hermes-upgrade-backup-*` volumes (`backupPrunedAt` set).
   4. Optionally retire the temporary Gate 2 founder canary instance if no longer needed (do not touch customer instances).

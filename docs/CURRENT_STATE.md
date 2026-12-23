@@ -1,6 +1,6 @@
 # Current State — Hermes Cloud
 
-## 2026-12-23 · Memory-saving start for Hermes v1.x (branch `feat/hermes-v1-memory-defaults`; not merged/deployed)
+## 2026-12-23 · Memory-saving start for Hermes v1.x (PR #178, deployed)
 
 - **What.** New optional `HERMES_LEAN_START_IMAGES` (default empty: no change for any container). A container created from a
   listed image gets `HERMES_STARTUP_WARMUP_TIMEOUT=0` and, once per volume, unused chat platforms in `plugins.disabled` and the
@@ -10,8 +10,84 @@
   after a recreate 379 and 276 MiB; after two chats 457 and 405 MiB. The saving is mostly for idle instances. **Not measured under `runsc`.**
 - **Checks.** Type-check clean; new unit and Docker tests plus 8 related integration files pass (96 tests). Two `egress-canary` unit
   tests fail on Windows only, also on `main`. The full integration suite was not run locally.
-- **Next, needs owner approval.** Deploy, list the v1.0.8 digest, then measure on the founder canary. Its volume already started on
+- **Deployed (2026-12-23, checked 02:20Z, owner approval).** Backend `c780a22` on `jkt-1` with the v1.0.8 digest in `HERMES_LEAN_START_IMAGES`
+  (backup `backend.env.bak-pre-lean-20261223T020818Z`). `/readyz` 200, 0 failed jobs, 0 warning or error log lines in the first seconds; all 33
+  running tenant containers kept their id. No container uses the mode yet.
+- **Next.** Measure on the founder canary under `runsc`. Its volume already started on
   v1.0.8, so it gets the plugin defaults only after a rollback and a new upgrade.
+
+## 2026-12-22 · Managed image upgrade: Gate 3 in progress, memory blocks the customer rollout (production)
+
+- **Canary upgraded (19:25:51Z to 19:26:59Z, owner approval).** `founder-canary` went from v0.23.1 to v1.0.8 in 67 s (upgrade
+  `9c7e4ae0-daa7-4184-83c2-19288cb93266`, `COMPLETED`). It is the only instance on v1.0.8; the other 43 tenant containers did not change.
+- **Passed.** Gateway (`/health` 1.0.8, authenticated `/api/sessions` 200, anonymous 401); real NibieRouter chat before and after; conversation,
+  memory, skill, SOUL, `.env`, uploaded file and model block kept through the upgrade and one extra restart; SQLite `integrity_check` ok on 4 databases;
+  config schema 53 to 60; backup verified (372 files, no `.env*`); `runsc`, read-only rootfs and bridge name; metadata and private addresses
+  blocked while router, Telegram and Nous HTTPS are reachable; no provider or gateway key in logs or backup; 0 failed jobs.
+- **Blocker for Gates 4 and 5: memory.** Idle v1.0.8 uses about 460 to 470 MiB after a restart. Most v0.23.1 tenants use about 240 MiB. Moving the 31
+  other running tenants would need roughly 7 GiB more, with 4.9 GiB available; the 2,000 MiB halt line would be reached after about 12 upgrades.
+  The 42-instance budget above was sized on 287 MiB per tenant and does not hold for v1.0.8. One canary was measured, so treat this as an estimate.
+  The canary peaked at 935 MiB of its 1,024 MiB limit during the first start and two chats.
+- **Memory cause and mitigation (local Docker, `runc`, mock model, 2026-12-23; not yet tried on `runsc` or in production).** v1.0.8 loads every chat
+  platform SDK, installs four default plugins and warms up the OpenAI SDK and tools at start, which v0.23.1 does not. Idle / after two chats:
+  v0.23.1 199 / 258 MiB, v1.0.8 default 423 / 433 MiB, v1.0.8 tuned 290 / 378 MiB. Tuned means `HERMES_STARTUP_WARMUP_TIMEOUT=0`, unused platforms
+  in `plugins.disabled` (Telegram kept) and `google`, `qqbot`, `weixin` pre-recorded in `_default_plugins_installed`; the Hermes Mobile connector
+  stays. `MALLOC_ARENA_MAX=2` saved only about 10 MiB. No running tenant had a platform other than Telegram configured.
+  Tuning lowers the extra memory but does not remove it: about 80 MiB more per idle tenant and 120 MiB more after a chat, so all 32 other running
+  tenants would need about 2.7 to 3.8 GiB with 4.7 GiB available. The slot budget must be lowered too. The settings need a backend change.
+- **Observed twice in two starts.** 11 to 19 s after v1.0.8 became `ACTIVE`, one health check failed while the gateway was still warming up; the canary
+  was `DEGRADED` for about 12 s and recovered without a restart (19:27:18Z after the upgrade, 19:29:48Z after a manual restart).
+- **Not done.** Telegram round-trip, Webapp and Nous sign-in (founder), and the manual rollback drill. The upgrade backup is kept for 7 days.
+
+## 2026-12-22 · Managed image upgrade: Gate 2 complete, v1.0.8 candidate active for the founder canary (production)
+
+- **Change (16:36Z, owner approval).** v1.0.8 (`sha256:9e2becbb852d…`) pulled on `jkt-1` and set as `HERMES_CANDIDATE_IMAGE` for instance
+  `507d3565-0318-40d7-b15d-cb48ae3228e4` only, `IMAGE_UPGRADE_MAX_ACTIVE=1`, both digests in `MOBILE_ACCESS_IMAGES`. `HERMES_IMAGE` stays v0.23.1
+  and `HERMES_STABLE_IMAGE` stays unset. Backup: `backend.env.bak-pre-gate2-20261222T163606Z`. Only the backend was recreated (ready in about 8 s).
+- **Verified.** `/readyz` 200, 0 failed jobs, 0 error log lines; all 44 tenant containers kept their id, state and start time. Admin settings show
+  approved v0.23.1, candidate v1.0.8 and the canary id. The canary is `upgradeEligible`; the other 43 instances are `up_to_date` with no candidate
+  field, and no instance has an upgrade row. RAM 5,198 MiB available, root 153,138 MiB free.
+- **Not run in production:** the `409 canary_restricted` request against a customer instance (covered by `test/integration/image-upgrade.test.ts`), and
+  provisioning a new instance after the change (the loaded config keeps v0.23.1 for new instances).
+- **Seen once.** Three router warnings in the first seconds after the restart; the router rate was readable again within a minute.
+- **Next.** Gate 3 upgrades the canary to v1.0.8 and needs separate owner approval. The canary still runs v0.23.1.
+
+## 2026-12-22 · Free slots raised to leave a 2 GiB RAM buffer (production)
+
+- **Change (14:03Z, owner request).** `jkt-1` manifest: `cpuMillis` 33,000 to 42,000, `memoryMb` 33,792 to 43,008, `storageMb` 131,072 to
+  147,398 (90% of the 163,776 MiB XFS volume, the ceiling the code enforces). `MAX_TOTAL_INSTANCES` 33 to 41. Backups:
+  `fleet.json.bak-20261222T140309Z` and `backend.env.bak-capacity-20261222T140309Z`. Only the backend was recreated.
+- **Sizing.** 5,379 MiB was available with 30 tenants running at 287 MiB on average. Subtracting the 2,048 MiB buffer and about 735 MiB
+  for three stopped instances that may start again leaves room for 9 instances. The storage ceiling also allows 9.
+- **Result.** `/readyz` 200, all 42 tenant containers kept their start time, and `GET /api/v1/public/beta-slots` went from 0 to 8.
+  The founder canary then took one place under the same cap, so `MAX_TOTAL_INSTANCES` was raised from 41 to 42 at 14:44Z (second
+  `backend.env.bak-capacity-*` backup) to keep 8 public slots. The scheduler budget is also 42.
+- **Founder canary created (14:42Z, owner approval).** Instance `507d3565-0318-40d7-b15d-cb48ae3228e4`, Starter Free on `jkt-1`, no trial
+  end, v0.23.1. `ACTIVE`, `/health` reports 0.23.1, anonymous `/api/sessions` 401, `runsc`, read-only rootfs, 3,072 MiB volume quota,
+  bridge `hn507d35650318`. The free NibieRouter key was attached with one automatic restart. No candidate setting was active at that time.
+- **Limits.** The budgets are based on measured use, not on the 1,024 MiB each plan allows. If many tenants grow at once the buffer
+  shrinks, so watch `memAvailableMb`; image upgrades stop below 2,000 MiB. To undo, restore both 14:03Z backups and recreate the backend.
+
+## 2026-12-22 · Managed image upgrade: Gate 1 live, Gate 2 started
+
+- **Gate 1 is deployed.** PR #173 merged as `3602390` (2026-12-20T09:20Z), followed by PR #175 `3aed0c6` and PR #176
+  `fabbf8c`. CI and e2e passed on `fabbf8c`; the `ci` run on `3aed0c6` failed and PR #176 fixed the flaky isolation probe.
+  This supersedes the "not merged/deployed" status in the 2026-12-20 entries below.
+- **Checked read-only on `jkt-1` (2026-12-22T13:46Z to 13:50Z).** Backend `hermes-cloud-backend:fabbf8c` healthy, `/readyz` 200,
+  `0` failed jobs. `42` live instances (`30 ACTIVE`, `12 STOPPED`); all 42 tenant containers on v0.23.1. Stable, candidate and
+  canary settings are unset: `GET /admin/system` shows `candidate: null`, `canaryInstanceId: null`, `maxActiveUpgrades: 1`.
+  RAM `5,385` MiB available, root `158,604` MiB free, tenant XFS peak `4,813 / 163,776` MiB, `load1 = 0.85`.
+  The 41-migration count and `0` `ImageUpgrade` rows come from the operator handoff of 13:45Z and were not re-read in this pass.
+- **v1.0.7 is no longer the latest stable.** v1.0.8 was published 2026-12-20; the Docker Hub tags `v1.0.8`, `stable` and `latest`
+  all resolve to `sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0`. `Dockerfile` and `docker/` are
+  identical between the two tags, but the release has 2,058 commits and adds config migration v60 (resets `lsp.enabled` and
+  `lsp.install_strategy` from their old defaults). The owner chose v1.0.8 as the Gate 2 target.
+- **v1.0.8 passed local staging (2026-12-22, 14:53Z to 15:06Z): 52/52 checks.** The scenarios of `test/validation/image-upgrade-staging.ts` ran
+  from temporary copies with the v1.0.8 digest and label, split in two parallel parts (41 + 11), on Docker Desktop with the official
+  v0.23.1 and v1.0.8 images. Covered: `ACTIVE` and `STOPPED` upgrades, data and SQLite integrity, manual and automatic rollback, backup
+  failure, interrupted-upgrade recovery, the Webapp listener and fresh provisioning. The `ACTIVE` upgrade took 75 s and a fresh start 80 s.
+  Not covered: `runsc`, the production egress policy, disk quota enforcement, real model providers, Telegram and Nous sign-in (Gate 3).
+- **Gate 2 progress.** Completed later the same day; see the Gate 2 entry above.
 
 ## 2026-12-20 · Retired `jkt-2` runtime node fully removed (production DB, `jkt-1` and former host verified)
 

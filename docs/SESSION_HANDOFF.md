@@ -10,6 +10,14 @@
 > design-foundation run and are kept for traceability; where they disagree with
 > `docs/HANDOFF_TO_CLAUDE.md`, the newer document wins.
 
+## Update: managed image upgrade, Gate 1 live (2026-12-22)
+
+- Done: Gate 1 (PR #173) is deployed; production runs `fabbf8c` with upgrades inactive and every tenant on v0.23.1.
+- Done: Gate 2, and the Gate 3 upgrade of the founder canary to v1.0.8 with the automated checks.
+- Blocker: idle v1.0.8 uses about twice the memory of v0.23.1; `jkt-1` cannot hold every tenant on v1.0.8. Solve this before Gate 4.
+- Next: founder tests (Telegram, Webapp, Nous) and the rollback drill, `docs/runbook-image-upgrade.md` Gate 3. Gates 4 and 5 need explicit owner approval.
+  Evidence: `docs/CURRENT_STATE.md`, 2026-12-22 entries.
+
 ## Update: dashboard antislop pass (2026-11-12, branch `fix/web-antislop-review`)
 
 Frontend only (`apps/web`); no backend, Prisma or runtime files changed.
