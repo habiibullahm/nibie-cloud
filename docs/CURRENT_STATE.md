@@ -1,6 +1,6 @@
 # Current State — Hermes Cloud
 
-## 2026-12-23 · Memory-saving start for Hermes v1.x (branch `feat/hermes-v1-memory-defaults`; not merged/deployed)
+## 2026-12-23 · Memory-saving start for Hermes v1.x (PR #178, deployed)
 
 - **What.** New optional `HERMES_LEAN_START_IMAGES` (default empty: no change for any container). A container created from a
   listed image gets `HERMES_STARTUP_WARMUP_TIMEOUT=0` and, once per volume, unused chat platforms in `plugins.disabled` and the
@@ -10,7 +10,10 @@
   after a recreate 379 and 276 MiB; after two chats 457 and 405 MiB. The saving is mostly for idle instances. **Not measured under `runsc`.**
 - **Checks.** Type-check clean; new unit and Docker tests plus 8 related integration files pass (96 tests). Two `egress-canary` unit
   tests fail on Windows only, also on `main`. The full integration suite was not run locally.
-- **Next, needs owner approval.** Deploy, list the v1.0.8 digest, then measure on the founder canary. Its volume already started on
+- **Deployed (2026-12-23, checked 02:20Z, owner approval).** Backend `c780a22` on `jkt-1` with the v1.0.8 digest in `HERMES_LEAN_START_IMAGES`
+  (backup `backend.env.bak-pre-lean-20261223T020818Z`). `/readyz` 200, 0 failed jobs, 0 warning or error log lines in the first seconds; all 33
+  running tenant containers kept their id. No container uses the mode yet.
+- **Next.** Measure on the founder canary under `runsc`. Its volume already started on
   v1.0.8, so it gets the plugin defaults only after a rollback and a new upgrade.
 
 ## 2026-12-22 · Managed image upgrade: Gate 3 in progress, memory blocks the customer rollout (production)
