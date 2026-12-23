@@ -43,6 +43,11 @@ export interface RuntimeSpec {
    * a block the platform wrote is switched off. `undefined`: leave the file alone.
    */
   webapp?: WebappConfig;
+  /**
+   * Memory-saving start for Hermes v1.x (`HERMES_LEAN_START_IMAGES`): no warm-up at boot, and unused chat platforms and
+   * optional default plugins are switched off once in `config.yaml`. Applied, like `modelConfig`, when the container is created.
+   */
+  leanStart?: boolean;
 }
 
 export type RuntimeState = 'absent' | 'created' | 'running' | 'exited' | 'restarting' | 'dead';

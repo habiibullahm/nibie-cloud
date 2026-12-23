@@ -1,5 +1,18 @@
 # Current State — Hermes Cloud
 
+## 2026-12-23 · Memory-saving start for Hermes v1.x (branch `feat/hermes-v1-memory-defaults`; not merged/deployed)
+
+- **What.** New optional `HERMES_LEAN_START_IMAGES` (default empty: no change for any container). A container created from a
+  listed image gets `HERMES_STARTUP_WARMUP_TIMEOUT=0` and, once per volume, unused chat platforms in `plugins.disabled` and the
+  `google`, `qqbot` and `weixin` default plugins marked as already installed. Telegram and the Hermes Mobile connector stay on, as
+  does any platform the customer configured. Details: `docs/setup.md`.
+- **Measured on a laptop with `runc`, real v1.0.8 image, 1 GiB limit.** Idle after the first start 454 MiB standard and 316 MiB lean;
+  after a recreate 379 and 276 MiB; after two chats 457 and 405 MiB. The saving is mostly for idle instances. **Not measured under `runsc`.**
+- **Checks.** Type-check clean; new unit and Docker tests plus 8 related integration files pass (96 tests). Two `egress-canary` unit
+  tests fail on Windows only, also on `main`. The full integration suite was not run locally.
+- **Next, needs owner approval.** Deploy, list the v1.0.8 digest, then measure on the founder canary. Its volume already started on
+  v1.0.8, so it gets the plugin defaults only after a rollback and a new upgrade.
+
 ## 2026-12-20 · Retired `jkt-2` runtime node fully removed (production DB, `jkt-1` and former host verified)
 
 - **Production DB (`jkt-1`).** Took a fresh backup (`/var/backups/hermes-cloud/hermes-20261220T091200Z.dump`, `525,975` bytes), then ran an atomic Prisma transaction deleting the `jkt-2` `RuntimeNode` row (`0982a95f-18c8-4851-852b-7b3c16469bf3`), its only two referencing Nov 23 internal `DELETED` test rows (`1649186e-bcc2-4515-ae65-dd79a20a767a` / `fleet-recovery-drill` and `b0b33751-537f-4dcb-90b8-42aff8e0d814` / `fleet-test-jkt2`), and their `27` `InstanceEvent` rows after asserting zero live, recovery, retired, reservation, provider, Telegram, mobile-access, subscription, notification, ticket, or router-provisioning references. Verified `RuntimeNode` now contains only `jkt-1` (`c65b7971-63b2-46f8-9026-7ff5f98d3f69`, `id-jakarta`, `schedulable: true`, `agentManaged: false`), loopback `GET /api/v1/runtime-nodes` returns only `jkt-1` (`online: true`), `/readyz` returns `200`, and single-node baseline is **41 live instances** (`30 ACTIVE`, `11 STOPPED`) + **`18 DELETED`**.

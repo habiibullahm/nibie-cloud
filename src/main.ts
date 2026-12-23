@@ -124,7 +124,7 @@ const imageUpgrades = new ImageUpgradeService({
     canaryInstanceId: config.canaryInstanceId,
     canaryOwnerEmails: config.adminEmails,
   } : {}),
-  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers,
+  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, leanStartImages: config.leanStartImages,
   diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig,
   mobileAccessImages: config.mobileAccess?.images ?? [],
   nodeEligibility: (nodeId: string) => fleet
@@ -137,13 +137,13 @@ const imageUpgrades = new ImageUpgradeService({
 let billingService: BillingService | null = null;
 const service = new InstanceService({
   prisma, runtime, image: approvedImage, production: config.nodeEnv === 'production', logger,
-  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig, placement, localNodeId: fleet?.localNodeId(), paidNodeRegions: config.paidNodeRegions, freeRetentionDays: config.freeRetentionDays, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}),
+  masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, leanStartImages: config.leanStartImages, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, runtimeConfig, placement, localNodeId: fleet?.localNodeId(), paidNodeRegions: config.paidNodeRegions, freeRetentionDays: config.freeRetentionDays, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}),
   onInstanceActive: async (tx, info) => (billingService ? billingService.enqueueInstanceReady(tx, info) : null),
   deliverInstanceNotification: async (notificationId) => { await billingService?.deliverNotificationById(notificationId); },
   imageStatus: (instances) => imageUpgrades.infos(instances),
 });
 // With a job queue the sweeper owns PENDING rows; the reaper must not fail them first.
-const reconciler = new Reconciler({ prisma, runtime, logger, masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, reapPending: config.redisUrl === null, runtimeConfig, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}), recoverImageUpgrade: (inst, owner) => imageUpgrades.recoverStale(inst, owner) });
+const reconciler = new Reconciler({ prisma, runtime, logger, masterKey: config.masterKey, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, leanStartImages: config.leanStartImages, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, reapPending: config.redisUrl === null, runtimeConfig, ...(purge ? { purgeIntegrations: purge } : {}), ...(retireCopies ? { retireCopies } : {}), recoverImageUpgrade: (inst, owner) => imageUpgrades.recoverStale(inst, owner) });
 // The customer API exists only when a Supabase project is configured.
 const customer = config.supabaseUrl
   ? { verify: createTokenVerifier({ supabaseUrl: config.supabaseUrl }), identity: new IdentityService({ prisma }), prisma, fleet }
@@ -241,7 +241,7 @@ const readiness = {
 const nodes = fleet && placement ? {
   prisma, fleet, placement, recovery: new NodeRecovery({
     prisma, fleet, placement, loadConfig: runtimeConfig,
-    config: { masterKey: config.masterKey, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers },
+    config: { masterKey: config.masterKey, diskQuota: config.diskQuota, egressPolicy: config.egressPolicy, containerRuntime: config.runtime, dnsResolvers: config.dnsResolvers, leanStartImages: config.leanStartImages },
   }),
 } : undefined;
 const app = buildServer({ service, commands, queue, config, logger, integrations, logs: logService, billing, readiness, mailer, captcha, ai, router, nodes, mobileAccess, mobileVerifier, imageUpgrades, imageUpgradeCommands, ...(customer ? { customer } : {}), ...(admin ? { admin } : {}) });
