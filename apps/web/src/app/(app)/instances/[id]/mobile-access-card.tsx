@@ -63,7 +63,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
         ) : disabled || data.status === "ERROR" ? (
           <>
             <p>{disabled ? "Aktifkan akses untuk mendapatkan alamat Webapp dan Mobile khusus agen ini." : "Webapp belum siap. Coba lagi setelah agen selesai dimulai ulang."}</p>
-            <Button className="justify-self-start" disabled={busy} onClick={() => action.mutate({ method: "POST" })}>
+            <Button className="justify-self-start" variant="outline" disabled={busy} onClick={() => action.mutate({ method: "POST" })}>
               {disabled ? "Aktifkan Web & Mobile Access" : "Coba lagi"}
             </Button>
           </>

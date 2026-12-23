@@ -1,4 +1,4 @@
-import type { MobileAccess, MobileVerification } from "./client"
+import type { MobileAccess, MobileVerification, WaitlistStatus } from "./client"
 import { ApiError, type HermesApi } from "./client"
 import { buildIntegrationsApi } from "./integrations"
 import { buildBillingApi, buildInstancesApi, makeCall } from "./live"
@@ -87,6 +87,10 @@ export function createCustomerApi(opts: { baseUrl: string; getToken: () => Promi
       const path = "/instances/" + encodeURIComponent(id) + "/mobile-access/confirm"
       const result = await call<{ mobileAccess: MobileAccess }>(path, { method: "POST" })
       return result.mobileAccess
+    },
+    waitlist: {
+      status: async () => (await call<{ status: WaitlistStatus }>("/waitlist")).status,
+      join: async () => (await call<{ status: WaitlistStatus }>("/waitlist", { method: "POST" })).status,
     },
     instances: buildInstancesApi(call),
     billing: buildBillingApi(call),

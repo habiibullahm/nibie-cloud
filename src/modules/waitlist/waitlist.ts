@@ -1,5 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { AppError } from '../../shared/errors.js';
+
+/** The queue is at its cap (`MAX_WAITING` / `MAX_UNCONFIRMED`). */
+export class WaitlistFullError extends AppError {
+  constructor() {
+    super('The waiting list is full right now. Please try again later.', 503, 'waitlist_full');
+  }
+}
+
+/** No email can be sent (not configured, or the send failed): nobody could be confirmed or invited. */
+export class WaitlistUnavailableError extends AppError {
+  constructor() {
+    super('The waiting list cannot take entries right now. Please try again later.', 503, 'waitlist_unavailable');
+  }
+}
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -108,6 +123,45 @@ export async function confirmWaitlist(db: Db, token: string, now: Date = new Dat
   if (!e.confirmExpiresAt || e.confirmExpiresAt <= now) return 'invalid';
   await db.waitlistEntry.updateMany({ where: { id: e.id, status: 'UNCONFIRMED' }, data: { status: 'WAITING', confirmedAt: now } });
   return 'confirmed';
+}
+
+/** What a signed-in customer sees about their own place: `invited` only while the reserved slot is still held. */
+export type OwnWaitlistStatus = 'none' | 'waiting' | 'invited';
+
+export async function ownWaitlistStatus(db: Db, email: string, now: Date = new Date()): Promise<OwnWaitlistStatus> {
+  const e = await db.waitlistEntry.findUnique({ where: { email: normalizeEmail(email) }, select: { status: true, inviteExpiresAt: true } });
+  if (e?.status === 'WAITING') return 'waiting';
+  return e?.status === 'INVITED' && e.inviteExpiresAt && e.inviteExpiresAt > now ? 'invited' : 'none';
+}
+
+/**
+ * Puts a signed-in customer straight into the queue. Sign-in already proved the address, so there is no confirmation
+ * email. An unconfirmed entry keeps its place; a lapsed invitation or an earlier registration joins again at the back.
+ * Joining twice changes nothing.
+ */
+export async function joinWaitlistSignedIn(db: Db, emailInput: string, now: Date = new Date()): Promise<OwnWaitlistStatus> {
+  const email = normalizeEmail(emailInput);
+  const current = await ownWaitlistStatus(db, email, now);
+  if (current !== 'none') return current;
+  if ((await db.waitlistEntry.count({ where: { status: 'WAITING' } })) >= MAX_WAITING) throw new WaitlistFullError();
+
+  const waiting = {
+    status: 'WAITING' as const, confirmedAt: now, confirmTokenHash: null, confirmExpiresAt: null,
+    invitedAt: null, inviteExpiresAt: null, reservedNodeId: null, inviteFailures: 0, registeredAt: null,
+  };
+  // Each update names the state it leaves, so a concurrent invitation or join is never overwritten.
+  const confirmed = await db.waitlistEntry.updateMany({ where: { email, status: 'UNCONFIRMED' }, data: waiting });
+  if (confirmed.count === 0) {
+    await db.waitlistEntry.updateMany({
+      where: { email, OR: [{ status: 'REGISTERED' }, { status: 'INVITED', inviteExpiresAt: { lte: now } }] },
+      data: { ...waiting, createdAt: now },
+    });
+  }
+  await db.waitlistEntry.createMany({
+    data: [{ email, name: email.split('@')[0]!.slice(0, 100), useCase: 'Dashboard', status: 'WAITING', createdAt: now, confirmedAt: now }],
+    skipDuplicates: true,
+  });
+  return ownWaitlistStatus(db, email, now);
 }
 
 /** Deletes unconfirmed entries whose link has expired: nobody confirmed the address, so nothing about it is kept. */

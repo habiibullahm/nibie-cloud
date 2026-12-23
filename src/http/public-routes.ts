@@ -10,7 +10,7 @@ import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
 import { renderWaitlistConfirm } from '../modules/billing/email-templates.js';
 import type { Mailer } from '../modules/billing/mailer.js';
-import { CONFIRM_TOKEN_PATTERN, confirmWaitlist, forgetConfirmSend, joinWaitlist } from '../modules/waitlist/waitlist.js';
+import { CONFIRM_TOKEN_PATTERN, confirmWaitlist, forgetConfirmSend, joinWaitlist, WaitlistFullError, WaitlistUnavailableError } from '../modules/waitlist/waitlist.js';
 import { CaptchaFailedError, type CaptchaVerifier } from '../modules/waitlist/turnstile.js';
 import { readSupportContact } from '../modules/support/contact.js';
 import { AppError } from '../shared/errors.js';
@@ -57,19 +57,6 @@ export const waitlistBody = z.object({
 }).strict();
 
 export const confirmBody = z.object({ token: z.string().regex(CONFIRM_TOKEN_PATTERN) }).strict();
-
-class WaitlistFullError extends AppError {
-  constructor() {
-    super('The waiting list is full right now. Please try again later.', 503, 'waitlist_full');
-  }
-}
-
-/** No email can be sent (not configured, or the send failed): without the confirmation email nobody can join. */
-class WaitlistUnavailableError extends AppError {
-  constructor() {
-    super('The waiting list cannot take entries right now. Please try again later.', 503, 'waitlist_unavailable');
-  }
-}
 
 class ConfirmLinkInvalidError extends AppError {
   constructor() {

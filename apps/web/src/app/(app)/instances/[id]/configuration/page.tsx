@@ -53,7 +53,7 @@ export default function ConfigurationPage() {
   )
 }
 
-/** AI provider comes first; Telegram is an optional integration and keeps its `?tab=telegram` deep link. */
+/** AI provider comes first; Telegram keeps its `?tab=telegram` deep link, used by the overview and Quickstart. */
 function ConfigurationTabs() {
   const id = useInstanceId()
   const tab = useSearchParams().get("tab")
@@ -61,7 +61,7 @@ function ConfigurationTabs() {
     <Tabs defaultValue={tab === "telegram" || tab === "runtime" ? tab : "provider"}>
       <TabsList aria-label="Configuration">
         <TabsTrigger value="provider">AI provider</TabsTrigger>
-        <TabsTrigger value="telegram">Telegram (optional)</TabsTrigger>
+        <TabsTrigger value="telegram">Telegram</TabsTrigger>
         <TabsTrigger value="runtime">Runtime</TabsTrigger>
       </TabsList>
       <TabsContent value="provider">
@@ -113,12 +113,12 @@ function RestartNotice({ id }: { id: string }) {
   return (
     <Alert>
       <RotateCw aria-hidden="true" />
-      <AlertTitle>Restart to apply your changes</AlertTitle>
+      <AlertTitle>{t("Restart to apply your changes")}</AlertTitle>
       <AlertDescription>
-        <p>Your changes are saved, but Hermes keeps running with the old settings until the instance restarts.</p>
+        <p>{t("Your changes are saved, but Hermes keeps running with the old settings until the instance restarts.")}</p>
         {verb ? (
           <Button type="button" size="sm" variant="outline" className="mt-2" onClick={apply} disabled={action.isPending}>
-            {action.isPending ? "Requesting…" : verb === "restart" ? "Restart instance" : "Start instance"}
+            {action.isPending ? t("Requesting…") : verb === "restart" ? t("Restart instance") : t("Start instance")}
           </Button>
         ) : status && isTransitional(status) ? (
           <p>The instance is changing state. This notice disappears once the new settings are running.</p>
@@ -377,7 +377,7 @@ function ProviderForm({ id, cfg }: { id: string; cfg: ProviderConfig }) {
             ) : routerComing ? (
               <p className="text-muted-foreground">
                 Nibie Cloud is connecting NibieRouter. This usually takes under a minute and this page updates on its own.
-                Meanwhile, open Web &amp; Mobile Access on the instance overview, or connect Telegram in the optional tab.
+                Meanwhile, open Web &amp; Mobile Access on the instance overview, or connect Telegram in its tab.
                 If it is still not connected after a few minutes, add your own key below.
               </p>
             ) : (
@@ -675,7 +675,7 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
       <Card>
         <CardHeader>
           <CardTitle>Telegram bot</CardTitle>
-          <CardDescription>Chat with Hermes from Telegram using a bot you own.</CardDescription>
+          <CardDescription>{t("Chat with Hermes from Telegram using a bot you own.")}</CardDescription>
           {mode !== "customer" ? (
             <CardAction>
               <PreviewNote what="Telegram configuration" />
@@ -699,7 +699,7 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
                   </>
                 )
               ) : (
-                "Not set up"
+                t("Not set up")
               )}
               {cfg.tokenHint ? <span className="type-mono text-muted-foreground">· token {cfg.tokenHint}</span> : null}
             </p>
@@ -710,24 +710,31 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
                 {cfg.verifiedAt ? ` · test message delivered ${formatRelative(cfg.verifiedAt)}` : ""}
               </p>
             ) : null}
+            {cfg.configured && cfg.botUsername && !cfg.restartRequired ? (
+              <p>
+                <a className="underline underline-offset-4" href={`https://t.me/${cfg.botUsername}`} target="_blank" rel="noreferrer">
+                  {t("Open the bot in Telegram")}
+                </a>
+              </p>
+            ) : null}
           </div>
 
           <ol className="grid list-decimal gap-1 pl-4 text-muted-foreground">
             <li>
-              In Telegram, open <span className="type-mono text-foreground">@BotFather</span> and send{" "}
-              <span className="type-mono text-foreground">/newbot</span>.
+              {t("In Telegram, open @BotFather, send /newbot, then copy the token it gives you.")}{" "}
+              <a className="text-foreground underline underline-offset-4" href="https://t.me/BotFather" target="_blank" rel="noreferrer">{t("Open @BotFather")}</a>
             </li>
-            <li>Copy the token it gives you and paste it below.</li>
             <li>
-              Send any message to <span className="type-mono text-foreground">@userinfobot</span> to get your numeric user ID,
-              and add it to the allowed users.
+              {t("Send any message to @userinfobot to get your numeric user ID.")}{" "}
+              <a className="text-foreground underline underline-offset-4" href="https://t.me/userinfobot" target="_blank" rel="noreferrer">{t("Open @userinfobot")}</a>
             </li>
-            <li>Open your new bot and press Start, save here, then restart the instance to switch the bot on.</li>
+            <li>{t("Open your new bot and press Start.")}</li>
+            <li>{t("Paste the token and your user ID below, save, then restart Hermes.")}</li>
           </ol>
 
           <div className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="tg-token">Bot token</Label>
+              <Label htmlFor="tg-token">{t("Bot token")}</Label>
               <Input
                 id="tg-token"
                 type="password"
@@ -738,11 +745,11 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
                 aria-describedby="tg-token-hint"
               />
               <p id="tg-token-hint" className="text-muted-foreground">
-                Stored encrypted and never shown again, so paste the token each time you save.
+                {t("Stored encrypted and never shown again, so paste the token each time you save.")}
               </p>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="tg-allow">Allowed users</Label>
+              <Label htmlFor="tg-allow">{t("Allowed users")}</Label>
               <Textarea
                 id="tg-allow"
                 value={allowlist}
@@ -754,22 +761,21 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
                 aria-describedby="tg-allow-hint"
               />
               <p id="tg-allow-hint" className="text-muted-foreground">
-                Numeric Telegram user IDs, one per line, up to {MAX_TELEGRAM_USERS}. Only these people can talk to your bot;
-                everyone else is ignored. At least one is required. Usernames such as @name do not work.
+                {t("Numeric Telegram user IDs, one per line, up to {max}. Only these people can talk to your bot. Usernames such as @name do not work.", { max: MAX_TELEGRAM_USERS })}
               </p>
             </div>
           </div>
 
           {formError ? (
             <Alert variant="destructive">
-              <AlertTitle>Could not update Telegram</AlertTitle>
+              <AlertTitle>{t("Could not update Telegram")}</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           ) : null}
         </CardContent>
         <CardFooter className="flex-wrap border-t">
           <Button type="submit" disabled={busy !== null}>
-            {busy === "save" ? "Saving…" : "Save"}
+            {busy === "save" ? t("Saving…") : t("Save")}
           </Button>
           <Button
             type="button"
@@ -785,7 +791,7 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
             })}
           >
             <Send aria-hidden="true" />
-            {busy === "verify" ? "Sending…" : "Send test message"}
+            {busy === "verify" ? t("Sending…") : t("Send test message")}
           </Button>
           {cfg.configured ? (
             <Button

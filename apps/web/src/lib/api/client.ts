@@ -153,10 +153,15 @@ export interface MobileVerification {
   expiresAt: string
 }
 
+/** The customer's own place on the Starter Free waiting list. */
+export type WaitlistStatus = "none" | "waiting" | "invited"
+
 export interface HermesApi {
   mobileAccess?: (id: string, method: MobileAction, clientId?: string) => Promise<MobileAccess>
   mobileAccessVerify?: (id: string) => Promise<MobileVerification>
   mobileAccessConfirm?: (id: string) => Promise<MobileAccess>
+  /** One-click Starter Free waiting list; absent where the API has none (the dev bridge). */
+  waitlist?: { status(): Promise<WaitlistStatus>; join(): Promise<WaitlistStatus> }
   mode: ApiMode
   instances: InstancesApi
   billing: BillingApi

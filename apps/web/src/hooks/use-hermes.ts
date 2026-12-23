@@ -30,6 +30,7 @@ export const keys = {
   backupMetadata: (id: string) => ["backup-metadata", id] as const,
   meta: (id: string) => ["meta", id] as const,
   plans: ["plans"] as const,
+  waitlist: ["waitlist"] as const,
   regions: ["regions"] as const,
   me: ["me"] as const,
   access: (id: string) => ["access", id] as const,
@@ -141,6 +142,23 @@ export function errorMessage(e: unknown, t: T = (s) => translate(currentLang(), 
 
 export function useApiMode() {
   return getApi().mode
+}
+
+export function useWaitlist(enabled: boolean) {
+  return useQuery({ queryKey: keys.waitlist, queryFn: () => getApi().waitlist!.status(), enabled })
+}
+
+export function useJoinWaitlist() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => getApi().waitlist!.join(),
+    onSuccess: (status) => {
+      qc.setQueryData(keys.waitlist, status)
+      if (status === "invited") void qc.invalidateQueries({ queryKey: keys.plans })
+    },
+    // A slot may have opened, or the trial is already used: the plan list then says so.
+    onError: () => void qc.invalidateQueries({ queryKey: keys.plans }),
+  })
 }
 
 export function useInstances() {

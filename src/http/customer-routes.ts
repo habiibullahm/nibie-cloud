@@ -6,7 +6,7 @@ import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
-import { CapacityFullError, ForbiddenError, FreeTrialEndedError, ValidationError } from '../shared/errors.js';
+import { CapacityFullError, ForbiddenError, FreeTrialEndedError, FreeTrialUsedError, InstanceLimitError, ValidationError } from '../shared/errors.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import { availability } from '../modules/instances/availability.js';
 import { heldCapacity, isEndedTrial } from '../modules/instances/free-trial.js';
@@ -16,7 +16,7 @@ import { registerCustomerIntegrationRoutes } from './integration-routes.js';
 import { idempotencyKey } from './operator-routes.js';
 import { stockLeft, totalLoad } from '../modules/instances/capacity.js';
 import { hasActiveInvite, waitingQueueCount } from '../modules/instances/free-beta.js';
-import { markWaitlistRegistered } from '../modules/waitlist/waitlist.js';
+import { joinWaitlistSignedIn, markWaitlistRegistered, ownWaitlistStatus, WaitlistUnavailableError } from '../modules/waitlist/waitlist.js';
 import { registerBillingRoutes } from './billing-routes.js';
 import { registerAiRoutes } from './ai-routes.js';
 import type { AiAccountService } from '../modules/nibierouter/ai-account.js';
@@ -156,6 +156,37 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         }),
       };
     });
+
+    // One-click waiting list for a signed-in customer who finds Starter Free full.
+    api.get('/waitlist', async (req) => ({ status: await ownWaitlistStatus(prisma, principalOf(req).email) }));
+    api.post('/waitlist', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req) => {
+      const p = principalOf(req);
+      // Without email the invitation could never reach them.
+      if (!deps.mailer?.enabled) throw new WaitlistUnavailableError();
+      const now = new Date();
+      const status = await ownWaitlistStatus(prisma, p.email, now);
+      if (status !== 'none') return { status };
+      // Only someone who could take the slot may queue: a waiting entry closes Starter Free for everybody else.
+      const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: p.tenantId }, select: { freeTrialUsedAt: true } });
+      if (config.freeTrialDays > 0 && tenant.freeTrialUsedAt) throw new FreeTrialUsedError();
+      if (await prisma.instance.count({ where: { tenantId: p.tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant) {
+        throw new InstanceLimitError();
+      }
+      if (await freeSlotOpen(now)) throw new AppError('A free slot is open. Create your instance now.', 409, 'free_slot_available');
+      return { status: await joinWaitlistSignedIn(prisma, p.email, now) };
+    });
+
+    /** True when a stranger could create a Starter Free instance right now; unknown capacity counts as full. */
+    const freeSlotOpen = async (now: Date): Promise<boolean> => {
+      const fleet = deps.customer.fleet;
+      if (!fleet || (await waitingQueueCount(prisma)) > 0) return false;
+      if (config.maxTotalInstances !== null && await totalLoad(prisma, now) >= config.maxTotalInstances) return false;
+      try {
+        return (await new NodeScheduler(() => fleet.placementNodes()).freeHeadroom(prisma, now, 1)) > 0;
+      } catch {
+        return false;
+      }
+    };
 
     type Params = { instanceId: string };
 

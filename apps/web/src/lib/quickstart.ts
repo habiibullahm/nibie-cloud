@@ -11,12 +11,18 @@ export function quickstartInstance(instances: Instance[]): Instance | null {
 export interface QuickstartDone {
   deploy: boolean
   provider: boolean
-  /** Web & Mobile ready, or a legacy verified Telegram bot keeps existing customers complete. */
+  /** Hermes can be reached: a verified Telegram bot, or Web & Mobile ready. */
   channel: boolean
   telegram: boolean
 }
 
-/** Which onboarding steps are done. Web & Mobile is the primary channel; Telegram stays optional and backward compatible. */
+/** What the customer does next to chat on Telegram. A saved bot answers only after the restart that applies it. */
+export function telegramStep(telegram: TelegramConfig): "connect" | "restart" | "open" {
+  if (!telegram.configured || !telegram.botUsername) return "connect"
+  return telegram.restartRequired ? "restart" : "open"
+}
+
+/** Which onboarding steps are done. Telegram is the recommended channel; Web & Mobile counts just as well. */
 export function quickstartDone(
   instance: Instance | null,
   provider: ProviderConfig | undefined,

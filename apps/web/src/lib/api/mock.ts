@@ -997,9 +997,18 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
   // One sample key, so the API keys page has a row in preview mode.
   const aiKeys: AiKey[] = [{ id: uuid(), name: "my-script", createdAt: new Date(Date.now() - 3 * DAY).toISOString(), revoked: false }]
 
+  // Whether the preview account joined the waiting list.
+  let waitlisted = false
   const mobileUrl = (id: string) => `https://agent-${id.replace(/-/g, "").slice(0, 12)}.nibie.app`
   return {
     mode: "mock", instances, billing, tickets: createMockTicketsApi(), preview,
+    waitlist: {
+      status: async () => (waitlisted ? "waiting" : "none"),
+      join: async () => {
+        waitlisted = true
+        return "waiting"
+      },
+    },
     async mobileAccess(id, method, clientId) {
       await wait()
       previewRow(id)
