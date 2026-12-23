@@ -12,6 +12,13 @@
   other running tenants would need roughly 7 GiB more, with 4.9 GiB available; the 2,000 MiB halt line would be reached after about 12 upgrades.
   The 42-instance budget above was sized on 287 MiB per tenant and does not hold for v1.0.8. One canary was measured, so treat this as an estimate.
   The canary peaked at 935 MiB of its 1,024 MiB limit during the first start and two chats.
+- **Memory cause and mitigation (local Docker, `runc`, mock model, 2026-12-23; not yet tried on `runsc` or in production).** v1.0.8 loads every chat
+  platform SDK, installs four default plugins and warms up the OpenAI SDK and tools at start, which v0.23.1 does not. Idle / after two chats:
+  v0.23.1 199 / 258 MiB, v1.0.8 default 423 / 433 MiB, v1.0.8 tuned 290 / 378 MiB. Tuned means `HERMES_STARTUP_WARMUP_TIMEOUT=0`, unused platforms
+  in `plugins.disabled` (Telegram kept) and `google`, `qqbot`, `weixin` pre-recorded in `_default_plugins_installed`; the Hermes Mobile connector
+  stays. `MALLOC_ARENA_MAX=2` saved only about 10 MiB. No running tenant had a platform other than Telegram configured.
+  Tuning lowers the extra memory but does not remove it: about 80 MiB more per idle tenant and 120 MiB more after a chat, so all 32 other running
+  tenants would need about 2.7 to 3.8 GiB with 4.7 GiB available. The slot budget must be lowered too. The settings need a backend change.
 - **Observed twice in two starts.** 11 to 19 s after v1.0.8 became `ACTIVE`, one health check failed while the gateway was still warming up; the canary
   was `DEGRADED` for about 12 s and recovered without a restart (19:27:18Z after the upgrade, 19:29:48Z after a manual restart).
 - **Not done.** Telegram round-trip, Webapp and Nous sign-in (founder), and the manual rollback drill. The upgrade backup is kept for 7 days.
