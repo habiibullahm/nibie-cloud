@@ -10,6 +10,10 @@ inputs:
     description: Evidence JSON output path
     required: false
     default: security-evidence.json
+  script:
+    description: Path to the gate, for a repository that keeps it elsewhere
+    required: false
+    default: security/check.mjs
 
 runs:
   using: composite
@@ -78,4 +82,4 @@ runs:
         NIBIE_GITLEAKS: ${{ runner.temp }}/nibie-security-tools/gitleaks
         NIBIE_ACTIONLINT: ${{ runner.temp }}/nibie-security-tools/actionlint
         NIBIE_SEMGREP: ${{ runner.temp }}/nibie-security-tools/semgrep
-      run: node security/check.mjs --mode "${{ inputs.mode }}" --evidence "${{ inputs.evidence }}"
+      run: node "${{ inputs.script }}" --root "$GITHUB_WORKSPACE" --mode "${{ inputs.mode }}" --evidence "${{ inputs.evidence }}" --markdown "$GITHUB_STEP_SUMMARY"

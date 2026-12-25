@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ApiError } from "@/lib/api"
 import { getAdminApi, type AdminApi } from "@/lib/api/admin"
+import type { AdminKeyScope, SecurityFindingState } from "@/lib/api/admin-types"
 import type { TicketStatus } from "@/lib/api/tickets"
 /**
  * Status and code of an API error. The admin client builds its errors as plain `Error`s named "ApiError" (it does not
@@ -55,6 +56,7 @@ export const adminKeys = {
   audit: ["admin", "audit"] as const,
   betaInvites: ["admin", "beta-invites"] as const,
   apiKeys: ["admin", "api-keys"] as const,
+  security: ["admin", "security"] as const,
 }
 
 const LONG = 30_000
@@ -281,7 +283,7 @@ function useRefreshAfterKeyChange() {
 export function useCreateApiKey() {
   const refresh = useRefreshAfterKeyChange()
   return useMutation({
-    mutationFn: (input: { name: string; expiresInDays: number | null; reason: string }) => getAdminApi().createApiKey(input),
+    mutationFn: (input: { name: string; scope: AdminKeyScope; expiresInDays: number; reason: string }) => getAdminApi().createApiKey(input),
     onSuccess: refresh,
   })
 }
@@ -291,6 +293,29 @@ export function useRevokeApiKey() {
   return useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => getAdminApi().revokeApiKey(id, reason),
     onSuccess: refresh,
+  })
+}
+
+export function useSecurityOverview() {
+  return useQuery({ queryKey: [...adminKeys.security, "overview"], queryFn: () => getAdminApi().securityOverview(), staleTime: LONG })
+}
+
+export function useSecurityFindings(state: SecurityFindingState) {
+  return useQuery({ queryKey: [...adminKeys.security, "findings", state], queryFn: () => getAdminApi().securityFindings(state), staleTime: LONG })
+}
+
+export function useSecurityScans() {
+  return useQuery({ queryKey: [...adminKeys.security, "scans"], queryFn: () => getAdminApi().securityScans(), staleTime: LONG })
+}
+
+export function useAcceptSecurityFinding() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, until, reason }: { id: string; until: string | null; reason: string }) => getAdminApi().acceptSecurityFinding(id, until, reason),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: adminKeys.security })
+      void qc.invalidateQueries({ queryKey: adminKeys.audit })
+    },
   })
 }
 

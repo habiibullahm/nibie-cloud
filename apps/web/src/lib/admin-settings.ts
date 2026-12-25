@@ -1,17 +1,26 @@
-import type { AdminApiKey } from "@/lib/api/admin-types"
+import type { AdminApiKey, AdminKeyScope } from "@/lib/api/admin-types"
 
-/** Expiry choices for a new admin key, as the backend accepts them. `never` is sent as null. */
+/** Expiry choices for a new admin key, as the backend accepts them. */
 export const KEY_EXPIRY_OPTIONS = [
   { value: "30", label: "30 hari", days: 30 },
   { value: "90", label: "90 hari", days: 90 },
-  { value: "365", label: "365 hari", days: 365 },
-  { value: "never", label: "Tanpa batas (sampai dicabut)", days: null },
 ] as const
 
-export function expiryDays(value: string): number | null {
-  const o = KEY_EXPIRY_OPTIONS.find((x) => x.value === value)
-  // `never` is a real null; only an unknown value falls back to the shortest expiry.
-  return o ? o.days : 30
+/** An unknown value falls back to the shortest expiry. */
+export function expiryDays(value: string): number {
+  return KEY_EXPIRY_OPTIONS.find((x) => x.value === value)?.days ?? 30
+}
+
+/** What a key may do, narrowest first. */
+export const KEY_SCOPE_OPTIONS: { value: AdminKeyScope; label: string }[] = [
+  { value: "READ", label: "Baca saja" },
+  { value: "FULL", label: "Penuh (bisa mengubah data)" },
+  { value: "SECURITY_INGEST", label: "Kirim laporan keamanan saja" },
+]
+
+export function keyScopeLabel(scope: AdminKeyScope | undefined): string {
+  // An older backend has no scopes: its keys can do everything.
+  return KEY_SCOPE_OPTIONS.find((o) => o.value === (scope ?? "FULL"))?.label ?? scope!
 }
 
 /** Text, not color alone. */

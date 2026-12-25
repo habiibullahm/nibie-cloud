@@ -1,5 +1,21 @@
 # Current State — Hermes Cloud
 
+## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
+
+- **Security Center (Admin → Keamanan).** Founder-only page for the state of Nibie's own repositories, servers and backups: summary, findings,
+  checks and scan history. It only stores and shows reports. The checks belong to Nibie Stack and run elsewhere; no button starts a scan or changes a
+  server. Audit findings are kept apart from live scan results. A check that failed or did not finish is never shown as passed.
+- **Sending a report.** `POST /api/v1/admin/security/scans` takes gate or infrastructure evidence, or a written audit. Secrets and addresses are removed
+  again before storage, a repeated report changes nothing, and an older one is refused. Accepting a risk needs a panel session, a reason and a date
+  within 180 days. Alerts go through the existing alert scanner (`security-` prefix).
+- **Admin keys.** New `scope`: `FULL`, `READ` or `SECURITY_INGEST` (may only send reports). Existing keys stay `FULL`. New keys last 30 or 90 days; the
+  options "365 days" and "none" are gone.
+- **Wallet limit per key.** One admin key can add or remove at most Rp 2.000.000 in 24 hours (`KEY_DAILY_ADJUST_MAX_IDR`); after that `409 key_daily_limit`.
+- **Sign-in with NibieRouter.** An account is linked only when the verified identity matches. A mismatch answers 409, and a ticket works once.
+- **Deploy order.** Migration `20261225090000_security_center`, backend, then dashboard. Rollback: the older backend ignores the new tables and column.
+- **Not verified.** A deployed instance, a real report from the server, and real alert mails. The page was viewed with real reports on a local
+  database, behind a stand-in for sign-in.
+
 ## 2026-12-23 · First chat onboarding and one-click waiting list (not deployed)
 
 - **Telegram first.** The ready email explains the Telegram steps, the instance overview starts with one Telegram card (connect, restart, open the

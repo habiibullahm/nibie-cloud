@@ -47,7 +47,9 @@ describe('admin api keys', () => {
   it('creates a key once from an aal2 session, stores only its hash and audits without the key', async () => {
     const a = app();
     expect((await createKey(a, await session('aal1'))).statusCode).toBe(403);
-    expect((await createKey(a, await session(), { name: 'x', expiresInDays: 7, reason: 'bad expiry' })).statusCode).toBe(400);
+    for (const expiresInDays of [7, 365, null]) {
+      expect((await createKey(a, await session(), { name: 'x', expiresInDays, reason: 'bad expiry' })).statusCode).toBe(400);
+    }
 
     const res = await createKey(a, await session());
     expect(res.statusCode).toBe(201);

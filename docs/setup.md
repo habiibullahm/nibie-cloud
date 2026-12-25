@@ -241,7 +241,8 @@ Plan: `docs/superpowers/plans/2026-12-05-free-trial.md`. A free instance runs `F
 The admin API also accepts an admin key (`Authorization: Bearer nca_...`), for scripts and for Claude Code through MCP.
 
 1. Sign in to the dashboard as an admin (with the authenticator code) and open **Admin → Pengaturan**.
-2. Under "Kunci admin & MCP", fill in a name, an expiry (30, 90 or 365 days, or none) and a reason, then press **Buat kunci**.
+2. Under "Kunci admin & MCP", fill in a name, what the key may do, an expiry (30 or 90 days) and a reason, then press **Buat kunci**.
+   Choose read-only unless the key must change data. "Kirim laporan keamanan" can only send reports to the Security Center.
 3. Copy the key from the dialog. It is shown once; the backend keeps only its SHA-256 hash.
 4. Copy the Claude Code command from the same card, put the key in place of `<KUNCI>`, and run it in a terminal:
    `claude mcp add --scope user --transport http nibiecloud-admin <API origin>/api/v1/admin/mcp --header "Authorization: Bearer <KUNCI>"`.
@@ -249,8 +250,8 @@ The admin API also accepts an admin key (`Authorization: Bearer nca_...`), for s
 5. Restart Claude Code and check with `/mcp`.
 
 Rules: a key stands for its creator at `aal2`; it stops working when revoked (same card), when it expires, or when the creator
-is removed from `ADMIN_EMAILS`. A key can read everything the panel shows and add or revoke beta invites, but it cannot list,
-create or revoke keys. Each use is in the Audit page with `via: key` and the key prefix. Migration
+is removed from `ADMIN_EMAILS`. A `READ` key can only read; a `FULL` key can also change what the panel can change, with at most
+Rp 2.000.000 of wallet adjustments in 24 hours. No key can list, create or revoke keys, or accept a security risk. Each use is in the Audit page with `via: key` and the key prefix. Migration
 `20261119100000_add_admin_api_key` creates `AdminApiKey` with row level security on; check it on Supabase like `WaitlistEntry` above.
 
 ## Disk quota host setup (XFS)

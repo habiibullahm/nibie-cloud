@@ -11,7 +11,7 @@ import type { Mailer } from '../modules/billing/mailer.js';
 import { emailKind, listTemplates, saveTemplate } from '../modules/billing/managed-email.js';
 import { renderBetaInvite } from '../modules/billing/email-templates.js';
 import { addInvite, INVITE_SELECT, inviteCounts, isInviteExpired, listInvites, maskEmail, maskInvite, normalizeEmail } from '../modules/beta/invites.js';
-import { createKey, findActiveKey, isAdminKey, KEY_EXPIRY_DAYS, listKeys, revokeKey } from '../modules/admin/api-keys.js';
+import { createKey, findActiveKey, isAdminKey, KEY_EXPIRY_DAYS, KEY_SCOPES, listKeys, revokeKey, scopeAllows } from '../modules/admin/api-keys.js';
 import { hasStock, totalLoad } from '../modules/instances/capacity.js';
 import type { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
@@ -26,6 +26,8 @@ import { notifyCustomer } from './support-routes.js';
 import { maskIp } from '../shared/ip.js';
 import { AppError, AuthUnavailableError, ForbiddenError, NotFoundError, QueueUnavailableError, UnauthorizedError } from '../shared/errors.js';
 import { registerAdminMcp } from './admin-mcp.js';
+import { registerSecurityRoutes } from './admin-security-routes.js';
+import { assertKeyWalletLimit } from '../modules/admin/key-wallet-limit.js';
 import { listNotificationHistory } from '../modules/admin/notification-history.js';
 import { ADJUST_MAX_IDR, assertUnderCap, lockWallet, moveWallet, readWallet } from '../modules/billing/wallet.js';
 import { rateBody, type AiAccountService } from '../modules/nibierouter/ai-account.js';
@@ -105,7 +107,8 @@ const adjustBody = z.object({
 }).strict();
 const keyBody = z.object({
   name: z.string().trim().min(1).max(100),
-  expiresInDays: z.union([z.literal(KEY_EXPIRY_DAYS[0]), z.literal(KEY_EXPIRY_DAYS[1]), z.literal(KEY_EXPIRY_DAYS[2]), z.null()]),
+  scope: z.enum(KEY_SCOPES as [string, ...string[]]).transform((v) => v as (typeof KEY_SCOPES)[number]).default('FULL'),
+  expiresInDays: z.union([z.literal(KEY_EXPIRY_DAYS[0]), z.literal(KEY_EXPIRY_DAYS[1])]),
   reason,
 }).strict();
 
@@ -200,6 +203,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         // request, so removing the creator from ADMIN_EMAILS stops their keys too.
         const claims: AuthClaims = { userId: key.createdByUserId, email: key.createdByEmail, aal: 'aal2' };
         assertAdminAllowed(claims, req.method, allowed, config.localQaPasswordOnly);
+        if (!scopeAllows(key.scope, req.method, req.routeOptions.url)) throw new ForbiddenError('This key may not call this route', 'key_scope');
         req.admin = claims;
         req.adminKey = { id: key.id, prefix: key.prefix };
         return;
@@ -337,10 +341,10 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       const admin = req.admin!;
       const body = keyBody.parse(req.body);
       const created = await prisma.$transaction(async (tx) => {
-        const c = await createKey(tx, { name: body.name, expiresInDays: body.expiresInDays, createdByUserId: admin.userId, createdByEmail: admin.email });
+        const c = await createKey(tx, { name: body.name, scope: body.scope, expiresInDays: body.expiresInDays, createdByUserId: admin.userId, createdByEmail: admin.email });
         await audit.record({
           actorEmail: admin.email, action: 'POST /api-keys', targetType: 'admin_api_key', targetId: c.key.id,
-          reason: body.reason, detail: { name: c.key.name, prefix: c.key.prefix, expiresInDays: body.expiresInDays },
+          reason: body.reason, detail: { name: c.key.name, prefix: c.key.prefix, scope: c.key.scope, expiresInDays: body.expiresInDays },
         }, tx);
         return c;
       });
@@ -368,6 +372,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
     });
 
     registerAdminMcp(api);
+    registerSecurityRoutes(api, { prisma, audit });
 
     // Acquisition funnel (existing admin overview, lifetime rows, no third-party analytics):
     // - registrations: User rows (one per Supabase user id; beta has one user = one tenant).
@@ -517,6 +522,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
         const body = adjustBody.parse(req.body);
         const balanceIdr = await prisma.$transaction(async (tx) => {
           if (!(await tx.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }))) throw new NotFoundError('Customer not found');
+          if (req.adminKey) await assertKeyWalletLimit(tx, req.adminKey, body.amountIdr);
           await lockWallet(tx, tenantId);
           if (body.amountIdr > 0) await assertUnderCap(tx, tenantId, body.amountIdr, new Date());
           const refId = randomUUID();

@@ -25,10 +25,6 @@ concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
-  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-
 jobs:
   t0:
     runs-on: ubuntu-latest
@@ -53,10 +49,17 @@ jobs:
             e2e/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: apps/landing
+        env:
+          # read:packages token for the private UI package; only the install may see it.
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm install --frozen-lockfile
         working-directory: apps/web
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm install --frozen-lockfile
         working-directory: e2e
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm build:t0
         working-directory: e2e
       - run: pnpm exec playwright install --with-deps chromium
@@ -142,12 +145,18 @@ jobs:
           redis-server --appendonly yes --maxmemory-policy noeviction --requirepass hermes_dev_only
       - if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
         working-directory: apps/web
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - if: steps.gate.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
         working-directory: e2e
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - if: steps.gate.outputs.run == 'true'
         run: pnpm exec playwright install --with-deps chromium
         working-directory: e2e
@@ -188,6 +197,8 @@ jobs:
           cache-dependency-path: e2e/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: e2e
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: e2e
       - run: pnpm test:t2

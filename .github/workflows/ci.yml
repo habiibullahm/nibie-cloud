@@ -14,10 +14,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # read:packages token for @habiibullahm/ui (@nibie/ui) on npm.pkg.github.com
-  NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -34,6 +30,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        env:
+          # read:packages token for the private UI package; only the install may see it.
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm build
       - run: pnpm test:unit
 
@@ -84,6 +83,8 @@ jobs:
           docker run -d --name ci-redis -p 127.0.0.1:6380:6379 redis:7.4
           redis-server --appendonly yes --maxmemory-policy noeviction --requirepass hermes_dev_only
       - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm db:migrate
       - run: pnpm test:integration
       - name: Remove leftover tenant containers
@@ -113,6 +114,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
@@ -136,6 +139,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/landing/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
@@ -160,6 +165,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/docs/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
       - run: pnpm typecheck
       - run: pnpm lint
 

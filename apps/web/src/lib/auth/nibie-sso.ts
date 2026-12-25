@@ -190,14 +190,14 @@ export interface CloudSupabaseAdminLike {
       }): Promise<{ error: { message: string; status?: number } | null }>
       generateLink(params: { type: "magiclink"; email: string }): Promise<{
         data: {
-          user?: { id: string; app_metadata?: Record<string, unknown> } | null
+          user?: { id: string; email_confirmed_at?: string | null; app_metadata?: Record<string, unknown> } | null
           properties?: { hashed_token?: string } | null
         } | null
         error: { message: string } | null
       }>
       updateUserById(
         id: string,
-        attributes: { app_metadata?: Record<string, unknown> },
+        attributes: { password?: string; app_metadata?: Record<string, unknown> },
       ): Promise<{ error: { message: string } | null }>
     }
   }
@@ -244,19 +244,39 @@ export async function exchangeCloudSsoTicket(params: {
     app_metadata: { router_user_id: claims.sub },
   })
 
-  const { data: linkData, error: linkError } = await params.adminClient.auth.admin.generateLink({
-    type: "magiclink",
-    email: claims.email,
-  })
-  const tokenHash = linkData?.properties?.hashed_token
-  if (linkError || !tokenHash) {
+  const link = () => params.adminClient!.auth.admin.generateLink({ type: "magiclink", email: claims.email })
+  let { data: linkData, error: linkError } = await link()
+  const user = linkData?.user
+  if (linkError || !user?.id) {
     return { ok: false, status: 502, code: "session_link_failed", message: "Could not issue SSO session link" }
   }
 
-  if (linkData?.user?.id && !linkData.user.app_metadata?.router_user_id) {
-    await params.adminClient.auth.admin.updateUserById(linkData.user.id, {
-      app_metadata: { ...(linkData.user.app_metadata ?? {}), router_user_id: claims.sub },
-    })
+  // The Router account id is the identity; the email only finds the account the first time.
+  const meta = user.app_metadata ?? {}
+  if (meta.router_user_id && meta.router_user_id !== claims.sub) {
+    return { ok: false, status: 409, code: "identity_mismatch", message: "This email belongs to another NibieRouter account" }
+  }
+  // The in-memory guard covers one isolate only. The account remembers its newest ticket for all of them.
+  const last = meta.router_sso as { jti?: string; iat?: number } | undefined
+  if (last && (last.jti === claims.jti || (last.iat ?? 0) > claims.iat)) {
+    return { ok: false, status: 409, code: "replay_detected", message: "SSO ticket already used" }
+  }
+
+  // Someone may have signed up with this email before its owner did. Their password must not survive the confirmation.
+  const unconfirmed = user.email_confirmed_at === null || user.email_confirmed_at === ""
+  const { error: updateError } = await params.adminClient.auth.admin.updateUserById(user.id, {
+    ...(unconfirmed ? { password: `${crypto.randomUUID()}${crypto.randomUUID()}` } : {}),
+    app_metadata: { ...meta, router_user_id: claims.sub, router_sso: { jti: claims.jti, iat: claims.iat } },
+  })
+  if (updateError) {
+    return { ok: false, status: 502, code: "session_link_failed", message: "Could not issue SSO session link" }
+  }
+  // A password change can void the link that was issued before it.
+  if (unconfirmed) ({ data: linkData, error: linkError } = await link())
+
+  const tokenHash = linkData?.properties?.hashed_token
+  if (linkError || !tokenHash) {
+    return { ok: false, status: 502, code: "session_link_failed", message: "Could not issue SSO session link" }
   }
 
   return { ok: true, status: 200, tokenHash, next: claims.next }
