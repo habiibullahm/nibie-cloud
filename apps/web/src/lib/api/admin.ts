@@ -10,6 +10,7 @@ import type {
   AdminCustomerInstance,
   AdminHostUsage,
   AdminImageUpgrade,
+  AdminKeyScope,
   AdminImageUpgradeResult,
   AdminBatchImageUpgradeResult,
   AdminInstance,
@@ -26,6 +27,10 @@ import type {
   AdminWaitlist,
   AdminWaitlistInvite,
   AdminWallet,
+  SecurityFinding,
+  SecurityFindingState,
+  SecurityOverview,
+  SecurityScan,
 } from "./admin-types"
 import type { TicketDetail, TicketStatus, TicketSummary } from "./tickets"
 
@@ -120,8 +125,14 @@ export interface AdminApi {
   revokeBetaInvite(id: string, reason: string): Promise<AdminBetaInvite>
   /** Admin keys for scripts and the admin MCP. Only a panel session can manage them, never a key. */
   apiKeys(): Promise<AdminApiKey[]>
-  createApiKey(input: { name: string; expiresInDays: number | null; reason: string }): Promise<AdminApiKeyCreated>
+  createApiKey(input: { name: string; scope: AdminKeyScope; expiresInDays: number; reason: string }): Promise<AdminApiKeyCreated>
   revokeApiKey(id: string, reason: string): Promise<AdminApiKey>
+  /** The Security Center. The backend refuses these to every key: only a panel session reads them. */
+  securityOverview(): Promise<SecurityOverview>
+  securityFindings(state: SecurityFindingState): Promise<SecurityFinding[]>
+  securityScans(): Promise<SecurityScan[]>
+  /** Changes data: accepts the risk until `until` (at most 180 days), or withdraws that with null. */
+  acceptSecurityFinding(id: string, until: string | null, reason: string): Promise<SecurityFinding>
 }
 
 /** Shape of every paged admin response: one named array plus a cursor. */
@@ -212,6 +223,11 @@ export function createAdminApi(opts: {
       (await call<{ template: EmailTemplate }>(`/email-templates/${encodeURIComponent(kind)}`, change)).template,
     apiKeys: async () => (await call<{ keys: AdminApiKey[] }>("/api-keys")).keys,
     createApiKey: (input) => call<AdminApiKeyCreated>("/api-keys", input),
+    securityOverview: () => call<SecurityOverview>("/security/overview"),
+    securityFindings: async (state) => (await call<{ findings: SecurityFinding[] }>(`/security/findings${qs({ state })}`)).findings,
+    securityScans: async () => (await call<{ scans: SecurityScan[] }>("/security/scans")).scans,
+    acceptSecurityFinding: async (id, until, reason) =>
+      (await call<{ finding: SecurityFinding }>(`/security/findings/${encodeURIComponent(id)}/accept`, { until, reason })).finding,
     revokeApiKey: async (id, reason) =>
       (await call<{ key: AdminApiKey }>(`/api-keys/${encodeURIComponent(id)}/revoke`, { reason })).key,
   }

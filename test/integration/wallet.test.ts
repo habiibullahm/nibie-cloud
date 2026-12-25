@@ -1,3 +1,5 @@
+import { createKey } from '../../src/modules/admin/api-keys.js';
+import { KEY_DAILY_ADJUST_MAX_IDR } from '../../src/modules/admin/key-wallet-limit.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Config } from '../../src/config/env.js';
@@ -221,6 +223,21 @@ describe('wallet', () => {
 
       const detail = await a.inject({ method: 'GET', url: `/api/v1/admin/customers/${s.tenant.id}`, headers: boss });
       expect(detail.json().wallet.balanceIdr).toBe(10_000);
+    });
+
+    it('limits what one admin key moves in 24 hours, also with parallel requests; the panel is not limited', async () => {
+      const a = app();
+      const url = `/api/v1/admin/customers/${s.tenant.id}/wallet/adjust`;
+      const { key, plaintext } = await createKey(prisma, { name: 'ops', expiresInDays: 30, createdByUserId: randomUUID(), createdByEmail: BOSS });
+      const adjust = (headers: Record<string, string>, amountIdr: number) => a.inject({ method: 'POST', url, headers, payload: { amountIdr, reason: 'key limit' } });
+      const bearer = { authorization: `Bearer ${plaintext}` };
+      expect((await adjust(bearer, KEY_DAILY_ADJUST_MAX_IDR / 2)).statusCode).toBe(200);
+      const both = await Promise.all([adjust(bearer, -(KEY_DAILY_ADJUST_MAX_IDR / 2)), adjust(bearer, KEY_DAILY_ADJUST_MAX_IDR / 2)]);
+      expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(both.find((r) => r.statusCode === 409)!.json().error.code).toBe('key_daily_limit');
+      expect((await adjust(await as(BOSS), 1000)).statusCode).toBe(200);
+      await prisma.auditLog.updateMany({ where: { detail: { path: ['keyPrefix'], equals: key.prefix } }, data: { createdAt: new Date(Date.now() - 25 * 3_600_000) } });
+      expect((await adjust(bearer, 1000)).statusCode).toBe(200);
     });
   });
 });

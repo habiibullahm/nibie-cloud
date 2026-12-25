@@ -32,15 +32,17 @@ import { formatDateTimeId, formatIdr } from "@/lib/admin-format"
 import { MIN_REASON } from "@/lib/admin-beta"
 import {
   KEY_EXPIRY_OPTIONS,
+  KEY_SCOPE_OPTIONS,
   claudeMcpCommand,
   createKeyProblem,
   expiryDays,
   keyErrorMessage,
+  keyScopeLabel,
   keyStatusLabel,
   mcpUrl,
   onOff,
 } from "@/lib/admin-settings"
-import type { AdminApiKey, AdminSettings } from "@/lib/api/admin-types"
+import type { AdminApiKey, AdminKeyScope, AdminSettings } from "@/lib/api/admin-types"
 import { copyWithToast } from "@/lib/copy"
 
 const mono = (v: string) => <span className="type-mono">{v}</span>
@@ -136,6 +138,7 @@ function ApiKeys({ mcpPath }: { mcpPath: string }) {
 
   const [name, setName] = useState("")
   const [expiry, setExpiry] = useState<string>("90")
+  const [scope, setScope] = useState<AdminKeyScope>("READ")
   const [reason, setReason] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
   // Held only until the dialog closes; never stored anywhere else.
@@ -162,10 +165,10 @@ function ApiKeys({ mcpPath }: { mcpPath: string }) {
     if (problem) return
     confirm({
       title: "Buat kunci admin?",
-      description: `Kunci ${name.trim()} dapat mengakses API dan MCP dengan izin admin kamu.`,
+      description: `Kunci ${name.trim()}, izin: ${keyScopeLabel(scope)}. Kunci ini tidak meminta verifikasi 2 langkah.`,
       label: "Buat kunci",
       run: () => create.mutate(
-        { name: name.trim(), expiresInDays: expiryDays(expiry), reason: reason.trim() },
+        { name: name.trim(), scope, expiresInDays: expiryDays(expiry), reason: reason.trim() },
         {
           onSuccess: (r) => {
             setCreated(r.plaintext)
@@ -208,7 +211,7 @@ function ApiKeys({ mcpPath }: { mcpPath: string }) {
         <CardHeader>
           <CardTitle>Kunci admin & MCP</CardTitle>
           <CardDescription>
-            Kunci admin membuka semua yang ada di panel ini tanpa verifikasi 2 langkah, untuk Claude Code lewat MCP atau skrip.
+            Kunci admin dipakai Claude Code lewat MCP atau skrip, tanpa verifikasi 2 langkah. Pilih izin yang paling sempit.
             Simpan seperti kata sandi. Kunci berhenti berlaku bila dicabut, kedaluwarsa, atau pembuatnya dihapus dari ADMIN_EMAILS.
           </CardDescription>
         </CardHeader>
@@ -238,6 +241,21 @@ function ApiKeys({ mcpPath }: { mcpPath: string }) {
             <div className="grid gap-2">
               <Label htmlFor="key-name">Nama kunci</Label>
               <Input id="key-name" maxLength={100} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="key-scope">Izin</Label>
+              <Select value={scope} onValueChange={(v) => setScope(v as AdminKeyScope)}>
+                <SelectTrigger id="key-scope" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {KEY_SCOPE_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="key-expiry">Masa berlaku</Label>
@@ -282,6 +300,7 @@ function ApiKeys({ mcpPath }: { mcpPath: string }) {
           <>
             <TableHead scope="col">Nama</TableHead>
             <TableHead scope="col">Awalan</TableHead>
+            <TableHead scope="col">Izin</TableHead>
             <TableHead scope="col">Dibuat oleh</TableHead>
             <TableHead scope="col">Dibuat</TableHead>
             <TableHead scope="col">Berlaku sampai</TableHead>
@@ -296,6 +315,7 @@ function ApiKeys({ mcpPath }: { mcpPath: string }) {
           <TableRow key={k.id}>
             <TableCell>{k.name}</TableCell>
             <TableCell className="type-mono">{k.prefix}…</TableCell>
+            <TableCell>{keyScopeLabel(k.scope)}</TableCell>
             <TableCell className="type-mono">{k.createdByEmail}</TableCell>
             <TableCell className="type-mono">{formatDateTimeId(k.createdAt)}</TableCell>
             <TableCell className="type-mono">{k.expiresAt ? formatDateTimeId(k.expiresAt) : "Tanpa batas"}</TableCell>

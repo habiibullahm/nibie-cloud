@@ -225,7 +225,9 @@ Latest verified test results live in `docs/CURRENT_STATE.md`, not here.
   routes that change data so far: each needs a reason and writes its `AuditLog` row in the same transaction. The rest of phase B is not implemented yet. **Admin keys and MCP**
   (`modules/admin/api-keys.ts`, `http/admin-mcp.ts`, table `AdminApiKey`): a bearer `nca_...` key stands for its creator at `aal2`
   (SHA-256 hash stored, shown once, optional expiry, revocable, dead once the creator leaves `ADMIN_EMAILS`); `GET/POST /api-keys`
-  and `POST /api-keys/:id/revoke` answer `403 session_required` to a key, so only a panel session manages keys. Key use is audited
+  and `POST /api-keys/:id/revoke` answer `403 session_required` to a key, so only a panel session manages keys. `AdminApiKey.scope` (`FULL|READ|SECURITY_INGEST`)
+  is enforced for every admin route, and `key-wallet-limit.ts` caps wallet adjustments per key per 24 hours. **Security Center** (`modules/admin/security-center.ts`,
+  `http/admin-security-routes.ts`, tables `SecurityScan`, `SecurityFinding`): stores evidence sent by Nibie Stack's checks and never runs a check itself. Key use is audited
   with `detail.via = 'key'`. `POST /api/v1/admin/mcp` is a stateless Streamable HTTP MCP server whose tools call the admin routes
   through `inject` with the caller's own header, so auth, rate limit and audit are the same code. `GET /system` also returns
   `settings` (modes, counts and names only, never a secret) for the Pengaturan page. The plugin is

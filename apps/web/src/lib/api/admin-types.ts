@@ -130,10 +130,14 @@ export interface AdminBatchImageUpgradeResult {
   errorCode: string | null
 }
 
+export type AdminKeyScope = "FULL" | "READ" | "SECURITY_INGEST"
+
 /** An admin API key as the list shows it. The key itself is only ever in `AdminApiKeyCreated`. */
 export interface AdminApiKey {
   id: string
   name: string
+  /** Absent on an older backend, where every key is full. */
+  scope?: AdminKeyScope
   /** First characters of the key, to recognise it. */
   prefix: string
   createdByEmail: string
@@ -451,4 +455,67 @@ export interface AdminWaitlist {
 export interface AdminWaitlistInvite {
   entry: AdminWaitlistEntry
   emailSent: boolean
+}
+
+export type SecuritySeverity = "critical" | "high" | "medium" | "low"
+/** `SCAN`: reported by a check that ran. `AUDIT`: imported from a written audit. */
+export type SecuritySource = "SCAN" | "AUDIT"
+export type SecurityFindingState = "open" | "accepted" | "resolved"
+type SeverityCounts = Record<SecuritySeverity, number>
+
+export interface SecurityCheck {
+  id: string
+  title: string
+  status: "pass" | "fail" | "exception" | "not_run" | "not_configured"
+  complete: boolean
+  summary: string
+  findings: number
+}
+
+export interface SecurityOverview {
+  products: { product: string; observedAt: string; passed: boolean; complete: boolean }[]
+  live: SeverityCounts
+  historical: SeverityCounts
+  accepted: number
+  resolved: number
+  lastCompleteScan: { product: string; observedAt: string } | null
+  lastAudit: { product: string; observedAt: string } | null
+  /** `none`: no check covers this category yet. */
+  categories: { category: string; state: "pass" | "fail" | "incomplete" | "none"; checks: (SecurityCheck & { product: string; observedAt: string })[] }[]
+  gaps: { product: string; id: string; title: string; status: SecurityCheck["status"]; summary: string }[]
+}
+
+export interface SecurityFinding {
+  id: string
+  source: SecuritySource
+  product: string
+  externalId: string
+  control: string
+  title: string
+  severity: SecuritySeverity
+  confidence: string | null
+  location: string | null
+  evidence: string
+  remediation: string | null
+  firstSeenAt: string
+  lastSeenAt: string
+  resolvedAt: string | null
+  regressedAt: string | null
+  acceptedUntil: string | null
+  acceptedReason: string | null
+  acceptedBy: string | null
+}
+
+export interface SecurityScan {
+  id: string
+  source: SecuritySource
+  product: string
+  observedAt: string
+  durationMs: number | null
+  passed: boolean
+  complete: boolean
+  controls: SecurityCheck[]
+  newIds: string[]
+  regressedIds: string[]
+  resolvedIds: string[]
 }

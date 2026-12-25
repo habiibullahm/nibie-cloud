@@ -22,12 +22,12 @@ describe("admin api key client", () => {
 
   it("creates a key with a JSON POST and returns the one-time plaintext", async () => {
     const f = vi.fn(async () => jsonResponse({ key: KEY, plaintext: "nca_secret" }, 201))
-    const out = await client(f as unknown as typeof fetch).createApiKey({ name: "laptop", expiresInDays: null, reason: "mcp" })
+    const out = await client(f as unknown as typeof fetch).createApiKey({ name: "laptop", scope: "READ", expiresInDays: 30, reason: "mcp" })
     expect(out.plaintext).toBe("nca_secret")
     const [url, init] = lastCall(f)
     expect(url).toBe(`${BASE}/api/v1/admin/api-keys`)
     expect(init.method).toBe("POST")
-    expect(JSON.parse(init.body as string)).toEqual({ name: "laptop", expiresInDays: null, reason: "mcp" })
+    expect(JSON.parse(init.body as string)).toEqual({ name: "laptop", scope: "READ", expiresInDays: 30, reason: "mcp" })
   })
 
   it("revokes by an encoded id", async () => {
@@ -42,8 +42,10 @@ describe("admin api key client", () => {
 describe("admin settings rules", () => {
   it("maps expiry choices, never to an unknown value", () => {
     expect(expiryDays("30")).toBe(30)
-    expect(expiryDays("365")).toBe(365)
-    expect(expiryDays("never")).toBeNull()
+    expect(expiryDays("90")).toBe(90)
+    // No key lasts longer: the backend refuses it.
+    expect(expiryDays("365")).toBe(30)
+    expect(expiryDays("never")).toBe(30)
     expect(expiryDays("7")).toBe(30)
   })
 

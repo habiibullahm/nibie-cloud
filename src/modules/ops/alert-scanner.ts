@@ -5,6 +5,7 @@ import { maskEmail } from '../beta/invites.js';
 import type { FailedJob } from '../jobs/types.js';
 import { MAX_ATTEMPTS as ROUTER_MAX_ATTEMPTS } from '../nibierouter/router-provisioner.js';
 import type { AlertStore } from './alert-store.js';
+import { securityAlerts } from './security-alerts.js';
 import type { AlertInput, Alerter } from './alerter.js';
 
 const MIN = 60_000;
@@ -84,6 +85,7 @@ export class AlertScanner {
       ['admin-signin:', () => this.adminSignIns()],
       ['admin-denied', () => this.adminDenied()],
       ['admin-burst', () => this.adminBursts()],
+      ['security-', () => securityAlerts(this.d.prisma, this.now())],
       ...(this.d.failedJobs ? [['job-failed:', () => this.failedQueueJobs()] as [string, () => Promise<AlertInput[]>]] : []),
     ];
     for (const [prefix, fn] of checks) {

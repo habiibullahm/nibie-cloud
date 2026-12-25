@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { AdminKeyScope, type Prisma, type PrismaClient } from '@prisma/client';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -7,8 +7,11 @@ type Db = PrismaClient | Prisma.TransactionClient;
 export const KEY_PREFIX = 'nca_';
 /** `nca_` plus 32 bytes in base64url (43 characters). */
 const KEY_FORMAT = /^nca_[A-Za-z0-9_-]{43}$/;
-/** Expiry choices offered when a key is created; null means until revoked. */
-export const KEY_EXPIRY_DAYS = [30, 90, 365] as const;
+/** Expiry choices when a key is created. A key skips the second factor, so every new one ends; older keys keep their date. */
+export const KEY_EXPIRY_DAYS = [30, 90] as const;
+export const KEY_SCOPES = Object.values(AdminKeyScope);
+const INGEST_ROUTE = '/api/v1/admin/security/scans';
+const MCP_ROUTE = '/api/v1/admin/mcp';
 /** `lastUsedAt` is written at most this often, so a busy key does not write a row on every request. */
 const LAST_USED_EVERY_MS = 60_000;
 
@@ -16,6 +19,7 @@ const LAST_USED_EVERY_MS = 60_000;
 export interface AdminApiKeyRow {
   id: string;
   name: string;
+  scope: AdminKeyScope;
   prefix: string;
   createdByEmail: string;
   createdAt: Date;
@@ -25,7 +29,7 @@ export interface AdminApiKeyRow {
 }
 
 const visible = {
-  id: true, name: true, prefix: true, createdByEmail: true, createdAt: true, expiresAt: true, revokedAt: true, lastUsedAt: true,
+  id: true, name: true, scope: true, prefix: true, createdByEmail: true, createdAt: true, expiresAt: true, revokedAt: true, lastUsedAt: true,
 } as const;
 
 /** A new key: 32 random bytes. Only `hash` and `prefix` are stored. */
@@ -48,15 +52,25 @@ export function keyUsable(k: { revokedAt: Date | null; expiresAt: Date | null },
   return k.revokedAt === null && (k.expiresAt === null || k.expiresAt > now);
 }
 
+/**
+ * What each scope may call. An MCP request is a POST, but every tool goes through the admin routes with the same key, so
+ * a READ key can open it and still change nothing.
+ */
+export function scopeAllows(scope: AdminKeyScope, method: string, route: string | undefined): boolean {
+  if (scope === 'FULL') return true;
+  if (scope === 'SECURITY_INGEST') return method === 'POST' && route === INGEST_ROUTE;
+  return method === 'GET' || (method === 'POST' && route === MCP_ROUTE);
+}
+
 export async function createKey(
   db: Db,
-  input: { name: string; expiresInDays: number | null; createdByUserId: string; createdByEmail: string },
+  input: { name: string; scope?: AdminKeyScope; expiresInDays: number; createdByUserId: string; createdByEmail: string },
   now: Date = new Date(),
 ): Promise<{ key: AdminApiKeyRow; plaintext: string }> {
   const { plaintext, hash, prefix } = generateKey();
-  const expiresAt = input.expiresInDays === null ? null : new Date(now.getTime() + input.expiresInDays * 86_400_000);
+  const expiresAt = new Date(now.getTime() + input.expiresInDays * 86_400_000);
   const key = await db.adminApiKey.create({
-    data: { name: input.name, prefix, hash, createdByUserId: input.createdByUserId, createdByEmail: input.createdByEmail, createdAt: now, expiresAt },
+    data: { name: input.name, scope: input.scope ?? 'FULL', prefix, hash, createdByUserId: input.createdByUserId, createdByEmail: input.createdByEmail, createdAt: now, expiresAt },
     select: visible,
   });
   return { key, plaintext };
@@ -70,7 +84,7 @@ export async function findActiveKey(
   db: Db,
   plaintext: string,
   now: Date = new Date(),
-): Promise<{ id: string; prefix: string; createdByUserId: string; createdByEmail: string } | null> {
+): Promise<{ id: string; prefix: string; scope: AdminKeyScope; createdByUserId: string; createdByEmail: string } | null> {
   // Malformed input never reaches the database.
   if (!KEY_FORMAT.test(plaintext)) return null;
   const row = await db.adminApiKey.findUnique({ where: { hash: hashKey(plaintext) } });
@@ -78,7 +92,7 @@ export async function findActiveKey(
   if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() >= LAST_USED_EVERY_MS) {
     await db.adminApiKey.update({ where: { id: row.id }, data: { lastUsedAt: now } });
   }
-  return { id: row.id, prefix: row.prefix, createdByUserId: row.createdByUserId, createdByEmail: row.createdByEmail };
+  return { id: row.id, prefix: row.prefix, scope: row.scope, createdByUserId: row.createdByUserId, createdByEmail: row.createdByEmail };
 }
 
 /** Every key, revoked and expired ones included, newest first. */
