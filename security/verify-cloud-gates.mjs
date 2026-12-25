@@ -18,7 +18,7 @@ requireMatch('ci.yml runs pnpm test:integration', ci, /^\s*- run: pnpm test:inte
 requireMatch('ci.yml runs the integration job against Postgres 16.6', ci, /^\s{2}integration:\s*$/m)
 requireMatch('ci.yml runs the security gate in advisory/enforce mode', ci, /uses: \.\/\.github\/actions\/security-gate/)
 requireMatch('ci.yml uploads security evidence', ci, /path: security-evidence\.json/)
-requireMatch('auto-deploy selects the ci workflow', autoDeploy, /select\(\.name == "ci"\)/)
+requireMatch('auto-deploy selects the ci run of the exact main commit', autoDeploy, /select\(\.path == "\.github\/workflows\/ci\.yml" and \.head_branch == "main" and \.head_sha == \$sha and \.event == "push"\)/)
 requireMatch('auto-deploy requires ci conclusion success', autoDeploy, /if \[ "\$ci" != success \]/)
 requireMatch('auto-deploy still checks the running tag before deploying', autoDeploy, /BACKEND_TAG missing/)
 

@@ -2,7 +2,7 @@
   "schema": "nibie.harness.config/v1",
   "product": "nibie-cloud",
   "profile": "docker-vps",
-  "policyVersion": "2026-12-20.1",
+  "policyVersion": "2026-12-25.1",
   "semgrepConfig": "security/semgrep.yml",
   "audits": [
     { "manager": "pnpm", "dir": "." },
