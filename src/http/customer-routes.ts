@@ -6,10 +6,10 @@ import type { Config } from '../config/env.js';
 import type { InstanceCommands } from '../modules/instances/instance-commands.js';
 import type { InstanceService } from '../modules/instances/instance-service.js';
 import { readBackupMetadata } from '../modules/instances/backup-metadata.js';
-import { CapacityFullError, ForbiddenError, FreeTrialEndedError, FreeTrialUsedError, InstanceLimitError, ValidationError } from '../shared/errors.js';
+import { CapacityFullError, ForbiddenError, FreeTrialClosedError, FreeTrialEndedError, FreeTrialUsedError, InstanceLimitError, ValidationError } from '../shared/errors.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import { availability } from '../modules/instances/availability.js';
-import { heldCapacity, isEndedTrial } from '../modules/instances/free-trial.js';
+import { freeTrialClosed, heldCapacity, isEndedTrial } from '../modules/instances/free-trial.js';
 import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
@@ -143,7 +143,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
           const hidden = isHiddenProPlan(p, config.hideProPlans);
           const fits = free ? (queueBlocked ? false : freeFits(p)) : paidFits(p);
           const state = hidden ? 'sold_out' : availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
-            stock: paidOpen && left[i] !== 0, fits });
+            trialClosed: freeTrialClosed(config, now), stock: paidOpen && left[i] !== 0, fits });
           return {
             id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
             storageMb: p.storageMb, pids: p.pids, monthlyPriceIdr: p.monthlyPriceIdr,
@@ -168,6 +168,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       if (status !== 'none') return { status };
       // Only someone who could take the slot may queue: a waiting entry closes Starter Free for everybody else.
       const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: p.tenantId }, select: { freeTrialUsedAt: true } });
+      if (freeTrialClosed(config, now)) throw new FreeTrialClosedError();
       if (config.freeTrialDays > 0 && tenant.freeTrialUsedAt) throw new FreeTrialUsedError();
       if (await prisma.instance.count({ where: { tenantId: p.tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant) {
         throw new InstanceLimitError();
@@ -218,7 +219,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         tenantId: p.tenantId, name: body.name, planId: body.planId, idempotencyKey: key,
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
         ...(model ? { model } : {}),
-        ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays } : {}),
+        ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays, trialClosesAt: config.freeTrialClosesAt } : {}),
         ...(deps.customer.fleet && freePlan ? { waitlistEmail: p.email } : {}),
         ...(deps.customer.fleet && freePlan && deps.mailer?.enabled ? { waitlistQueueFirst: true } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),

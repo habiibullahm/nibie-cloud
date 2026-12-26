@@ -1,5 +1,17 @@
 # Current State — Hermes Cloud
 
+## 2026-12-26 · New free trials close after 31 December 2026 (branch `feat/free-trial-cutoff`, not merged, not deployed)
+
+- **Rule (owner decision).** No new Starter Free trial starts from 2027-01-01 00:00 WIB. What counts is when the instance is created, not when the
+  account is. Trials that already run keep their full 14 days, their emails and their 14 days of retention.
+- **Server.** New `FREE_TRIAL_CLOSES_AT` (default is that moment, so no production setting is needed). Creation answers `409 free_trial_closed`; a
+  replay of an earlier request still returns its instance. Waiting-list joins and admin invitations close too, `GET /plans` reports `trial_closed`,
+  and the public counter returns 0. An invitation that is still open at the deadline can no longer be used.
+- **Do not use `FREE_TRIAL_DAYS=0` for this.** It would stop ending the running trials and make new free instances endless.
+- **Landing, dashboard, docs.** The date and the paid plans are stated everywhere a trial is offered. The pages are static: the text stays true after the
+  deadline and the buttons and notice switch in the browser. The terms gained one rule under 3a.
+- **Deploy order.** Backend first, then the frontends. No migration.
+
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 
 - **Security Center (Admin → Keamanan).** Founder-only page for the state of Nibie's own repositories, servers and backups: summary, findings,

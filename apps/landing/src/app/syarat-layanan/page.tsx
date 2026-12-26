@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import { PageShell, Prose } from "@/components/site/page-shell"
 import { pageMetadata } from "@/lib/metadata"
 import { FIRST_MONTH_PLANS, creditAmountsText, formatIdr, visiblePlans } from "@/lib/plans"
-import { SITE, contactEmail } from "@/lib/site"
+import { FREE_TRIAL_DEADLINE, SITE, contactEmail } from "@/lib/site"
 
 export const metadata: Metadata = pageMetadata({
   title: "Syarat Layanan",
@@ -81,6 +81,10 @@ export default function SyaratLayananPage() {
             <li>
               Instance pada paket gratis berjalan selama 14 hari sejak dibuat. Setiap akun mendapat satu uji coba gratis,
               termasuk bila instance-nya kamu hapus sebelum waktunya.
+            </li>
+            <li>
+              Uji coba baru hanya dapat dimulai sampai {FREE_TRIAL_DEADLINE}. Yang menentukan adalah waktu instance
+              dibuat, bukan waktu akun didaftarkan. Uji coba yang sudah dimulai tetap berjalan penuh 14 hari.
             </li>
             <li>
               Setelah 14 hari, instance dihentikan. Data di dalamnya tetap kami simpan 14 hari lagi. Selama masa itu kamu

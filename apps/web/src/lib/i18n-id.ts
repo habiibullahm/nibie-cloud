@@ -573,6 +573,7 @@ export const ID: Record<string, string> = {
   "This subscription cannot change plan right now.": "Langganan ini tidak bisa ganti paket sekarang.",
   "Your free trial has ended. Choose a paid plan to keep this instance running.": "Uji coba gratis kamu sudah berakhir. Pilih paket berbayar supaya instance ini tetap berjalan.",
   "This account has already used its free trial. Choose a paid plan to continue.": "Akun ini sudah memakai uji coba gratisnya. Pilih paket berbayar untuk melanjutkan.",
+  "New free trials are closed. Choose a paid plan to continue.": "Pendaftaran uji coba gratis sudah ditutup. Pilih paket berbayar untuk melanjutkan.",
   "Free trial": "Uji coba gratis",
   "Free trial ended": "Uji coba gratis berakhir",
   "Free trial ends on {date} ({days} days left).": "Uji coba gratis berakhir pada {date} (sisa {days} hari).",

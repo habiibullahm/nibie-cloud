@@ -124,6 +124,13 @@ export class FreeTrialUsedError extends AppError {
   }
 }
 
+/** No new free trial starts any more (`FREE_TRIAL_CLOSES_AT`). Trials that already run are not affected. */
+export class FreeTrialClosedError extends AppError {
+  constructor() {
+    super('New free trials are closed. Choose a paid plan to continue.', 409, 'free_trial_closed');
+  }
+}
+
 /** The free trial of this instance has ended: it comes back only through a paid plan. */
 export class FreeTrialEndedError extends AppError {
   constructor() {

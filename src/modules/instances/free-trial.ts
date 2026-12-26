@@ -10,6 +10,11 @@ export function trialDataUntil(trialEndsAt: Date, retentionDays: number): Date {
   return addDays(trialEndsAt, retentionDays);
 }
 
+/** True once no new trial may start. Says nothing about trials that already run: those keep their own end date. */
+export function freeTrialClosed(c: { freeTrialDays: number; freeTrialClosesAt?: Date }, now: Date): boolean {
+  return c.freeTrialDays > 0 && c.freeTrialClosesAt !== undefined && now.getTime() >= c.freeTrialClosesAt.getTime();
+}
+
 /** True from the trial end on. An instance without a trial end (paid, or created before the trial existed) never ended. */
 export function isEndedTrial(i: { trialEndsAt: Date | null }, now: Date): boolean {
   return i.trialEndsAt !== null && now.getTime() >= i.trialEndsAt.getTime();

@@ -286,6 +286,28 @@ describe('customer API', () => {
       expect((await instanceOf(first.json().instance.id)).trialEndsAt).not.toBeNull();
     });
 
+    it('refuses a new trial after the closing moment, keeps the account unused and still answers a replay', async () => {
+      const h = await user(ALICE);
+      const key = randomUUID();
+      const past = new Date(Date.now() - 1000);
+      const first = await create(app({ freeTrialDays: 14, freeTrialClosesAt: new Date(Date.now() + 60_000) }), h, undefined, key);
+      expect(first.statusCode).toBe(202);
+      const closed = app({ freeTrialDays: 14, freeTrialClosesAt: past }, undefined, false, 2);
+      const replay = await create(closed, h, undefined, key);
+      expect(replay.statusCode).toBe(202);
+      expect(replay.json().instance.id).toBe(first.json().instance.id);
+      expect((await instanceOf(first.json().instance.id)).trialEndsAt!.getTime()).toBeGreaterThan(Date.now() + 13 * DAY);
+
+      const h2 = await user('late@example.test');
+      const res = await create(closed, h2);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe('free_trial_closed');
+      expect(await prisma.tenant.count({ where: { freeTrialUsedAt: { not: null } } })).toBe(1);
+      const plans = (await closed.inject({ method: 'GET', url: '/api/v1/plans', headers: h2 })).json().plans;
+      expect(plans.find((p: { monthlyPriceIdr: number | null }) => p.monthlyPriceIdr === null)).toMatchObject({ available: false, availability: 'trial_closed' });
+      expect((await closed.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json()).toEqual({ total: 0, remaining: 0 });
+    });
+
     it('changes nothing with FREE_TRIAL_DAYS=0', async () => {
       const a = app({ freeTrialDays: 0 });
       const h = await user(ALICE);
