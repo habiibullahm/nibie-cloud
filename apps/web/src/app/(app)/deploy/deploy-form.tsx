@@ -21,6 +21,7 @@ import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@
 import { cn } from "@/lib/utils"
 import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { visiblePlans } from "@/lib/plan-visibility"
+import { FREE_TRIAL_DEADLINE } from "@/lib/trial-cutoff"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { keyForBody, type KeySlot } from "./idempotency-key"
@@ -57,6 +58,7 @@ export function DeployForm() {
   const openPlans = availablePlans.filter((p) => p.available)
   const freePlan = availablePlans.find((p) => p.monthlyPriceIdr === null)
   const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
+  const freeClosed = freePlan?.availability === "trial_closed"
   const [expanded, setExpanded] = useState(false)
   const preferred = search.get("package")
   const initial = availablePlans.find(p => p.name === preferred) ?? availablePlans.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
@@ -65,6 +67,7 @@ export function DeployForm() {
   const visible = expanded || !plan ? availablePlans : [plan]
   const reasons = {
     trial_used: "Uji coba sudah digunakan",
+    trial_closed: "Pendaftaran ditutup",
     slots_full: "Slot gratis penuh",
     infrastructure_full: "Kapasitas penuh",
     sold_out: "Paket belum tersedia",
@@ -194,6 +197,13 @@ export function DeployForm() {
                 </Alert>
               ) : null}
               {freeFull ? <WaitlistJoin /> : null}
+              {freeClosed ? (
+                <Alert>
+                  <Info aria-hidden="true" />
+                  <AlertTitle>Pendaftaran uji coba gratis sudah ditutup</AlertTitle>
+                  <AlertDescription>Uji coba baru ditutup {FREE_TRIAL_DEADLINE}. Pilih paket berbayar untuk membuat agen. Uji coba yang sudah berjalan tetap penuh 14 hari.</AlertDescription>
+                </Alert>
+              ) : null}
               <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
@@ -251,7 +261,7 @@ export function DeployForm() {
               <AlertTitle>{!priced ? t("Free plan") : fromBalance ? t("Pay from your balance") : t("Pay with QRIS")}</AlertTitle>
               <AlertDescription>
                 {!priced
-                  ? "Gratis 14 hari, satu kali per akun. Setelah itu agen berhenti. Upgrade dalam 14 hari berikutnya untuk mempertahankan data sebelum dihapus permanen."
+                  ? `Gratis 14 hari, satu kali per akun. Uji coba baru bisa dimulai sampai ${FREE_TRIAL_DEADLINE}. Setelah itu agen berhenti. Upgrade dalam 14 hari berikutnya untuk mempertahankan data sebelum dihapus permanen.`
                   : fromBalance
                     ? t("The price is taken from your Nibie Cloud balance and your instance is created right away.")
                     : t("You pay by QRIS on the SumoPod payment page. Your instance is created after the payment is confirmed, usually within a minute.")}
@@ -292,7 +302,9 @@ export function DeployForm() {
                 : t("Deploying…")
               : priced
                 ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan ? firstChargeIdr(plan) : null, lang) })
-                : t("Get Started for Free")}
+                : freeClosed && !plan
+                  ? "Pilih paket"
+                  : t("Get Started for Free")}
           </Button>
         </aside>
       </div>

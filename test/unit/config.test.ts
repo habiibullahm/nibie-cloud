@@ -593,6 +593,13 @@ describe('loadConfig: free trial', () => {
     expect(cfg.freeRetentionDays).toBe(7);
   });
 
+  it('closes new trials after 31 December 2026 WIB by default, and reads another moment', () => {
+    expect(loadConfig(base).freeTrialClosesAt?.toISOString()).toBe('2026-12-31T17:00:00.000Z');
+    expect(loadConfig({ ...base, FREE_TRIAL_CLOSES_AT: '2027-02-01T00:00:00+07:00' }).freeTrialClosesAt?.toISOString()).toBe('2027-01-31T17:00:00.000Z');
+    // A moment without a zone would be read as the server's own time.
+    for (const v of ['2027-01-01', '2027-01-01T00:00:00', 'soon']) expect(() => loadConfig({ ...base, FREE_TRIAL_CLOSES_AT: v })).toThrow('FREE_TRIAL_CLOSES_AT');
+  });
+
   it.each(['FREE_TRIAL_DAYS', 'FREE_RETENTION_DAYS'])('refuses a negative or fractional %s', (key) => {
     expect(() => loadConfig({ ...base, [key]: '-1' })).toThrow(key);
     expect(() => loadConfig({ ...base, [key]: '1.5' })).toThrow(key);

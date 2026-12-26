@@ -17,14 +17,14 @@ import type { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { ImageUpgradeCommands } from '../modules/instances/image-upgrade-commands.js';
 import type { ImageUpgradeService } from '../modules/instances/image-upgrade-service.js';
 import { imageInfoConfigFrom, imageInfoFor, loadImageInfos, nodeUpgradeEligibilityFor } from '../modules/instances/image-info.js';
-import { trialDataUntil } from '../modules/instances/free-trial.js';
+import { freeTrialClosed, trialDataUntil } from '../modules/instances/free-trial.js';
 import { inviteWaitlistEntry } from '../modules/waitlist/waitlist-inviter.js';
 import { readHostUsage } from '../modules/admin/host-usage.js';
 import { readSupportContact, supportContactBody, writeSupportContact } from '../modules/support/contact.js';
 import { addTicketMessage, closeTicket, getTicket, listTickets, ticketMessageBody, ticketStatusQuery } from '../modules/support/tickets.js';
 import { notifyCustomer } from './support-routes.js';
 import { maskIp } from '../shared/ip.js';
-import { AppError, AuthUnavailableError, ForbiddenError, NotFoundError, QueueUnavailableError, UnauthorizedError } from '../shared/errors.js';
+import { AppError, AuthUnavailableError, ForbiddenError, FreeTrialClosedError, NotFoundError, QueueUnavailableError, UnauthorizedError } from '../shared/errors.js';
 import { registerAdminMcp } from './admin-mcp.js';
 import { registerSecurityRoutes } from './admin-security-routes.js';
 import { assertKeyWalletLimit } from '../modules/admin/key-wallet-limit.js';
@@ -836,6 +836,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       const admin = req.admin!;
       const id = uuid.parse(req.params.entryId);
       const body = revokeBody.parse(req.body);
+      if (freeTrialClosed(config, new Date())) throw new FreeTrialClosedError();
       const result = await inviteWaitlistEntry({
         prisma,
         placement: deps.admin.placement,

@@ -3,7 +3,7 @@
  * (Hosting stays at Rp25.000/month).
  */
 
-import { hideProPlans } from "./site"
+import { FREE_TRIAL_LAST_DAY, hideProPlans } from "./site"
 
 export type PlanId = "hosting" | "hosting-kredit" | "pro" | "pro-kredit"
 
@@ -58,7 +58,7 @@ export const MIN_RAM_GB = Math.min(...PLANS.map((p) => p.ramGb))
 export const MIN_STORAGE_GB = Math.min(...PLANS.map((p) => p.storageGb))
 
 /** Shared intro sentence of the pricing section and the /harga page. */
-export const PRICING_INTRO = `Mulai gratis dengan Starter Free 14 hari saat kapasitas server tersedia. Paket berbayar mulai ${MIN_CPU} CPU, ${MIN_RAM_GB} GB RAM, dan penyimpanan ${MIN_STORAGE_GB} GB di region ${PLAN_SPECS.region}.`
+export const PRICING_INTRO = `Uji coba Starter Free 14 hari bisa dimulai sampai ${FREE_TRIAL_LAST_DAY}, selama kapasitas server tersedia. Paket berbayar mulai ${MIN_CPU} CPU, ${MIN_RAM_GB} GB RAM, dan penyimpanan ${MIN_STORAGE_GB} GB di region ${PLAN_SPECS.region}.`
 
 const idr = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 })
 
