@@ -112,7 +112,7 @@ export interface Plan {
   /** One-time AI credit (US$) that comes with the first payment; null when the plan has none. */
   includedCreditUsd: number | null
   /** Whether this account can take the plan now; the deploy page shows the others as out of stock. */
-  availability?: "available" | "trial_used" | "slots_full" | "infrastructure_full" | "sold_out" | "unknown"
+  availability?: "available" | "trial_used" | "trial_closed" | "slots_full" | "infrastructure_full" | "sold_out" | "unknown"
   available: boolean
 }
 

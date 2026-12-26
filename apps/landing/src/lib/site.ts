@@ -22,7 +22,7 @@ export const SITE = {
   registerUrl: `${DASHBOARD}/register`,
   docsUrl: "/docs",
   /** Date shown on the legal pages. Update it whenever their text changes. */
-  legalUpdated: "19 Desember 2026",
+  legalUpdated: "26 Desember 2026",
 } as const
 
 /**
@@ -71,6 +71,18 @@ export function freeTrialDays(raw: string | undefined = process.env.NEXT_PUBLIC_
   return Number(v)
 }
 
+/**
+ * First moment at which no new Starter Free trial starts; the same value as the backend's FREE_TRIAL_CLOSES_AT. The pages
+ * are static, so their text names the date and stays true afterwards; only the buttons and the notice switch in the browser.
+ */
+export const FREE_TRIAL_CLOSES_AT = Date.parse("2027-01-01T00:00:00+07:00")
+export const FREE_TRIAL_LAST_DAY = "31 Desember 2026"
+export const FREE_TRIAL_DEADLINE = `${FREE_TRIAL_LAST_DAY} pukul 23.59 WIB`
+
+export function freeTrialClosed(now: number = Date.now()): boolean {
+  return now >= FREE_TRIAL_CLOSES_AT
+}
+
 /** "Coba gratis 14 hari", or null when there is no trial. */
 export function trialLabel(days: number): string | null {
   return days > 0 ? `Coba gratis ${days} hari` : null
@@ -117,7 +129,8 @@ export function freeTierNote(slots: BetaSlots | null): string | null {
   return `Sisa ${slots.remaining} slot Starter Free.`
 }
 
-export function freeTierBadgeText(trial: string | null, slots: BetaSlots | null): string {
+export function freeTierBadgeText(trial: string | null, slots: BetaSlots | null, closed = false): string {
+  if (closed) return "Webapp + Hermes Mobile"
   const base = trial ?? "Webapp + Hermes Mobile"
   if (!slots) return base
   return slots.remaining === 0 ? `${base} · Starter Free penuh` : `${base} · sisa ${slots.remaining} slot`

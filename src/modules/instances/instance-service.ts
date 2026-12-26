@@ -1,5 +1,5 @@
 import type { Instance, InstanceStatus, Plan, Prisma, PrismaClient } from '@prisma/client';
-import { CapacityFullError, ConflictError, FreeTrialUsedError, InstanceLimitError, NetworkPolicyMissingError, NotFoundError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
+import { CapacityFullError, ConflictError, FreeTrialClosedError, FreeTrialUsedError, InstanceLimitError, NetworkPolicyMissingError, NotFoundError, RuntimeUnavailableError, ValidationError, VolumeQuotaMissingError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import { isUuid } from '../../shared/uuid.js';
 import { noRuntimeConfig, type RuntimeConfigLoader } from '../integrations/runtime-env.js';
@@ -51,6 +51,8 @@ export interface ProvisionInput {
    * the account's one trial is used up in the same transaction (`free_trial_used` when it already was). Priced plans ignore it.
    */
   trialDays?: number;
+  /** No new trial from this moment on (`free_trial_closed`). A replay of an earlier request still returns its instance. */
+  trialClosesAt?: Date;
 }
 
 export interface InstanceServiceDeps {
@@ -281,7 +283,7 @@ export class InstanceService {
       const trialDays = trialDaysFor(input, plan);
       row = input.maxInstances === undefined && trialDays === 0
         ? await this.prisma.instance.create({ data })
-        : await this.createWithinLimit(data, input.maxInstances, trialDays);
+        : await this.createWithinLimit(data, input.maxInstances, trialDays, input.trialClosesAt);
     } catch (e) {
       if ((e as { code?: string }).code !== 'P2002') throw e;
       const existing = await this.prisma.instance.findFirstOrThrow({
@@ -320,7 +322,7 @@ export class InstanceService {
       const now = this.now();
       // The account's one trial is checked before capacity, so a second try says why instead of "full".
       const trialDays = trialDaysFor(input, plan);
-      const trialEndsAt = trialDays > 0 ? await this.claimTrial(tx, input.tenantId, trialDays, now) : null;
+      const trialEndsAt = trialDays > 0 ? await this.claimTrial(tx, input.tenantId, trialDays, now, input.trialClosesAt) : null;
       const invite = input.waitlistEmail && plan.monthlyPriceIdr === null ? await tx.waitlistEntry.findFirst({
         where: { email: input.waitlistEmail.toLowerCase().trim(), status: 'INVITED', inviteExpiresAt: { gt: now } },
         select: { id: true, email: true, reservedNodeId: true },
@@ -350,7 +352,7 @@ export class InstanceService {
   }
 
   /** Count and insert under a per-tenant advisory lock, so concurrent requests cannot exceed the cap. */
-  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number | undefined, trialDays = 0): Promise<Instance> {
+  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number | undefined, trialDays = 0, trialClosesAt?: Date): Promise<Instance> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}))`;
       const replay = await tx.instance.findFirst({
@@ -362,7 +364,7 @@ export class InstanceService {
           const count = await tx.instance.count({ where: { tenantId: data.tenantId, status: { not: 'DELETED' } } });
           if (count >= max) throw new InstanceLimitError();
         }
-        if (trialDays > 0) trialEndsAt = await this.claimTrial(tx, data.tenantId, trialDays, this.now());
+        if (trialDays > 0) trialEndsAt = await this.claimTrial(tx, data.tenantId, trialDays, this.now(), trialClosesAt);
       }
       return tx.instance.create({ data: { ...data, trialEndsAt } });
     });
@@ -372,7 +374,8 @@ export class InstanceService {
    * Uses up the account's one free trial and returns the end date. Runs in the instance's transaction under the tenant
    * lock, so two requests cannot both get a trial, and a refused creation does not use it up.
    */
-  private async claimTrial(tx: Prisma.TransactionClient, tenantId: string, days: number, now: Date): Promise<Date> {
+  private async claimTrial(tx: Prisma.TransactionClient, tenantId: string, days: number, now: Date, closesAt?: Date): Promise<Date> {
+    if (closesAt && now.getTime() >= closesAt.getTime()) throw new FreeTrialClosedError();
     const used = await tx.tenant.updateMany({ where: { id: tenantId, freeTrialUsedAt: null }, data: { freeTrialUsedAt: now } });
     if (used.count === 0) throw new FreeTrialUsedError();
     return new Date(now.getTime() + days * 86_400_000);

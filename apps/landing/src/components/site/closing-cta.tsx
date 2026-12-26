@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
-import { ctaHref, signupOpen, SITE } from "@/lib/site"
+import { ctaHref, FREE_TRIAL_LAST_DAY, signupOpen, SITE } from "@/lib/site"
 
 export function ClosingCta() {
   const open = signupOpen()
@@ -10,7 +10,7 @@ export function ClosingCta() {
         <h2 className="type-h2 max-w-[24ch]">Mulai jalankan agent Hermes-mu hari ini</h2>
         <p className="text-muted-foreground">
           {open
-            ? `${SITE.name} siap dipakai. Mulai gratis dengan Starter Free 14 hari saat kapasitas tersedia, lalu buka Hermes di Webapp atau Hermes Mobile.`
+            ? `${SITE.name} siap dipakai. Uji coba gratis 14 hari bisa dimulai sampai ${FREE_TRIAL_LAST_DAY}; paket berbayar tersedia kapan saja selama kapasitas ada. Buka Hermes di Webapp atau Hermes Mobile.`
             : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memulai instance.`}
         </p>
         {open ? (

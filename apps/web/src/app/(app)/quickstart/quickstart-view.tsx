@@ -72,7 +72,7 @@ function Checklist({
   const steps = [
     {
       id: "deploy", done: running, title: "Agen aktif",
-      body: !instance ? "Coba Starter Free selama 14 hari jika tersedia. Hanya paket berbayar yang memerlukan pembayaran."
+      body: !instance ? "Pilih paket untuk membuat agen. Starter Free 14 hari bisa dimulai sampai 31 Desember 2026, jika tersedia."
         : ended ? "Uji coba berakhir. Pilih paket sebelum data dihapus."
         : running ? instance.name : instance.status === "STOPPED" ? "Agen berhenti. Periksa paket dan jalankan kembali."
         : ["FAILED", "DEGRADED"].includes(instance.status) ? "Periksa status agen dan langkah pemulihan." : "Agen sedang disiapkan. Kamu bisa kembali nanti.",

@@ -244,7 +244,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <Card>
       <CardHeader>
         <h1 className="type-h1">{english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}</h1>
-        <CardDescription>{register ? "Buat akun gratis, lalu mulai dengan Starter Free 14 hari bila kapasitas server tersedia. Satu kali per akun, tanpa pembayaran." : "Selamat datang kembali."}</CardDescription>
+        <CardDescription>{register ? "Akun gratis dibuat. Uji coba Starter Free 14 hari bisa dimulai sampai 31 Desember 2026 pukul 23.59 WIB, bila kapasitas server tersedia. Setelah itu, pilih paket berbayar." : "Selamat datang kembali."}</CardDescription>
         {choice && <p>Pilihanmu · {choice}. Periksa harga dan ketersediaan setelah masuk.</p>}
       </CardHeader>
       <form onSubmit={submit}>

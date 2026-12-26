@@ -10,6 +10,7 @@ import { Section } from "@/components/site/section"
 import { Turnstile, turnstileSiteKey, type TurnstileProblem } from "@/components/site/turnstile"
 import { isFreeTierFull, signupOpen } from "@/lib/site"
 import { useBetaSlots } from "@/lib/use-beta-slots"
+import { useTrialClosed } from "@/lib/use-trial-closed"
 import { submitWaitlist, validateWaitlist, waitlistUrl, WAITLIST_LIMITS, type WaitlistField } from "@/lib/waitlist"
 
 /**
@@ -18,9 +19,10 @@ import { submitWaitlist, validateWaitlist, waitlistUrl, WAITLIST_LIMITS, type Wa
  */
 export function WaitlistSection() {
   const slots = useBetaSlots()
+  const closed = useTrialClosed()
   const url = waitlistUrl()
   const paidOpen = signupOpen()
-  if (!url || !isFreeTierFull(slots)) return null
+  if (closed || !url || !isFreeTierFull(slots)) return null
   return (
     <Section
       id="daftar-tunggu"

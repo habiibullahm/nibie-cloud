@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
 import { FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
-import { ctaHref, signupOpen } from "@/lib/site"
+import { ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
 import { Section } from "./section"
 
 export function Pricing({ headingLevel = "section" }: { headingLevel?: "section" | "page" }) {
@@ -18,14 +18,14 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
             <h3 className="font-heading text-2xl font-bold tracking-tight">Starter Free</h3>
           </div>
           <p className="text-muted-foreground">
-            Paket utama untuk mulai: tanpa pembayaran, satu kali per akun selama kapasitas server tersedia. Saat kapasitas
-            penuh, masuk daftar tunggu dan admin akan mengirim undangan lewat email.
+            Tanpa pembayaran, satu kali per akun selama kapasitas server tersedia. Agen harus dibuat paling lambat{" "}
+            {FREE_TRIAL_DEADLINE}. Setelah itu tidak ada pendaftaran uji coba baru.
           </p>
           <p className="text-muted-foreground">
-            Setelah 14 hari agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.
+            Uji coba yang sudah dimulai tetap berjalan penuh 14 hari, lalu agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.
           </p>
         </div>
-        <div className="grid gap-2 md:justify-items-end">
+        <div className="grid gap-2 md:max-w-64 md:justify-items-end md:text-right">
           {open ? (
             <FreeTierCta availableLabel="Mulai gratis" />
           ) : (
@@ -35,11 +35,11 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           )}
         </div>
       </div>
-      <div className="mt-8 grid max-w-[840px] gap-4">
+      <div id="paket-berbayar" className="mt-8 grid max-w-[840px] scroll-mt-6 gap-4">
         <div className="grid gap-1">
-          <h3 className="type-label text-muted-foreground">Paket berbayar · opsional</h3>
+          <h3 className="type-label text-muted-foreground">Paket berbayar</h3>
           <p className="text-muted-foreground">
-            Butuh resource lebih besar atau kredit AI bulanan? Pilih paket berbayar; pembayaran lewat saldo atau QRIS.
+            Untuk agen yang terus berjalan, dengan pilihan kredit AI bulanan. Pembayaran lewat saldo atau QRIS.
             Ketersediaan paket mengikuti kapasitas server.
           </p>
         </div>
@@ -64,7 +64,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   )
   if (headingLevel === "page") return <div>{body}</div>
   return (
-    <Section id="harga" label="Harga" title="Mulai gratis, lalu pilih paket berbayar bila perlu" intro={PRICING_INTRO}>
+    <Section id="harga" label="Harga" title="Pilih paket untuk agen Hermes-mu" intro={PRICING_INTRO}>
       {body}
     </Section>
   )
