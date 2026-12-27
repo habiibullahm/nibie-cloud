@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-28 · Two-panel sign-in and registration layout (branch `feat/auth-two-panel`, not merged, not deployed)
+
+- **What.** Added `apps/web/src/app/(auth)/auth-shell.tsx` and wrapped `apps/web/src/app/(auth)/layout.tsx` so `/sign-in` and `/register` render a two-panel split from `860px` up: a fixed dark-neutral brand panel on the left (using the approved `Brand` lockup, `#4ca5de` Cloud accent rule, factual container/channel/model points in ID and EN, and a link back to `cloud.nibie.app`) and the existing auth card with `PreferenceToggles` on the right. Below `860px`, a compact dark banner stacks above the form. Other auth routes (`/set-password`, `/auth/callback`, `/auth/confirm`, `/auth/nibie-sso`) keep the centered single-column shell. Auth forms and logic are unchanged.
+
 ## 2026-12-27 · Nibie Brand System v2 (branch `feat/brand-system-v2`, not merged, not deployed)
 
 - **What.** Adopted the approved Nibie Cloud Updraft mark and joined two-color `NibieCloud` wordmark (`Nibie` neutral, `Cloud` identity blue `#4CA5DE` dark / `#19679B` light; Bricolage Grotesque 600) across `apps/landing`, `apps/web`, and `apps/docs`. Primary buttons stay terracotta (`#AD5B3C`).
