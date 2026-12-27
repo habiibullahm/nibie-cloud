@@ -22,6 +22,7 @@
   --hc-elevated: #1b1f23;
   --hc-secondary-surface: #24292e;
   --hc-destructive: #b84a4a;
+  --hc-identity-cloud: #4ca5de;
 
   --background: var(--hc-neutral);
   --foreground: var(--hc-primary);

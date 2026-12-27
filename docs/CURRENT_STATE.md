@@ -1,5 +1,14 @@
 # Current State — Hermes Cloud
 
+## 2026-12-27 · Nibie Brand System v2 (branch `feat/brand-system-v2`, not merged, not deployed)
+
+- **What.** Adopted the approved Nibie Cloud Updraft mark and joined two-color `NibieCloud` wordmark (`Nibie` neutral, `Cloud` identity blue `#4CA5DE` dark / `#19679B` light; Bricolage Grotesque 600) across `apps/landing`, `apps/web`, and `apps/docs`. Primary buttons stay terracotta (`#AD5B3C`).
+- **Landing (`apps/landing`).** Bumped `@nibie/ui` to `^0.3.0` and updated the pnpm patch to `@habiibullahm/ui@0.3.0` so the shared Products panel continues hiding the `"Beta"` badge. Updated `public/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, `public/og-image.png`, and staged `public/brand/cloud-mark.png` (96x96 PNG) for the future email header swap.
+- **Dashboard (`apps/web`).** Replaced `<img>` and the light-mode ink-tile workaround in `src/components/app/brand.tsx` with an inline theme-adaptive SVG and `--hc-identity-cloud` token (`#4ca5de` dark, `#19679b` light). Updated `public/brand/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, and `public/og-image.png`.
+- **Docs (`apps/docs`).** Updated `src/lib/layout.shared.tsx`, `src/app/global.css`, `src/assets/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, and `public/og-image.png`.
+- **Two-step email safety.** `src/modules/billing/email-templates.ts` still points at `https://nibie.app/brand/nibie-mark.png` so transactional emails never show a broken image. After deploying `apps/landing/public/brand/cloud-mark.png` and confirming HTTP 200 `image/png`, swap that single URL to `https://cloud.nibie.app/brand/cloud-mark.png` in a follow-up PR.
+- **Rollout prerequisite.** Requires `@habiibullahm/ui@0.3.0` to be published on GitHub Packages, then refresh `apps/landing/pnpm-lock.yaml`. Not merged, not deployed.
+
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 
 - **Security Center (Admin → Keamanan).** Founder-only page for the state of Nibie's own repositories, servers and backups: summary, findings,
