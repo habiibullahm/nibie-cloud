@@ -140,12 +140,12 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </a>
       </aside>
 
-      <header className="flex h-14 items-center justify-end px-4 sm:px-6 min-[860px]:col-start-2 min-[860px]:row-start-1">
+      <header className="flex h-14 min-w-0 items-center justify-end px-4 sm:px-6 min-[860px]:col-start-2 min-[860px]:row-start-1">
         <PreferenceToggles />
       </header>
 
-      <main className="flex w-full flex-1 items-start justify-center px-4 pt-4 pb-12 sm:items-center sm:py-8 min-[860px]:col-start-2 min-[860px]:row-start-2 min-[860px]:min-h-0 min-[860px]:overflow-y-auto">
-        <div className="w-full max-w-sm">{children}</div>
+      <main className="flex w-full min-w-0 flex-1 items-start justify-center px-4 pt-4 pb-12 sm:items-center sm:py-8 min-[860px]:col-start-2 min-[860px]:row-start-2 min-[860px]:min-h-0 min-[860px]:overflow-y-auto">
+        <div className="w-full max-w-sm min-w-0">{children}</div>
       </main>
     </div>
   )
