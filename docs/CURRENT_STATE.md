@@ -1,5 +1,14 @@
 # Current State — Hermes Cloud
 
+## 2026-12-27 · Billing and sign-in corrections (branch `fix/billing-and-sso-replay`, not merged, not deployed)
+
+- **Billing tick.** Each run now goes through every active, grace and suspended subscription in pages. Before, only the 200 oldest were read.
+- **Plan change paid too late.** When the new plan can no longer be applied, the invoice says wallet top-up, because that is where the money went.
+- **Trial emails.** They name the first-month price when the customer would still get it at checkout, otherwise the monthly price.
+- **Sign-in with NibieRouter.** A ticket issued in the same second as the last one used is refused.
+- **Docs.** The billing guide describes plan change, which is already in the dashboard. No migration, no new setting.
+- **Not verified.** A deployed instance or a real payment.
+
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 
 - **Security Center (Admin → Keamanan).** Founder-only page for the state of Nibie's own repositories, servers and backups: summary, findings,

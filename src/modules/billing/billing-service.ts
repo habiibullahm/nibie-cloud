@@ -668,11 +668,12 @@ export class BillingService {
       : null;
     const invoiceKind: InvoiceKind =
       payment.purpose === 'RENEWAL' ? 'HOSTING_RENEWAL' : payment.purpose === 'PLAN_CHANGE' ? 'HOSTING_PLAN_CHANGE' : 'HOSTING_NEW';
-    await issueInvoice(tx, {
+    const invoice = () => issueInvoice(tx, {
       tenantId: sub.tenantId, kind: invoiceKind, amountIdr: payment.amountIdr,
       paidAt: now, planName: targetPlan?.name ?? sub.plan.name, instanceName: sub.intendedName, paymentId: payment.id,
     });
-    if (payment.purpose === 'PLAN_CHANGE') {
+    if (payment.purpose !== 'PLAN_CHANGE') await invoice();
+    else {
       const newer = await tx.payment.findFirst({
         where: {
           subscriptionId: sub.id,
@@ -696,8 +697,13 @@ export class BillingService {
           refId: `plan-change:${payment.id}`,
           note: 'Ganti paket tidak diterapkan, dana masuk ke saldo',
         });
+        // No plan was sold. New money is a top-up; money that came from the wallet only went back.
+        if (payment.method !== 'WALLET') {
+          await issueInvoice(tx, { tenantId: sub.tenantId, kind: 'TOPUP', amountIdr: payment.amountIdr, paidAt: now, paymentId: payment.id });
+        }
         return { outcome: 'credited_to_wallet' };
       }
+      await invoice();
       await tx.subscription.update({
         where: { id: sub.id },
         data: {
@@ -1042,7 +1048,7 @@ export class BillingService {
     let offer: TrialOffer | null = null;
     if (info.trialEndsAt) {
       try {
-        offer = await cheapestOffer(tx, this.now(), { hideProPlans: this.d.hideProPlans });
+        offer = await cheapestOffer(tx, this.now(), info.tenantId, { hideProPlans: this.d.hideProPlans });
       } catch (e) {
         this.d.logger.warn({ errName: (e as Error).name }, 'trial offer could not be read for activation email; the mail names no price');
       }
