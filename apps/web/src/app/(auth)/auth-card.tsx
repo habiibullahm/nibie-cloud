@@ -253,17 +253,17 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <div className="flex items-start gap-3">
               <Checkbox id="terms" checked={terms} onCheckedChange={(v) => setTerms(v === true)} className="mt-1" />
               <Label htmlFor="terms" className="block text-muted-foreground">
-                Saya menyetujui{" "}
+                {english ? "I agree to the" : "Saya menyetujui"}{" "}
                 <a href="https://cloud.nibie.app/syarat-layanan" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Terms of Service
+                  {english ? "Terms of Service" : "Syarat Layanan"}
                 </a>
                 ,{" "}
                 <a href="https://cloud.nibie.app/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Privacy Policy
-                </a>{" "}
-                dan{" "}
+                  {english ? "Privacy Policy" : "Kebijakan Privasi"}
+                </a>
+                {english ? ", and " : ", dan "}
                 <a href="https://cloud.nibie.app/kebijakan-refund" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Refund Policy
+                  {english ? "Refund Policy" : "Kebijakan Refund"}
                 </a>
                 .
               </Label>

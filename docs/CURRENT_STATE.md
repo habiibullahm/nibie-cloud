@@ -1,5 +1,15 @@
 # Current State — Hermes Cloud
 
+## 2026-12-27 · Sign-up page speaks one language (branch `fix/auth-page-language`, not merged, not deployed)
+
+- Found in the conversion audit: in the default Indonesian view, the register page mixed English into the consent
+  line ("Terms of Service, Privacy Policy dan Refund Policy"), the Google button ("Continue with Google") and the
+  tagline under the card.
+- Now each follows the viewer language like the rest of the auth card: Indonesian links use the landing page names
+  (Syarat Layanan, Kebijakan Privasi, Kebijakan Refund); English keeps the English names.
+- Checks (`apps/web`): typecheck, lint, 336 Vitest tests, `next build`. No browser check in this environment.
+- Does not touch the trial wording that PR #181 changes in the same file.
+
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 
 - **Security Center (Admin → Keamanan).** Founder-only page for the state of Nibie's own repositories, servers and backups: summary, findings,
