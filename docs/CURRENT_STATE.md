@@ -8,6 +8,7 @@
 - **Docs (`apps/docs`).** Updated `src/lib/layout.shared.tsx`, `src/app/global.css`, `src/assets/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, and `public/og-image.png`.
 - **Two-step email safety.** `src/modules/billing/email-templates.ts` still points at `https://nibie.app/brand/nibie-mark.png` so transactional emails never show a broken image. After deploying `apps/landing/public/brand/cloud-mark.png` and confirming HTTP 200 `image/png`, swap that single URL to `https://cloud.nibie.app/brand/cloud-mark.png` in a follow-up PR.
 - **Status.** Locked to published `@habiibullahm/ui@0.3.0`; not merged, not deployed.
+- **Billing email follow-up (`fix/cloud-email-brand-mark`, pending approval).** After `https://cloud.nibie.app/brand/cloud-mark.png` went live (HTTP 200 `image/png`), updated `src/modules/billing/email-templates.ts` header to use `cloud-mark.png` (`28x28`) and the `NibieCloud` wordmark (`#4ca5de` suffix), keeping the footer and text copy as `Nibie Cloud`.
 
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 

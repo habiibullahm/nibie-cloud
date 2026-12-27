@@ -425,7 +425,7 @@ function layout(c: Copy, buttonUrl: string): RenderedEmail {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;border-collapse:collapse;">
 <tr><td style="background:#0d0e12;border-radius:16px 16px 0 0;padding:20px 24px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td width="46" style="vertical-align:middle;"><img src="https://nibie.app/brand/nibie-mark.png" width="36" height="24" alt="" style="display:block;border:0;"></td><td style="vertical-align:middle;${font}color:#ffffff;font-size:16px;font-weight:700;">Nibie Cloud</td>
+<td width="38" style="vertical-align:middle;"><img src="https://cloud.nibie.app/brand/cloud-mark.png" width="28" height="28" alt="" style="display:block;border:0;"></td><td style="vertical-align:middle;${font}color:#ffffff;font-size:16px;font-weight:700;">Nibie<span style="color:#4ca5de;">Cloud</span></td>
 <td align="right" style="${font}color:#9ca3af;font-size:11px;font-weight:700;letter-spacing:1px;">${escapeHtml(c.tag)}</td>
 </tr></table></td></tr>
 <tr><td style="background:#ffffff;border-radius:0 0 16px 16px;padding:28px 24px;">
