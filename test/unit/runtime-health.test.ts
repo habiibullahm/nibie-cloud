@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DockerRuntimeManager } from '../../src/modules/runtime/docker-runtime-manager.js';
+import { DockerRuntimeManager, parseHasSessions } from '../../src/modules/runtime/docker-runtime-manager.js';
 
 const ID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 const silent = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never;
@@ -61,5 +61,25 @@ describe('DockerRuntimeManager.checkHealth', () => {
     const h = await new DockerRuntimeManager({ docker: fakeDocker('exited'), logger: silent }).checkHealth(ID, 'k');
     expect(h.ok).toBe(false);
     expect(f).not.toHaveBeenCalled();
+  });
+
+  it('reports metadata-only hasSessions without reading content', async () => {
+    expect(parseHasSessions([])).toBe(false);
+    expect(parseHasSessions([{ id: 's1' }])).toBe(true);
+    expect(parseHasSessions({ sessions: [] })).toBe(false);
+    expect(parseHasSessions({ sessions: [{ id: 's1' }] })).toBe(true);
+    expect(parseHasSessions({})).toBeUndefined();
+    expect(parseHasSessions(null)).toBeUndefined();
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ id: 's1' }]), { status: 200 })));
+    expect(await new DockerRuntimeManager({ docker: fakeDocker(), logger: silent }).checkHealth(ID, 'k')).toMatchObject({
+      ok: true,
+      hasSessions: true,
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('not json', { status: 200 })));
+    const nonJson = await new DockerRuntimeManager({ docker: fakeDocker(), logger: silent }).checkHealth(ID, 'k');
+    expect(nonJson.ok).toBe(true);
+    expect(nonJson.hasSessions).toBeUndefined();
   });
 });

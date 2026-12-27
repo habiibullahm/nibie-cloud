@@ -92,6 +92,13 @@ export function createCustomerApi(opts: { baseUrl: string; getToken: () => Promi
       status: async () => (await call<{ status: WaitlistStatus }>("/waitlist")).status,
       join: async () => (await call<{ status: WaitlistStatus }>("/waitlist", { method: "POST" })).status,
     },
+    async recordAttribution(attr) {
+      await call<{ recorded: boolean }>("/me", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(attr),
+      })
+    },
     instances: buildInstancesApi(call),
     billing: buildBillingApi(call),
     tickets: buildTicketsApi(call),

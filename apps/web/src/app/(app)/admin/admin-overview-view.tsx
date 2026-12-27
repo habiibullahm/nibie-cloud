@@ -66,7 +66,39 @@ export function AdminOverviewView() {
         <Stat label="Pendaftaran akun" value={c.registrations ?? 0} />
         <Stat label="Daftar tunggu" value={c.waitlistJoins ?? 0} hint={`${c.waitlistConfirmed ?? 0} terkonfirmasi`} />
         <Stat label="Pernah aktif" value={c.provisionedInstances ?? 0} hint={`${c.activatedUsers ?? 0} akun`} />
+        <Stat label="Pernah chat" value={c.instancesWithSessions ?? 0} hint={`${c.activeSessionInstances7d ?? 0} aktif 7 hari`} />
       </div>
+
+      {overview.data!.attribution && overview.data!.attribution.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Sumber pendaftaran (first-party)</CardTitle>
+            <CardDescription>Parameter UTM yang disimpan sekali saat akun dibuat, tanpa pelacak pihak ketiga.</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b text-muted-foreground">
+                  <th className="py-2 pr-4 font-normal">Sumber</th>
+                  <th className="py-2 pr-4 font-normal tabular-nums">Daftar</th>
+                  <th className="py-2 pr-4 font-normal tabular-nums">Aktif</th>
+                  <th className="py-2 font-normal tabular-nums">Bayar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.data!.attribution.map((row) => (
+                  <tr key={row.source} className="border-b last:border-b-0">
+                    <td className="type-mono py-2 pr-4">{row.source}</td>
+                    <td className="py-2 pr-4 tabular-nums">{row.signups}</td>
+                    <td className="py-2 pr-4 tabular-nums">{row.activated}</td>
+                    <td className="py-2 tabular-nums">{row.paid}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>

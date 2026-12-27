@@ -63,10 +63,16 @@ model Tenant {
 
 /// Customer identity. `id` is the Supabase Auth user id (the token's `sub`); it is not generated here.
 model User {
-  id        String         @id @db.Uuid
-  email     String
-  createdAt DateTime       @default(now()) @db.Timestamptz(3)
-  members   TenantMember[]
+  id          String         @id @db.Uuid
+  email       String
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  members     TenantMember[]
+
+  @@index([createdAt])
+  @@index([utmSource])
 }
 
 /// PRD 14 has roles; only OWNER exists for the beta.
@@ -141,6 +147,9 @@ model Instance {
   recoveryAttempts    Int            @default(0)
   nextRecoveryAt      DateTime?      @db.Timestamptz(3)
   lastHealthAt        DateTime?      @db.Timestamptz(3)
+  /// Metadata-only session activity timestamps (no chat content, titles, or messages stored).
+  firstSessionAt      DateTime?      @db.Timestamptz(3)
+  lastSessionAt       DateTime?      @db.Timestamptz(3)
   /// Lease for the in-flight operation (provision/start/stop/delete/recovery). Renewed by a
   /// heartbeat; the stale reaper only touches rows whose lease has expired.
   operationOwner      String?        @db.Uuid

@@ -1,5 +1,12 @@
 # Current State — Hermes Cloud
 
+## 2026-12-27 · Privacy-safe first-party funnel attribution and session activity metadata (branch `feat/first-party-funnel-analytics`, not merged, not deployed)
+
+- **Prisma migration (`20261227120000_first_party_funnel_analytics`).** Adds nullable `utmSource`, `utmMedium`, `utmCampaign` (+ indexes) on existing RLS-protected `User`, and nullable `firstSessionAt`, `lastSessionAt` on existing `Instance`. Requires founder approval before production deployment.
+- **Write-once attribution (`POST /api/v1/me`).** Uses the existing Caddy allowlisted path and CORS `POST` method (zero Caddyfile or CORS change). Strict regex rejects emails, URLs, spaces, and oversized strings; updates only when all three columns are null. Dashboard captures UTM tags transiently in `sessionStorage` and clears after flush.
+- **Metadata-only activity tracking.** `DockerRuntimeManager.checkHealth()` reads only whether `/api/sessions` returns a non-empty array (never titles, prompts, or messages); `Reconciler.onRunning()` writes `firstSessionAt`/`lastSessionAt`. `GET /api/v1/admin/overview` exposes `instancesWithSessions`, `activeSessionInstances7d`, `attribution` (top 20 sources), and optional `since`/`until` `window` metrics.
+- **Privacy policy.** Updated `apps/landing/src/app/kebijakan-privasi/page.tsx` sections 2 and 8 (no `site.ts` edit, avoiding overlap with PR #181). Zero third-party scripts or chat content storage.
+
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 
 - **Security Center (Admin → Keamanan).** Founder-only page for the state of Nibie's own repositories, servers and backups: summary, findings,

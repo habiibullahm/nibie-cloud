@@ -27,6 +27,7 @@ import { isHiddenProPlan } from '../modules/billing/plan-visibility.js';
 import { AppError } from '../shared/errors.js';
 import { isUuid } from '../shared/uuid.js';
 import { principalOf, registerCustomerAuth, type CustomerAuthDeps } from './customer-auth.js';
+import { attributionBody, hasAttribution, parseAttribution } from '../modules/auth/attribution.js';
 import type { Mailer } from '../modules/billing/mailer.js';
 import type { CaptchaVerifier } from '../modules/waitlist/turnstile.js';
 import { registerCustomerTicketRoutes } from './support-routes.js';
@@ -72,6 +73,18 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       // `admin` tells the dashboard whether to ask the admin API at all, so a customer never calls it. It says nothing
       // about anyone else, and the admin API still checks the allowlist and aal2 itself.
       return { id: p.userId, email: p.email, tenantId: p.tenantId, admin: admins.has(p.email.toLowerCase()) };
+    });
+
+    // Write-once first-party campaign attribution (UTM tags only; never overwrites earlier values).
+    api.post('/me', async (req) => {
+      const p = principalOf(req);
+      const attr = parseAttribution(attributionBody.parse(req.body ?? {}));
+      if (!hasAttribution(attr)) return { recorded: false };
+      const res = await prisma.user.updateMany({
+        where: { id: p.userId, utmSource: null, utmMedium: null, utmCampaign: null },
+        data: attr,
+      });
+      return { recorded: res.count > 0 };
     });
 
     // Resource limits, plus the monthly price once the operator has set one (null: not for sale, PRD 5.2).

@@ -173,6 +173,20 @@ export interface AdminOverview {
     provisionedInstances?: number
     /** Distinct accounts with at least one instance that reached ACTIVE. */
     activatedUsers?: number
+    /** Instances with at least one metadata-only session observed (`firstSessionAt` non-null). */
+    instancesWithSessions?: number
+    /** Instances whose latest metadata-only session timestamp fell within the last 7 days. */
+    activeSessionInstances7d?: number
+  }
+  attribution?: { source: string; signups: number; activated: number; paid: number }[]
+  window?: {
+    since: string | null
+    until: string | null
+    registrations: number
+    provisionedInstances: number
+    activatedUsers: number
+    instancesWithSessions: number
+    paidCustomers: number
   }
   byStatus: Record<string, number>
   system: { billing: boolean; router: boolean; redis: boolean }

@@ -258,11 +258,15 @@ export class Reconciler {
     const { prisma, now, stabilityWindowMs } = this.d;
     const health = await this.d.runtime.checkHealth(inst.id, this.apiKey(inst.id));
     if (health.ok) {
-      const stable = insp.startedAt !== null && now().getTime() - insp.startedAt.getTime() >= stabilityWindowMs;
+      const checkedAt = now();
+      const stable = insp.startedAt !== null && checkedAt.getTime() - insp.startedAt.getTime() >= stabilityWindowMs;
       const data = {
         consecutiveFailures: 0,
-        lastHealthAt: now(),
+        lastHealthAt: checkedAt,
         ...(insp.hostPort !== null ? { hostPort: insp.hostPort } : {}),
+        ...(health.hasSessions === true
+          ? { lastSessionAt: checkedAt, ...(inst.firstSessionAt === null ? { firstSessionAt: checkedAt } : {}) }
+          : {}),
         // Forgive past restarts only once the container has proven it stays up.
         ...(stable ? { recoveryAttempts: 0, nextRecoveryAt: null } : {}),
       };

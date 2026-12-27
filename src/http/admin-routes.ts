@@ -381,8 +381,36 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
     // - provisionedInstances: instances with at least one `instance.active` event (relational `some` dedupes events).
     // - activatedUsers: distinct tenantIds among those instances (beta: one account per tenant).
     // All counts are cumulative, not date-bounded.
-    api.get('/overview', async () => {
-      const [customers, registrations, instances, subscriptions, pendingPayments, byStatus, openTickets, waitlistJoins, waitlistConfirmed, provisionedInstances, activatedTenants] = await Promise.all([
+    const overviewQuery = z.object({
+      since: z.string().datetime().optional(),
+      until: z.string().datetime().optional(),
+    });
+    api.get('/overview', async (req) => {
+      const q = overviewQuery.parse(req.query ?? {});
+      const since = q.since ? new Date(q.since) : undefined;
+      const until = q.until ? new Date(q.until) : undefined;
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const createdRange = since || until ? { ...(since ? { gte: since } : {}), ...(until ? { lte: until } : {}) } : undefined;
+      const paidRange = since || until ? { ...(since ? { gte: since } : {}), ...(until ? { lte: until } : {}) } : undefined;
+      const sessionRange = since || until ? { ...(since ? { gte: since } : {}), ...(until ? { lte: until } : {}) } : undefined;
+
+      const [
+        customers,
+        registrations,
+        instances,
+        subscriptions,
+        pendingPayments,
+        byStatus,
+        openTickets,
+        waitlistJoins,
+        waitlistConfirmed,
+        provisionedInstances,
+        activatedTenants,
+        instancesWithSessions,
+        activeSessionInstances7d,
+        usersForAttr,
+        paidPayments,
+      ] = await Promise.all([
         prisma.tenant.count(),
         prisma.user.count(),
         prisma.instance.count({ where: { deletedAt: null } }),
@@ -398,7 +426,74 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           select: { tenantId: true },
           distinct: ['tenantId'],
         }),
+        prisma.instance.count({ where: { firstSessionAt: { not: null } } }),
+        prisma.instance.count({ where: { lastSessionAt: { gte: sevenDaysAgo } } }),
+        prisma.user.findMany({
+          select: { utmSource: true, members: { select: { tenantId: true } } },
+        }),
+        prisma.payment.findMany({
+          where: { status: 'PAID' },
+          select: { paidAt: true, subscription: { select: { tenantId: true } } },
+        }),
       ]);
+
+      const activatedTenantIds = new Set(activatedTenants.map((r) => r.tenantId));
+      const paidTenantIds = new Set(paidPayments.map((r) => r.subscription.tenantId));
+      const bySource = new Map<string, { signups: number; activated: Set<string>; paid: Set<string> }>();
+      for (const u of usersForAttr) {
+        const key = u.utmSource ?? 'direct';
+        let bucket = bySource.get(key);
+        if (!bucket) {
+          bucket = { signups: 0, activated: new Set(), paid: new Set() };
+          bySource.set(key, bucket);
+        }
+        bucket.signups++;
+        for (const m of u.members) {
+          if (activatedTenantIds.has(m.tenantId)) bucket.activated.add(m.tenantId);
+          if (paidTenantIds.has(m.tenantId)) bucket.paid.add(m.tenantId);
+        }
+      }
+      const attribution = [...bySource.entries()]
+        .map(([source, b]) => ({ source, signups: b.signups, activated: b.activated.size, paid: b.paid.size }))
+        .sort((a, b) => b.signups - a.signups || a.source.localeCompare(b.source))
+        .slice(0, 20);
+
+      let window: {
+        since: string | null;
+        until: string | null;
+        registrations: number;
+        provisionedInstances: number;
+        activatedUsers: number;
+        instancesWithSessions: number;
+        paidCustomers: number;
+      } | undefined;
+      if (createdRange || paidRange || sessionRange) {
+        const [wRegs, wProv, wAct, wSess] = await Promise.all([
+          prisma.user.count({ where: { createdAt: createdRange } }),
+          prisma.instance.count({ where: { createdAt: createdRange, events: { some: { type: 'instance.active' } } } }),
+          prisma.instance.findMany({
+            where: { createdAt: createdRange, events: { some: { type: 'instance.active' } } },
+            select: { tenantId: true },
+            distinct: ['tenantId'],
+          }),
+          prisma.instance.count({ where: { firstSessionAt: sessionRange } }),
+        ]);
+        const wPaid = new Set(
+          paidPayments
+            .filter((p) => p.paidAt && (!since || p.paidAt >= since) && (!until || p.paidAt <= until))
+            .map((p) => p.subscription.tenantId),
+        );
+        window = {
+          since: since ? since.toISOString() : null,
+          until: until ? until.toISOString() : null,
+          registrations: wRegs,
+          provisionedInstances: wProv,
+          activatedUsers: wAct.length,
+          instancesWithSessions: wSess,
+          paidCustomers: wPaid.size,
+        };
+      }
+
       return {
         counts: {
           customers,
@@ -411,9 +506,13 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
           waitlistConfirmed,
           provisionedInstances,
           activatedUsers: activatedTenants.length,
+          instancesWithSessions,
+          activeSessionInstances7d,
           activeInstances: byStatus.find((r) => r.status === 'ACTIVE')?._count._all ?? 0,
           failedInstances: byStatus.find((r) => r.status === 'FAILED')?._count._all ?? 0,
         },
+        attribution,
+        ...(window ? { window } : {}),
         byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r._count._all])),
         system: {
           billing: config.billing !== null,

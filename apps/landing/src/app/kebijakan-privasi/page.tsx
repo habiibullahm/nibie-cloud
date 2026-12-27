@@ -52,6 +52,12 @@ export default function KebijakanPrivasiPage() {
               <strong>Teknis:</strong> data akses dasar seperti alamat IP dan jenis peramban, termasuk pemeriksaan
               captcha saat mendaftar atau masuk, untuk keamanan dan pemecahan masalah.
             </li>
+            <li>
+              <strong>Atribusi dan metadata aktivitas (first-party):</strong> parameter sumber kampanye (
+              <code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code>) yang disimpan sekali saat
+              akun dibuat, serta waktu sesi pertama dan terakhir pada instance sebagai metadata saja (tanpa membaca atau
+              menyimpan judul maupun isi percakapan).
+            </li>
           </ul>
         </section>
         <section>
@@ -131,8 +137,9 @@ export default function KebijakanPrivasiPage() {
         <section>
           <h2>8. Penyimpanan di peramban</h2>
           <p>
-            Dashboard menyimpan sesi masuk dan pilihan tampilan (bahasa dan tema) di penyimpanan peramban. Kami tidak
-            memakai cookie iklan atau pelacak analitik.
+            Dashboard menyimpan sesi masuk dan pilihan tampilan (bahasa dan tema) di penyimpanan peramban, serta
+            parameter sumber kampanye first-party secara sementara di <code>sessionStorage</code> lalu menghapusnya
+            setelah dikirim saat pendaftaran. Kami tidak memakai cookie iklan atau pelacak analitik pihak ketiga.
           </p>
         </section>
         <section>

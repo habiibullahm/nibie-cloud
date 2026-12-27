@@ -162,6 +162,8 @@ export interface HermesApi {
   mobileAccessConfirm?: (id: string) => Promise<MobileAccess>
   /** One-click Starter Free waiting list; absent where the API has none (the dev bridge). */
   waitlist?: { status(): Promise<WaitlistStatus>; join(): Promise<WaitlistStatus> }
+  /** Write-once first-party UTM attribution (POST /me); present in customer mode only. */
+  recordAttribution?: (attr: { utmSource?: string; utmMedium?: string; utmCampaign?: string }) => Promise<void>
   mode: ApiMode
   instances: InstancesApi
   billing: BillingApi

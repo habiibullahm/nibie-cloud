@@ -4,7 +4,17 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
+import { apiMode, getApi } from "@/lib/api"
+import { clearPendingUtm, readPendingUtm } from "@/lib/attribution"
 import { getSupabase } from "@/lib/auth/supabase"
+
+function flushPendingAttribution() {
+  if (apiMode() !== "customer") return
+  const pending = readPendingUtm()
+  if (!pending) return
+  clearPendingUtm()
+  void getApi().recordAttribution?.(pending)?.catch(() => undefined)
+}
 
 /**
  * Sends visitors without a session to /sign-in. When Supabase is not configured (the preview and
@@ -21,8 +31,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     let active = true
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
-      if (data.session) setReady(true)
-      else router.replace("/sign-in")
+      if (data.session) {
+        setReady(true)
+        flushPendingAttribution()
+      } else router.replace("/sign-in")
     })
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {

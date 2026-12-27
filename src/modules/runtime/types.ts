@@ -97,6 +97,8 @@ export interface HealthResult {
   ok: boolean;
   latencyMs: number;
   detail: string;
+  /** Metadata-only signal that `/api/sessions` returned at least one session (no content read or stored). */
+  hasSessions?: boolean;
 }
 
 /**

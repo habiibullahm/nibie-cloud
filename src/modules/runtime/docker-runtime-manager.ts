@@ -44,6 +44,15 @@ function statusCode(e: unknown): number | undefined {
   return (e as { statusCode?: number }).statusCode;
 }
 
+/** Reads only whether a `/api/sessions` payload is non-empty; never reads titles, prompts, or messages. */
+export function parseHasSessions(body: unknown): boolean | undefined {
+  if (Array.isArray(body)) return body.length > 0;
+  if (body && typeof body === 'object' && Array.isArray((body as { sessions?: unknown }).sessions)) {
+    return (body as { sessions: unknown[] }).sessions.length > 0;
+  }
+  return undefined;
+}
+
 /** Docker is the data plane. Daemon connectivity problems become RuntimeUnavailableError. */
 function translate(e: unknown): never {
   if (e instanceof AppError) throw e; // already a typed, sanitized error
@@ -231,7 +240,13 @@ export class DockerRuntimeManager implements RuntimeManager {
       const latencyMs = Date.now() - t0;
       if (apiServerKey) {
         // With a key, only an authenticated 200 is ready; 401 means the gateway rejected our key.
-        return { ok: res.status === 200, latencyMs, detail: res.status === 401 ? AUTH_REJECTED_DETAIL : `HTTP ${res.status}` };
+        const hasSessions = res.status === 200 ? parseHasSessions(await res.json().catch(() => null)) : undefined;
+        return {
+          ok: res.status === 200,
+          latencyMs,
+          detail: res.status === 401 ? AUTH_REJECTED_DETAIL : `HTTP ${res.status}`,
+          ...(hasSessions !== undefined ? { hasSessions } : {}),
+        };
       }
       // Without a key, 200 or 401 (gateway alive and enforcing auth) confirms the daemon is up.
       return { ok: res.status === 200 || res.status === 401, latencyMs, detail: `HTTP ${res.status}` };
