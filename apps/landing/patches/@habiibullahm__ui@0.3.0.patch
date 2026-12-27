@@ -1,8 +1,7 @@
 diff --git a/dist/products.js b/dist/products.js
-index f292f7d6b099808c15bf570914f0197079886eaf..c06e0d884b29703a2f3f6f7d02e224ef458b61c2 100644
 --- a/dist/products.js
 +++ b/dist/products.js
-@@ -80,7 +80,7 @@ export const HUB_URL = "https://nibie.app";
+@@ -116,7 +116,7 @@
  export const CHROME_COPY = {
      en: {
          groups: { dev: "For developers", personal: "For you", biz: "For business" },
@@ -11,7 +10,7 @@ index f292f7d6b099808c15bf570914f0197079886eaf..c06e0d884b29703a2f3f6f7d02e224ef
          products: "Products",
          productsLabel: "Nibie products",
          menuOpen: "Menu",
-@@ -95,7 +95,7 @@ export const CHROME_COPY = {
+@@ -131,7 +131,7 @@
      },
      id: {
          groups: { dev: "Untuk developer", personal: "Untuk pribadi", biz: "Untuk bisnis" },
@@ -21,10 +20,9 @@ index f292f7d6b099808c15bf570914f0197079886eaf..c06e0d884b29703a2f3f6f7d02e224ef
          productsLabel: "Produk Nibie",
          menuOpen: "Menu",
 diff --git a/src/products.ts b/src/products.ts
-index 3b1f8380249b9f6c9ec3606602d44d8f2254f54f..84d560efc0af5d801885cc47c93329734fedb31c 100644
 --- a/src/products.ts
 +++ b/src/products.ts
-@@ -122,7 +122,7 @@ export const CHROME_COPY: Record<
+@@ -158,7 +158,7 @@
  > = {
    en: {
      groups: { dev: "For developers", personal: "For you", biz: "For business" },
@@ -33,7 +31,7 @@ index 3b1f8380249b9f6c9ec3606602d44d8f2254f54f..84d560efc0af5d801885cc47c9332973
      products: "Products",
      productsLabel: "Nibie products",
      menuOpen: "Menu",
-@@ -137,7 +137,7 @@ export const CHROME_COPY: Record<
+@@ -173,7 +173,7 @@
    },
    id: {
      groups: { dev: "Untuk developer", personal: "Untuk pribadi", biz: "Untuk bisnis" },
