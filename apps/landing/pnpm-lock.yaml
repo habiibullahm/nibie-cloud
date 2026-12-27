@@ -10,17 +10,17 @@ overrides:
   ws: 8.23.0
 
 patchedDependencies:
-  '@habiibullahm/ui@0.2.0':
-    hash: d785499382cb18db133947835b5fa88ec5c1a6a56f844e1c3e93edd06cba3a43
-    path: patches/@habiibullahm__ui@0.2.0.patch
+  '@habiibullahm/ui@0.3.0':
+    hash: 5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301
+    path: patches/@habiibullahm__ui@0.3.0.patch
 
 importers:
 
   .:
     dependencies:
       '@nibie/ui':
-        specifier: npm:@habiibullahm/ui@^0.2.0
-        version: '@habiibullahm/ui@0.2.0(patch_hash=d785499382cb18db133947835b5fa88ec5c1a6a56f844e1c3e93edd06cba3a43)(react@19.3.1)'
+        specifier: npm:@habiibullahm/ui@^0.3.0
+        version: '@habiibullahm/ui@0.3.0(patch_hash=5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -418,14 +418,11 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@habiibullahm/ui@0.2.0':
-    resolution: {integrity: sha512-ikz+vB+jaC5EUBlGVE4p4zvb2PO66Nj9qVc2v00dAkDDtCzfamolbYT116FG56YLyC+2t3WRa0KONIDBGTJHkg==, tarball: https://npm.pkg.github.com/download/@habiibullahm/ui/0.2.0/5f1891b3bd7dccf226d768ab603831999a4001ef}
+  '@habiibullahm/ui@0.3.0':
+    resolution: {integrity: sha512-YC0EbOL9or0dTDeo3Q954IGczzyquSUFwxgHVcOWL751ikLCLSaMukaquVQupgJGzek5DcDmXX38Jujd7d3xRw==, tarball: https://npm.pkg.github.com/download/@habiibullahm/ui/0.3.0/c1eb60df0cf8300257be91b937764174f8cef54c}
     engines: {node: '>=22.12'}
     peerDependencies:
       react: '>=19'
-    peerDependenciesMeta:
-      react:
-        optional: true
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3700,8 +3697,8 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.2.0(patch_hash=d785499382cb18db133947835b5fa88ec5c1a6a56f844e1c3e93edd06cba3a43)(react@19.3.1)':
-    optionalDependencies:
+  '@habiibullahm/ui@0.3.0(patch_hash=5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301)(react@19.3.1)':
+    dependencies:
       react: 19.3.1
 
   '@humanfs/core@0.19.2':

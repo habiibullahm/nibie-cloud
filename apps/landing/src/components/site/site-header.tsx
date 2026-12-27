@@ -17,7 +17,12 @@ export function SiteHeader() {
       // /docs is a separate app; every link is a plain anchor in the shared header.
       nav={[...NAV_LINKS.map((l) => ({ label: l.label, href: l.href })), { label: "Dokumentasi", href: SITE.docsUrl }]}
       actions={
-        <Button asChild variant="secondary">
+        <Button asChild variant="secondary" className="hidden sm:inline-flex">
+          <a href={SITE.signInUrl}>Masuk</a>
+        </Button>
+      }
+      menuExtra={
+        <Button asChild variant="secondary" className="w-full sm:hidden">
           <a href={SITE.signInUrl}>Masuk</a>
         </Button>
       }
