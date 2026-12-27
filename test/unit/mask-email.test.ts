@@ -3,7 +3,7 @@ import { maskEmail } from '../../src/modules/beta/invites.js';
 
 describe('maskEmail', () => {
   it('keeps the first and last character of the local part and the whole domain', () => {
-    expect(maskEmail('husniattin@gmail.com')).toBe('h********n@gmail.com');
+    expect(maskEmail('customer@example.com')).toBe('c******r@example.com');
   });
 
   it('stars a short local part completely', () => {

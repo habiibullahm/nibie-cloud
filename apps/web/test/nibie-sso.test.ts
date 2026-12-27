@@ -154,6 +154,8 @@ describe("nibie-cloud SSO ticket exchange", () => {
       const { run } = setup({ app_metadata: { router_user_id: "router-1", router_sso: { jti: "jti-a", iat: now } } })
       expect(await run()).toMatchObject({ ok: false, code: "replay_detected" })
       expect(await run({ jti: "jti-old", iat: now - 1, exp: now + 59 })).toMatchObject({ ok: false, code: "replay_detected" })
+      // Two tickets from one second: after the second was used, the first must stay dead too.
+      expect(await run({ jti: "jti-same-second", iat: now })).toMatchObject({ ok: false, code: "replay_detected" })
       expect(await run({ jti: "jti-b", iat: now + 1, exp: now + 61 })).toMatchObject({ ok: true })
     })
 

@@ -106,19 +106,25 @@ export class BillingTick {
       data: { status: 'ENDED', instanceId: null },
     })).count;
 
-    const subs = await prisma.subscription.findMany({
-      where: { status: { in: ['ACTIVE', 'GRACE', 'SUSPENDED'] } }, include: { instance: true }, orderBy: { updatedAt: 'asc' }, take: BATCH,
-    });
     // Subscriptions whose delete this tick already queued: the enforcement pass below must not queue a twin while the
     // first job still runs (the twin loses the race with a ConflictError and shows up as a failed job).
     const deleteQueued = new Set<string>();
-    for (const sub of subs) {
-      try {
-        await this.processOne(sub.id, now, sum, deleteQueued);
-      } catch (e) {
-        // One bad row must not stop the others; the next tick retries it.
-        this.d.logger.error({ subscriptionId: sub.id, errName: (e as Error).name }, 'billing tick failed for a subscription');
+    // Pages by id, not with a Prisma cursor: a row this pass ends leaves the filter, and `skip: 1` would then drop a live one.
+    for (let lastId: string | undefined; ;) {
+      const subs = await prisma.subscription.findMany({
+        where: { status: { in: ['ACTIVE', 'GRACE', 'SUSPENDED'] }, ...(lastId ? { id: { gt: lastId } } : {}) },
+        select: { id: true }, orderBy: { id: 'asc' }, take: BATCH,
+      });
+      for (const sub of subs) {
+        try {
+          await this.processOne(sub.id, now, sum, deleteQueued);
+        } catch (e) {
+          // One bad row must not stop the others; the next tick retries it.
+          this.d.logger.error({ subscriptionId: sub.id, errName: (e as Error).name }, 'billing tick failed for a subscription');
+        }
       }
+      if (subs.length < BATCH) break;
+      lastId = subs[subs.length - 1]!.id;
     }
 
     // Enforcement for rows ended by retention: the instance must be gone even if the delete conflicted once.

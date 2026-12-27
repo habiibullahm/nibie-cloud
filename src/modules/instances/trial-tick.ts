@@ -3,6 +3,7 @@ import { ConflictError } from '../../shared/errors.js';
 import type { Logger } from '../../shared/logger.js';
 import type { BillingService } from '../billing/billing-service.js';
 import type { TrialOffer } from '../billing/email-templates.js';
+import { firstMonthEligible, priceFor } from '../billing/first-month.js';
 import { stockLeft } from './capacity.js';
 import { dueTrialNotice, trialAction, trialDataUntil, type TrialNoticeKind } from './free-trial.js';
 import type { InstanceCommands } from './instance-commands.js';
@@ -33,19 +34,20 @@ export interface TrialTickDeps {
   /** `FREE_RETENTION_DAYS`. */
   retentionDays: number;
   logger: Logger;
-  /** The cheapest way to continue, read from the plan table when a mail needs it. */
-  offer: () => Promise<TrialOffer | null>;
+  /** The cheapest way for this tenant to continue, read from the plan table when a mail needs it. */
+  offer: (tenantId: string) => Promise<TrialOffer | null>;
 }
 
 export interface TrialTickSummary { stopped: number; deleted: number; emails: number }
 
 /**
  * The cheapest priced plan that is for sale, as the offer in the trial mails. Read from the database each time, never
- * hard-coded. The first-month price is the monthly price until a first-month promo exists.
+ * hard-coded. The first month is what checkout would ask this tenant, so a promo shows only to a tenant who still gets it.
  */
 export async function cheapestOffer(
   prisma: PrismaClient | Prisma.TransactionClient,
   now: Date,
+  tenantId: string,
   options: { hideProPlans?: boolean } = {},
 ): Promise<TrialOffer | null> {
   const plans = await prisma.plan.findMany({
@@ -58,7 +60,9 @@ export async function cheapestOffer(
   });
   for (const p of plans) {
     if ((await stockLeft(prisma, p, now)) === 0) continue;
-    return { planName: p.name, firstIdr: p.monthlyPriceIdr!, monthlyIdr: p.monthlyPriceIdr! };
+    const terms = { monthlyPriceIdr: p.monthlyPriceIdr!, firstMonthPriceIdr: p.firstMonthPriceIdr };
+    const { amountIdr } = priceFor(terms, await firstMonthEligible(prisma, tenantId, now));
+    return { planName: p.name, firstIdr: amountIdr, monthlyIdr: terms.monthlyPriceIdr };
   }
   return null;
 }
@@ -75,11 +79,10 @@ export class TrialTick {
 
   async runOnce(now: Date): Promise<TrialTickSummary> {
     const sum: TrialTickSummary = { stopped: 0, deleted: 0, emails: 0 };
-    let offer: Promise<TrialOffer | null> | undefined;
-    const getOffer = (): Promise<TrialOffer | null> => (offer ??= this.d.offer().catch((e) => {
+    const getOffer: TrialTickDeps['offer'] = (tenantId) => this.d.offer(tenantId).catch((e) => {
       this.d.logger.warn({ errName: (e as Error).name }, 'trial offer could not be read; the mail names no price');
       return null;
-    }));
+    });
 
     let cursor: string | undefined;
     for (;;) {
@@ -109,7 +112,7 @@ export class TrialTick {
   }
 
   private async processOne(
-    inst: Row, now: Date, sum: TrialTickSummary, getOffer: () => Promise<TrialOffer | null>,
+    inst: Row, now: Date, sum: TrialTickSummary, getOffer: TrialTickDeps['offer'],
   ): Promise<void> {
     const trialEndsAt = inst.trialEndsAt!;
     const sub = inst.subscription;
@@ -144,7 +147,7 @@ export class TrialTick {
   }
 
   /** The instance is already deleted when this mail goes out, so it is found by the marker the deletion left. */
-  private async sendDeletedNotices(now: Date, sum: TrialTickSummary, getOffer: () => Promise<TrialOffer | null>): Promise<void> {
+  private async sendDeletedNotices(now: Date, sum: TrialTickSummary, getOffer: TrialTickDeps['offer']): Promise<void> {
     if (!this.d.mailerEnabled) return;
     const gone = await this.d.prisma.instance.findMany({
       where: {
@@ -168,7 +171,7 @@ export class TrialTick {
   /** Claims the (instance, kind) row, sends, and releases the claim if sending failed. */
   private async send(
     inst: { id: string; tenantId: string; trialEndsAt: Date | null }, kind: TrialNoticeKind, now: Date, sum: TrialTickSummary,
-    getOffer: () => Promise<TrialOffer | null>,
+    getOffer: TrialTickDeps['offer'],
   ): Promise<void> {
     if (!this.d.mailerEnabled) {
       this.d.logger.warn({ kind }, 'mail is not configured; trial notice skipped');
@@ -184,7 +187,7 @@ export class TrialTick {
     const trialEndsAt = inst.trialEndsAt!;
     const ok = await this.d.billing.sendEmail(inst.tenantId, kind, {
       instanceId: inst.id, periodEnd: null, trialEndsAt, dataUntil: trialDataUntil(trialEndsAt, this.d.retentionDays),
-      ...(WITH_OFFER.has(kind) ? { offer: await getOffer() } : {}),
+      ...(WITH_OFFER.has(kind) ? { offer: await getOffer(inst.tenantId) } : {}),
       // A deleted instance has no billing page.
       dashboardPath: kind === 'trial_deleted' ? '/dashboard/instances' : `/dashboard/instances/${inst.id}/billing`,
     });

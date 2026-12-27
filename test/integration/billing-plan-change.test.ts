@@ -273,6 +273,10 @@ describe('applying a paid plan change', () => {
       note: 'Ganti paket tidak diterapkan, dana masuk ke saldo',
     });
     expect(await prisma.creditGrant.count({ where: { paymentId: first.payment!.id } })).toBe(0);
+    // The plan was never delivered: the receipt says top-up, so spending the balance later is not invoiced as a second sale.
+    expect(await prisma.invoice.findUniqueOrThrow({ where: { paymentId: first.payment!.id } })).toMatchObject({
+      kind: 'TOPUP', planName: null, amountIdr: first.payment!.amountIdr,
+    });
   });
 
   it('plan change paid after the subscription ended goes to the wallet', async () => {

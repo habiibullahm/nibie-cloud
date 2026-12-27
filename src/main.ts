@@ -203,7 +203,7 @@ if (config.freeTrialDays > 0 && !billing) logger.warn('FREE_TRIAL_DAYS is set bu
 const trialTick = billing && !config.localPreviewBilling && config.freeTrialDays > 0
   ? new TrialTick({
       prisma, commands, billing, mailerEnabled: mailer.enabled, retentionDays: config.freeRetentionDays, logger,
-      offer: () => cheapestOffer(prisma, new Date(), { hideProPlans: config.hideProPlans }),
+      offer: (tenantId) => cheapestOffer(prisma, new Date(), tenantId, { hideProPlans: config.hideProPlans }),
     })
   : null;
 logger.info({ freeTrialDays: config.freeTrialDays, freeRetentionDays: config.freeRetentionDays, enforced: trialTick !== null }, 'free trial');
