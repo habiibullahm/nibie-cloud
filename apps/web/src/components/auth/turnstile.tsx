@@ -71,10 +71,12 @@ export function Turnstile({
     loadTurnstile()
       .then((api) => {
         if (!alive || !box.current) return
+        // Turnstile `flexible` enforces a 300px minimum width; switch to `compact` (150px) in narrower containers.
+        const containerWidth = box.current.clientWidth || window.innerWidth
         widget = api.render(box.current, {
           sitekey: siteKey,
           theme: "dark",
-          size: "flexible",
+          size: containerWidth < 300 ? "compact" : "flexible",
           callback: (t: string) => report.current(t, null),
           "expired-callback": () => report.current(null, "expired"),
           "error-callback": () => report.current(null, "unavailable"),
@@ -87,5 +89,5 @@ export function Turnstile({
     }
   }, [siteKey])
 
-  return <div ref={box} className="min-h-[65px]" />
+  return <div ref={box} className="flex min-h-[65px] w-full max-w-full justify-center" />
 }
