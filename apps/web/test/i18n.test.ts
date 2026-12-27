@@ -7,6 +7,7 @@ import { presentStatus } from "../src/lib/api/status"
 import type { BillingStatus, InstanceStatus } from "../src/lib/api/types"
 import { billingStatusLabel } from "../src/lib/billing"
 import { GROUPS, SORTS } from "../src/lib/instance-list"
+import { validateNewPassword } from "../src/lib/auth/password"
 import { validateInstanceName } from "../src/app/(app)/deploy/validate-name"
 import { instanceStatusId } from "../src/lib/admin-format"
 import { CATEGORY, CUSTOMER_STATUS } from "../src/lib/ticket-labels"
@@ -45,6 +46,20 @@ describe("Bahasa Indonesia dictionary", () => {
       validateInstanceName("x".repeat(64)),
       validateInstanceName("a\u0007b"),
     ].filter((s): s is string => typeof s === "string")
+    expect(texts.filter((s) => !(s in ID))).toEqual([])
+  })
+
+  it("covers every message the sign-in pages can show", () => {
+    const src = join(__dirname, "../src")
+    const read = (f: string) => readFileSync(join(src, f), "utf8")
+    const texts = [
+      ...[...read("lib/auth/signup.ts").matchAll(/return "([^"]+\.)"/g)],
+      ...[...read("lib/auth/nibie-sso.ts").matchAll(/message: "([^"]+)"/g)],
+      ...["auth/callback/callback-view.tsx", "auth/confirm/confirm-view.tsx", "auth/nibie-sso/sso-view.tsx", "set-password/set-password-form.tsx"]
+        .flatMap((f) => [...read(`app/(auth)/${f}`).matchAll(/"([A-Z][^"]* [^"]*\.)"/g)]),
+    ].map((m) => m[1]!)
+    texts.push(validateNewPassword("", "")!, validateNewPassword("12345678", "x")!)
+    expect(texts.length).toBeGreaterThan(30)
     expect(texts.filter((s) => !(s in ID))).toEqual([])
   })
 

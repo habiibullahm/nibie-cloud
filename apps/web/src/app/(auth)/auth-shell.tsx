@@ -81,7 +81,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <div className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-8">
           <main className="w-full max-w-sm">{children}</main>
           <p className="max-w-sm text-center text-muted-foreground">
-            Your own AI agent in the cloud, ready on Web and Mobile. Telegram is optional.
+            {copy.mobileNote}
           </p>
         </div>
       </div>
