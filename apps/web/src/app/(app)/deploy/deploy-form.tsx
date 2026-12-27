@@ -224,6 +224,10 @@ export function DeployForm() {
                       <span className="text-muted-foreground">
                         {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
                       </span>
+                    ) : p.monthlyPriceIdr !== null ? (
+                      <span className="text-muted-foreground">
+                        {t("Best when you use your own AI provider key.")}
+                      </span>
                     ) : null}
                   </OptionCard>
                 ))}

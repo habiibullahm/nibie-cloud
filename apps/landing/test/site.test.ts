@@ -1,8 +1,11 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
+import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
-import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
+import { Pricing } from "@/components/site/pricing"
+import { UseCases } from "@/components/site/use-cases"
+import { ASSISTED_SETUP_PILOT, CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
 import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTierBadgeText, freeTierCtaHref, freeTierCtaLabel, freeTierNote, freeTrialDays, isFreeTierFull, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
 
 describe("dashboardBase", () => {
@@ -59,6 +62,20 @@ describe("plans", () => {
 
   it("names the credit amounts from the plan data", () => {
     expect(CREDIT_AMOUNTS_TEXT).toBe("$1,5 atau $2")
+  })
+
+  it("labels every plan audience honestly and keeps the pilot separate from recurring plans", () => {
+    expect(PLANS.find((p) => p.id === "hosting")?.audience).toBe("byok")
+    expect(PLANS.find((p) => p.id === "pro")?.audience).toBe("byok")
+    expect(PLANS.find((p) => p.id === "hosting-kredit")?.audience).toBe("kredit")
+    expect(PLANS.find((p) => p.id === "pro-kredit")?.audience).toBe("kredit")
+    expect(ASSISTED_SETUP_PILOT).toEqual({
+      planId: "hosting-kredit",
+      planName: "Hosting + Kredit AI",
+      monthlyPriceIdr: 50_000,
+      setupFeeIdr: 100_000,
+      creditUsd: 1.5,
+    })
   })
 })
 
@@ -181,5 +198,30 @@ describe("hero", () => {
 
   it("has no em or en dash", () => {
     expect(html(14)).not.toMatch(/[–—]/)
+  })
+
+  it("keeps verified public claim phrases intact across hero, features, use cases, and pricing", () => {
+    const heroHtml = html(14)
+    const useCasesHtml = renderToStaticMarkup(createElement(UseCases))
+    const featuresHtml = renderToStaticMarkup(createElement(Features))
+    const pricingHtml = renderToStaticMarkup(createElement(Pricing))
+
+    expect(heroHtml).toContain("aktif 24 jam, tanpa kamu mengurus server")
+    expect(heroHtml).toContain("satu container terisolasi dan satu volume penyimpanan khusus untuk setiap pelanggan")
+    expect(heroHtml).toContain("buka Hermes di Webapp atau aplikasi resmi Hermes Mobile")
+    expect(heroHtml).toContain("Telegram tetap tersedia sebagai integrasi opsional")
+    expect(featuresHtml).toContain("Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.")
+    expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    expect(pricingHtml).toContain("mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta")
+    expect(pricingHtml).toContain("Untuk kunci API sendiri")
+    expect(pricingHtml).toContain("Disarankan untuk mulai")
+    expect(pricingHtml).toContain("Setup dibantu Asisten AI Bisnis")
+    expect(pricingHtml).toContain("Rp 100.000")
+    expect(pricingHtml).toContain("bukan paket langganan berulang baru")
+    expect(useCasesHtml).toContain("Asisten AI Bisnis (Setup Dibantu)")
+    expect(useCasesHtml).toContain("Asisten AI Pribadi 24 Jam")
+    expect(useCasesHtml).not.toMatch(/[–—]/)
+    expect(featuresHtml).not.toMatch(/[–—]/)
+    expect(pricingHtml).not.toMatch(/[–—]/)
   })
 })

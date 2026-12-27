@@ -20,11 +20,12 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
             <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
             <FreeTierBadge trialDays={trialDays} />
           </Badge>
-          <h1 className="type-display hc-rise hc-rise-1 mt-4">Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
+          <h1 className="type-display hc-rise hc-rise-1 mt-4">Asisten AI bisnis dan pribadi: Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
             {SITE.name} menjalankan satu container terisolasi dan satu volume penyimpanan khusus untuk setiap
             pelanggan. Kamu tinggal deploy, buka Hermes di Webapp atau aplikasi resmi Hermes Mobile, dan pakai. Telegram
-            tetap tersedia sebagai integrasi opsional. Tanpa VPS, tanpa Docker, tanpa perawatan.
+            tetap tersedia sebagai integrasi opsional. Tersedia juga pilot terbatas setup dibantu untuk asisten AI bisnis
+            di Telegram dan Webapp. Tanpa VPS, tanpa Docker, tanpa perawatan.
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
             {open ? (

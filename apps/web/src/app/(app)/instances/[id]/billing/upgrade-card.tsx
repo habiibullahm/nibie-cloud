@@ -43,6 +43,9 @@ export function UpgradeCard({
           : ""}
       </p>
       <CreditValueLine plan={plan} creditIdr={creditIdr} />
+      {plan.monthlyPriceIdr !== null && plan.includedCreditUsd === null ? (
+        <p className="text-[0.8125rem] text-muted-foreground">{t("Best when you use your own AI provider key.")}</p>
+      ) : null}
       <Button variant="outline" className="mt-auto" disabled={disabled} onClick={onUpgrade}>
         {label}
       </Button>

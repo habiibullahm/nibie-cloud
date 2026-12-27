@@ -735,4 +735,5 @@ export const ID: Record<string, string> = {
   "Numeric Telegram user IDs, one per line, up to {max}. Only these people can talk to your bot. Usernames such as @name do not work.": "ID Telegram berupa angka, satu per baris, maksimal {max}. Hanya orang ini yang bisa chat dengan botmu. Username seperti @nama tidak bisa dipakai.",
   "Could not update Telegram": "Telegram gagal diperbarui",
   "Not set up": "Belum diatur",
+  "Best when you use your own AI provider key.": "Cocok bila memakai API key provider sendiri.",
 }

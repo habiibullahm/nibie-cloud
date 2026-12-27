@@ -1,5 +1,11 @@
 # Current State — Hermes Cloud
 
+## 2026-12-27 · Landing repositioning and assisted-setup pilot copy (branch `feat/month3-landing-repositioning`, stacked on #181, not merged, not deployed)
+
+- **Scope.** Repositions `apps/landing` toward ready-to-use Business and Personal AI Assistants on the existing Hermes stack, adds a two-card `UseCases` section, applies Pricing Ladder Option C labels (BYOK vs included AI credit) on landing and dashboard plan cards (`upgrade-card.tsx`, `deploy-form.tsx`, `i18n-id.ts`), and adds a limited assisted-setup pilot block built on existing `Hosting + Kredit AI` (Rp 50.000/month) plus a one-time Rp 100.000 setup fee. No new recurring plan or DB pricing change.
+- **Preserves #181 & claims.** Stacked on `feat/free-trial-cutoff` (`307bd54`); keeps the 31 Dec 2026 23:59 WIB cutoff and existing 14-day trial entitlements unchanged. Keeps verified `cloud.json` claim phrases intact (`always-on`, `isolated`, `access`, `ai-path`, `price-hosting`, `spec-hosting`; `free` text follows #181's deadline wording). No em/en dashes in updated landing copy.
+- **Reconciliation.** Does not touch `auth-card.tsx` (PR #182) or `fix/billing-and-sso-replay`. Supersedes PR #159.
+
 ## 2026-12-26 · New free trials close after 31 December 2026 (branch `feat/free-trial-cutoff`, not merged, not deployed)
 
 - **Rule (owner decision).** No new Starter Free trial starts from 2027-01-01 00:00 WIB. What counts is when the instance is created, not when the
