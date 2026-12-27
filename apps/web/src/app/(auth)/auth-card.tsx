@@ -1,6 +1,5 @@
 "use client"
 
-import { useLang } from "@/lib/prefs"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -22,6 +21,7 @@ import {
   normalizeCode,
   oauthRedirectUrl,
 } from "@/lib/auth/signup"
+import { useT } from "@/lib/i18n"
 import { visiblePackages } from "@/lib/plan-visibility"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
 
@@ -35,7 +35,7 @@ type Step = { kind: "form" } | { kind: "code"; email: string }
  */
 export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter()
-  const english = useLang() === "en"
+  const t = useT()
   const register = mode === "register"
   const [choice, setChoice] = useState("")
   useEffect(() => {
@@ -104,7 +104,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     const { error: e2 } = await supabase.auth.signInWithPassword({ email, password, options: takeCaptcha() })
     setBusy(false)
     if (isEmailNotConfirmed(e2)) {
-      return toCode(email, "This email is not confirmed yet. Enter the code from our email, or send a new one.", false)
+      return toCode(email, t("This email is not confirmed yet. Enter the code from our email, or send a new one."), false)
     }
     if (e2) return setError(authErrorMessage(e2, "sign-in"))
     router.push("/instances")
@@ -132,7 +132,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     const { error: e2 } = await supabase.auth.resend({ type: "signup", email: step.email, options: takeCaptcha() })
     setBusy(false)
     if (e2) return setError(authErrorMessage(e2, "resend"))
-    setNotice(`We sent a new code to ${step.email}.`)
+    setNotice(t("We sent a new code to {email}.", { email: step.email }))
     setCooldown(RESEND_COOLDOWN_S)
   }
 
@@ -155,7 +155,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <>
       {error ? (
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{t(error)}</AlertDescription>
         </Alert>
       ) : null}
       {notice ? (
@@ -171,8 +171,8 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
       {captchaProblem ? (
         <p role="status" className="text-foreground">
           {captchaProblem === "expired"
-            ? "The security check expired. Complete it again."
-            : "The security check could not load. Allow challenges.cloudflare.com, or reload the page."}
+            ? t("The security check expired. Complete it again.")
+            : t("The security check could not load. Allow challenges.cloudflare.com, or reload the page.")}
         </p>
       ) : null}
     </>
@@ -184,13 +184,13 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     return (
       <Card>
         <CardHeader>
-          <h1 className="type-h1">Check your email</h1>
-          <CardDescription>Enter the code we sent to {step.email}.</CardDescription>
+          <h1 className="type-h1">{t("Check your email")}</h1>
+          <CardDescription>{t("Enter the code we sent to {email}.", { email: step.email })}</CardDescription>
         </CardHeader>
         <form onSubmit={verify}>
           <CardContent className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="code">Verification code</Label>
+              <Label htmlFor="code">{t("Verification code")}</Label>
               <Input
                 id="code"
                 name="code"
@@ -207,7 +207,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
                 className="font-mono tracking-widest"
               />
               <p id="code-hint" className={partial ? "text-foreground" : "text-muted-foreground"}>
-                {partial ? `${code.length} of ${digits} digits.` : `The ${digits}-digit code from the email.`}
+                {partial ? t("{count} of {digits} digits.", { count: code.length, digits }) : t("The {digits}-digit code from the email.", { digits })}
               </p>
             </div>
             {captchaWidget}
@@ -215,13 +215,13 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           </CardContent>
           <CardFooter className="mt-4 flex-col items-stretch gap-3">
             <Button type="submit" disabled={busy || !isCompleteCode(code, digits) || needsCaptcha}>
-              Verify and continue
+              {t("Verify and continue")}
             </Button>
             <Button type="button" variant="outline" onClick={resend} disabled={busy || cooldown > 0 || needsCaptcha}>
-              {cooldown > 0 ? `Send a new code (${cooldown}s)` : "Send a new code"}
+              {cooldown > 0 ? t("Send a new code ({seconds}s)", { seconds: cooldown }) : t("Send a new code")}
             </Button>
             <p className="text-center text-muted-foreground">
-              Wrong address?{" "}
+              {t("Wrong address?")}{" "}
               <button
                 type="button"
                 className="hit-area relative text-foreground underline underline-offset-4"
@@ -231,7 +231,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
                   setNotice(null)
                 }}
               >
-                Use a different email
+                {t("Use a different email")}
               </button>
             </p>
           </CardFooter>
@@ -243,9 +243,9 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">{english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}</h1>
-        <CardDescription>{register ? "Akun gratis dibuat. Uji coba Starter Free 14 hari bisa dimulai sampai 31 Desember 2026 pukul 23.59 WIB, bila kapasitas server tersedia. Setelah itu, pilih paket berbayar." : "Selamat datang kembali."}</CardDescription>
-        {choice && <p>Pilihanmu · {choice}. Periksa harga dan ketersediaan setelah masuk.</p>}
+        <h1 className="type-h1">{register ? t("Create account") : t("Sign in")}</h1>
+        <CardDescription>{register ? t("Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.") : t("Welcome back.")}</CardDescription>
+        {choice && <p>{t("Your choice · {plan}. Check the price and availability after you sign in.", { plan: choice })}</p>}
       </CardHeader>
       <form onSubmit={submit}>
         <CardContent className="grid gap-4">
@@ -253,17 +253,17 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <div className="flex items-start gap-3">
               <Checkbox id="terms" checked={terms} onCheckedChange={(v) => setTerms(v === true)} className="mt-1" />
               <Label htmlFor="terms" className="block text-muted-foreground">
-                Saya menyetujui{" "}
+                {t("I agree to the")}{" "}
                 <a href="https://cloud.nibie.app/syarat-layanan" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Terms of Service
+                  {t("Terms of Service")}
                 </a>
                 ,{" "}
                 <a href="https://cloud.nibie.app/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Privacy Policy
-                </a>{" "}
-                dan{" "}
+                  {t("Privacy Policy")}
+                </a>
+                {t(", and ")}
                 <a href="https://cloud.nibie.app/kebijakan-refund" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  Refund Policy
+                  {t("Refund Policy")}
                 </a>
                 .
               </Label>
@@ -273,11 +273,11 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <>
               <GoogleButton onClick={google} disabled={busy || (register && !terms)} />
               {register && !terms ? (
-                <p className="text-[0.8125rem] text-muted-foreground">Centang persetujuan di atas untuk mendaftar.</p>
+                <p className="text-[0.8125rem] text-muted-foreground">{t("Tick the box above to sign up.")}</p>
               ) : null}
               <div className="flex items-center gap-3 text-[0.8125rem] text-muted-foreground">
                 <Separator className="flex-1" />
-                atau dengan email
+                {t("or with email")}
                 <Separator className="flex-1" />
               </div>
             </>
@@ -287,25 +287,25 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="password">{english ? "Password" : "Kata sandi"}</Label>
+            <Label htmlFor="password">{t("Password")}</Label>
             <Input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"} />
           </div>
           {captchaWidget}
           {!live ? (
             <Alert>
-              <AlertDescription>Sign-in is not live yet. Continuing opens the dashboard preview.</AlertDescription>
+              <AlertDescription>{t("Sign-in is not live yet. Continuing opens the dashboard preview.")}</AlertDescription>
             </Alert>
           ) : null}
           {messages}
         </CardContent>
         <CardFooter className="mt-4 flex-col items-stretch gap-3">
           <Button type="submit" disabled={busy || (register && !terms) || needsCaptcha}>
-            {english ? (register ? "Create account" : "Sign in") : (register ? "Buat akun" : "Masuk")}
+            {register ? t("Create account") : t("Sign in")}
           </Button>
           <p className="text-center text-muted-foreground">
-            {register ? "Sudah punya akun? " : "Baru di Nibie Cloud? "}
+            {register ? t("Already have an account?") : t("New to Nibie Cloud?")}{" "}
             <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground">
-              {english ? (register ? "Sign in" : "Create an account") : (register ? "Masuk" : "Buat akun")}
+              {register ? t("Sign in") : t("Create an account")}
             </Link>
           </p>
         </CardFooter>

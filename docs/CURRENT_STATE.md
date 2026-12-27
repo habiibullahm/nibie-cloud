@@ -1,5 +1,11 @@
 # Current State — Hermes Cloud
 
+## 2026-12-28 · Sign-in and sign-up pages in one language (branch `fix/auth-page-language-v2`, not merged, not deployed)
+
+- **What.** Every text on the auth pages follows the viewer's language: consent line, Google button, email code step, set-password, link and NibieRouter
+  sign-in pages, and all error messages. Before, Indonesian visitors got the email code step and all errors in English, and English visitors got parts in Indonesian.
+- **How.** The texts go through `useT()` and `i18n-id.ts`. `test/i18n.test.ts` fails when an auth message has no translation. Auth logic is unchanged.
+
 ## 2026-12-26 · New free trials close after 31 December 2026 (branch `feat/free-trial-cutoff`, not merged, not deployed)
 
 - **Rule (owner decision).** No new Starter Free trial starts from 2027-01-01 00:00 WIB. What counts is when the instance is created, not when the

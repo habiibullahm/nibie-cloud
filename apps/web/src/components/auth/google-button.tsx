@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { useT } from "@/lib/i18n"
 
 /**
  * Google's "G" mark, drawn as Google's sign-in guidelines ask. It is the one brand logo allowed outside Lucide
@@ -18,10 +19,11 @@ function GoogleMark() {
 }
 
 export function GoogleButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  const t = useT()
   return (
     <Button type="button" variant="outline" onClick={onClick} disabled={disabled}>
       <GoogleMark />
-      Continue with Google
+      {t("Continue with Google")}
     </Button>
   )
 }

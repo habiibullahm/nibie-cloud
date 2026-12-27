@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { authErrorMessage, isFreshUser } from "@/lib/auth/signup"
 import { getSupabase } from "@/lib/auth/supabase"
+import { useT } from "@/lib/i18n"
 import { visiblePackages } from "@/lib/plan-visibility"
 
 /** Where Google sends the person back (PKCE): trades the one-time `code` for a session, then continues. */
 export function CallbackView() {
   const router = useRouter()
+  const t = useT()
   const search = useSearchParams()
   const code = search.get("code") ?? ""
   // Google or Supabase can come back with an error instead of a code (cancelled consent, provider off).
@@ -49,17 +51,17 @@ export function CallbackView() {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">{error ? "Sign-in not finished" : "Signing you in"}</h1>
-        <CardDescription>{error ? "We could not finish this step." : "One moment."}</CardDescription>
+        <h1 className="type-h1">{error ? t("Sign-in not finished") : t("Signing you in")}</h1>
+        <CardDescription>{error ? t("We could not finish this step.") : t("One moment.")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {error ? (
           <>
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{t(error)}</AlertDescription>
             </Alert>
             <Button asChild>
-              <Link href="/sign-in">Go to sign in</Link>
+              <Link href="/sign-in">{t("Go to sign in")}</Link>
             </Button>
           </>
         ) : null}
