@@ -130,16 +130,6 @@ export function billingNotice(
 
 export type ReturnState = "waiting" | "paid" | "failed"
 
-/** The subscription with the most recently issued invoice (latest expiresAt); see evaluateReturn. */
-export function newestOrder(subs: BillingSubscription[]): (BillingSubscription & { latestPayment: BillingPayment }) | null {
-  let best: (BillingSubscription & { latestPayment: BillingPayment }) | null = null
-  for (const s of subs) {
-    const p = s.latestPayment
-    if (p && (!best || Date.parse(p.expiresAt) > Date.parse(best.latestPayment.expiresAt))) best = { ...s, latestPayment: p }
-  }
-  return best
-}
-
 /** The Deploy form prefilled with an unpaid order's name and plan, so a retry does not start from an empty form. */
 export function deployAgainHref(sub: Pick<BillingSubscription, "name" | "planId">): string {
   return `/deploy?${new URLSearchParams({ name: sub.name, plan: sub.planId })}`
@@ -158,17 +148,13 @@ export function retryHref(order: BillingSubscription): string {
   return order.instanceId !== null ? `/instances/${order.instanceId}/billing` : deployAgainHref(order)
 }
 
-/**
- * After the gateway sends the customer back, the backend callback may still be on its way. Judge only
- * the most recently issued invoice (the one the customer just returned from), so older abandoned
- * purchases with expired invoices do not turn a successful payment into "failed".
- * shortcut: "most recent" is the latest expiresAt (issue time + fixed expiry) because the customer API
- * does not expose the merchant order id from `?payment=`; match on that id if it is ever exposed.
- */
-export function evaluateReturn(subs: BillingSubscription[], now = Date.now()): ReturnState {
-  const latest = newestOrder(subs)?.latestPayment
-  if (!latest) return subs.some(isPendingPurchase) ? "failed" : "paid"
-  if (latest.status === "PAID") return "paid"
-  if (latest.status === "PENDING" && Date.parse(latest.expiresAt) > now) return "waiting"
-  return "failed"
+/** Require the exact tenant-scoped payment and current invoice. Stale links never confirm a newer order. */
+export function evaluateReturn(subs: BillingSubscription[], payment: BillingPayment | undefined, instanceId?: string, now = Date.now()) {
+  const matches = subs.filter(s => payment && s.id === payment.subscriptionId && s.latestPayment?.id === payment.id
+    && (!instanceId || s.instanceId === instanceId))
+  if (!payment || matches.length !== 1) return null
+  const order = matches[0]!
+  const state: ReturnState = payment.status === "PAID" ? "paid"
+    : payment.status === "PENDING" && Date.parse(payment.expiresAt) > now ? "waiting" : "failed"
+  return { order, state }
 }

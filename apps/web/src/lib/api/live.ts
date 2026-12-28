@@ -1,5 +1,5 @@
 import { ApiError, type BillingApi, type InstancesApi } from "./client"
-import type { AiAccount, AiAlert, AiKeys, AiModels, AiPurchase, BillingSubscription, ChangePlanResult, CreatedAiKey, CheckoutResult, Instance, InstanceEvent, InstanceStatusView, Invoice, Wallet, WalletTopup } from "./types"
+import type { AiAccount, AiAlert, AiKeys, AiModels, AiPurchase, BillingPayment, BillingSubscription, ChangePlanResult, CreatedAiKey, CheckoutResult, Instance, InstanceEvent, InstanceStatusView, Invoice, Wallet, WalletTopup } from "./types"
 
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/api/hermes"
 
@@ -90,6 +90,7 @@ export function buildInstancesApi(call: Call): InstancesApi {
 export function buildBillingApi(call: Call): BillingApi {
   const id = (s: string) => encodeURIComponent(s)
   return {
+    returnedPayment: async (order) => (await call<{ payment: BillingPayment }>(`/payments/${encodeURIComponent(order)}`)).payment,
     list: async () => (await call<{ subscriptions: BillingSubscription[] }>("/subscriptions")).subscriptions,
     checkout: (input, idempotencyKey) =>
       call<CheckoutResult>("/subscriptions/checkout", {

@@ -466,8 +466,11 @@ export class BillingService {
   }
 
   async getPayment(tenantId: string, paymentId: string): Promise<PaymentView> {
-    if (!isUuid(paymentId)) throw new NotFoundError('Payment not found');
-    const p = await this.d.prisma.payment.findFirst({ where: { id: paymentId, subscription: { tenantId } } });
+    // The gateway returns the merchant order reference. Neither identifier grants access.
+    const lookup = isUuid(paymentId) ? { id: paymentId }
+      : /^nc-[a-f0-9]{32}$/.test(paymentId) ? { merchantOrderId: paymentId } : null;
+    if (!lookup) throw new NotFoundError('Payment not found');
+    const p = await this.d.prisma.payment.findFirst({ where: { ...lookup, subscription: { tenantId } } });
     if (!p) throw new NotFoundError('Payment not found');
     return paymentView(p, this.now());
   }

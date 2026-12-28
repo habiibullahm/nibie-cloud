@@ -20,6 +20,10 @@
 - When the free trial cannot start (closed, already used, or full), the form starts on the cheapest paid plan for sale and shows all plans. Before, nothing was
   selected and the button read "Get Started for Free" but was off. A plan picked on the landing page still wins. Paying still needs the usual confirmation.
 
+## 2026-12-29 · Payment returns and suspended billing, #205 (draft)
+
+The gateway order reference is resolved through the existing tenant-scoped payment read. Only the matching current invoice can confirm the return. Unknown or stale references fail closed. Recovery controls wrap on narrow screens. No change to settlement, plans or callback handling.
+
 ## 2026-12-28 · Trial to paid journey (branch `feat/trial-to-paid-journey`)
 
 - **Instance list.** A trial instance shows when its trial ends, or until when its data is kept. From three days before the end it has a button to the paid plans.
