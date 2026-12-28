@@ -1,16 +1,11 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FreeTierBadge, FreeTierCta } from "@/components/site/free-tier-cta"
-import { ctaHref, freeTrialDays, signupOpen, SITE } from "@/lib/site"
+import { FreeTierBadge } from "@/components/site/free-tier-cta"
+import { CONSOLE_IMPLEMENTATION_URL, ctaHref, freeTrialDays, signupOpen, SITE } from "@/lib/site"
 
-/** `trialDays` is the free trial length from the build variable; 0 leaves the badge and the buttons as they were. */
+/** `trialDays` is the free trial length from the build variable; 0 keeps the Webapp + Hermes Mobile badge. */
 export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
   const open = signupOpen()
-  const docsButton = (
-    <Button asChild variant="outline">
-      <a href={SITE.docsUrl}>Baca dokumentasi</a>
-    </Button>
-  )
   return (
     <section className="relative overflow-hidden">
       <div aria-hidden className="hero-grid-bg pointer-events-none absolute inset-x-0 top-0 h-[760px]" />
@@ -20,24 +15,28 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
             <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
             <FreeTierBadge trialDays={trialDays} />
           </Badge>
-          <h1 className="type-display hc-rise hc-rise-1 mt-4">Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
+          <h1 className="type-display hc-rise hc-rise-1 mt-4">Asisten AI pribadi yang aktif 24 jam.</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
-            {SITE.name} menjalankan satu container terisolasi dan satu volume penyimpanan khusus untuk setiap
-            pelanggan. Kamu tinggal deploy, buka Hermes di Webapp atau aplikasi resmi Hermes Mobile, dan pakai. Telegram
-            tetap tersedia sebagai integrasi opsional. Tanpa VPS, tanpa Docker, tanpa perawatan.
+            Jalankan AI agent tanpa perlu mengurus server sendiri. Pilih model AI, hubungkan perangkat, dan mulai bekerja.
+          </p>
+          <p className="hc-rise hc-rise-2 mt-4 font-heading text-base font-semibold text-foreground">
+            Kamu istirahat. Hermes tetap bekerja.
           </p>
           <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
-            {open ? (
-              <FreeTierCta availableLabel="Mulai gratis">{docsButton}</FreeTierCta>
-            ) : (
-              <>
-                <Button asChild>
-                  <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
-                </Button>
-                {docsButton}
-              </>
-            )}
+            <Button asChild>
+              <a href={open ? SITE.registerUrl : ctaHref("Buat AI Agent", false)}>Buat AI Agent</a>
+            </Button>
+            <Button asChild variant="outline">
+              <a href={CONSOLE_IMPLEMENTATION_URL}>Butuh bantuan implementasi?</a>
+            </Button>
           </div>
+          <p className="hc-rise hc-rise-3 mt-4 text-[0.8125rem] text-muted-foreground">
+            Hosting mulai Rp 10.000 di bulan pertama bagi akun yang memenuhi syarat, bulanan tanpa kontrak tahunan.{" "}
+            <a href={SITE.docsUrl} className="text-foreground underline underline-offset-4">
+              Baca dokumentasi
+            </a>
+            .
+          </p>
           <ul className="hc-rise hc-rise-4 mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
             <li>1 container per pelanggan</li>
             <li>Webapp + Hermes Mobile</li>
@@ -67,13 +66,15 @@ function InstancePanel() {
           Aktif
         </Badge>
       </div>
-      <dl className="grid gap-3 p-4">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-4 border-b pb-3">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="type-mono min-w-0 text-right break-words">{v}</dd>
-          </div>
-        ))}
+      <div className="grid gap-3 p-4">
+        <dl className="grid gap-3">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex items-baseline justify-between gap-4 border-b pb-3">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="type-mono min-w-0 text-right break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
         <div
           role="img"
           aria-label="Contoh sesi terminal di dalam container"
@@ -85,7 +86,7 @@ function InstancePanel() {
           <br />
           <span className="text-muted-foreground">$</span> <span className="hc-cursor">_</span>
         </div>
-      </dl>
+      </div>
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
         Contoh tampilan. Data di atas bukan data pelanggan nyata.
       </p>

@@ -20,6 +20,8 @@ export type Plan = {
   cpu: number
   ramGb: number
   storageGb: number
+  /** Who this plan fits best (Pricing Ladder Option C). */
+  audience: "byok" | "kredit"
 }
 
 export const PLAN_SPECS = {
@@ -30,10 +32,10 @@ export const PLAN_SPECS = {
 // Hosting 5 GB since 2026-11-17 (Hermes warns about low disk below 2 GiB free), 10 GB since 2026-12-05 (owner); Kredit 10 GB since 2026-11-20 (owner).
 // Pro plans since 2026-11-23 (owner, deploy/sql/2026-11-23-pro-plans.sql).
 export const PLANS: readonly Plan[] = [
-  { id: "hosting", name: "Hosting", priceIdr: 25_000, firstMonthPriceIdr: 10_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 10 },
-  { id: "hosting-kredit", name: "Hosting + Kredit AI", priceIdr: 50_000, creditUsd: 1.5, cpu: 1, ramGb: 1, storageGb: 10 },
-  { id: "pro", name: "Pro", priceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 },
-  { id: "pro-kredit", name: "Pro + Kredit AI", priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 },
+  { id: "hosting", name: "Hosting", priceIdr: 25_000, firstMonthPriceIdr: 10_000, creditUsd: 0, cpu: 1, ramGb: 1, storageGb: 10, audience: "byok" },
+  { id: "hosting-kredit", name: "Hosting + Kredit AI", priceIdr: 50_000, creditUsd: 1.5, cpu: 1, ramGb: 1, storageGb: 10, audience: "kredit" },
+  { id: "pro", name: "Pro", priceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20, audience: "byok" },
+  { id: "pro-kredit", name: "Pro + Kredit AI", priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20, audience: "kredit" },
 ]
 
 export const PRO_PLAN_IDS: readonly PlanId[] = ["pro", "pro-kredit"]

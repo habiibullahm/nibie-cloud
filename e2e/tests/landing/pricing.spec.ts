@@ -23,7 +23,7 @@ test("the pricing page shows the current prices without beta badges", async ({ p
   await expect(page.getByText("tidak termasuk", { exact: true })).toHaveCount(hidePro ? 1 : 2)
 })
 
-// Sign-up is open by default (NEXT_PUBLIC_SIGNUP_OPEN unset): every main button goes to the dashboard registration.
+// Sign-up is open by default (NEXT_PUBLIC_SIGNUP_OPEN unset): self-service buttons still go to registration.
 test("the plan buttons and the main call-to-actions go to the dashboard registration", async ({ page }) => {
   // The free trial buttons depend on the date (apps/landing/src/lib/site.ts, FREE_TRIAL_CLOSES_AT).
   await page.clock.setFixedTime(new Date("2026-12-31T23:00:00+07:00"))
@@ -34,10 +34,13 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
   await expect(page.getByRole("link", { name: "Mulai gratis" })).toHaveAttribute("href", "/dashboard/register")
 
   await page.goto("/")
+  await expect(page.getByRole("link", { name: "Buat AI Agent" })).toHaveAttribute("href", "/dashboard/register")
+  await expect(page.getByRole("link", { name: "Butuh bantuan implementasi?" })).toHaveAttribute("href", "https://console.nibie.app/#mulai")
   const ctas = await page.getByRole("link", { name: "Mulai gratis" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
   expect(ctas.length).toBeGreaterThan(0)
   expect(new Set(ctas)).toEqual(new Set(["/dashboard/register"]))
   await expect(page.locator('a[href*="subject="]')).toHaveCount(0)
+  await expect(page.locator('a[href="https://console.nibie.app/#mulai"]').first()).toBeVisible()
 })
 
 test("after the free trial deadline the free buttons lead to the paid plans", async ({ page }) => {

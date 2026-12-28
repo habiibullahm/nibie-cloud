@@ -40,3 +40,15 @@ diff --git a/src/products.ts b/src/products.ts
      products: "Produk",
      productsLabel: "Produk Nibie",
      menuOpen: "Menu",
+diff --git a/dist/components/site-header.js b/dist/components/site-header.js
+--- a/dist/components/site-header.js
++++ b/dist/components/site-header.js
+@@ -27,1 +27,1 @@
+-    const lockupLabel = productName ? `Nibie ${productName}, ${copy.home}` : `Nibie, ${copy.home}`;
++    const lockupLabel = productName ? `Nibie${productName}, ${copy.home}` : `Nibie, ${copy.home}`;
+diff --git a/dist/components/site-footer.js b/dist/components/site-footer.js
+--- a/dist/components/site-footer.js
++++ b/dist/components/site-footer.js
+@@ -28,1 +28,1 @@
+-    const lockupLabel = productName ? `Nibie ${productName}, ${copy.home}` : `Nibie, ${copy.home}`;
++    const lockupLabel = productName ? `Nibie${productName}, ${copy.home}` : `Nibie, ${copy.home}`;

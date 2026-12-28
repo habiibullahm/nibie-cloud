@@ -1,7 +1,10 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
+import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
+import { Pricing } from "@/components/site/pricing"
+import { UseCases } from "@/components/site/use-cases"
 import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
 import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTierBadgeText, freeTierCtaHref, freeTierCtaLabel, freeTierNote, freeTrialDays, isFreeTierFull, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
 
@@ -59,6 +62,13 @@ describe("plans", () => {
 
   it("names the credit amounts from the plan data", () => {
     expect(CREDIT_AMOUNTS_TEXT).toBe("$1,5 atau $2")
+  })
+
+  it("labels every plan audience honestly for BYOK and included-credit plans", () => {
+    expect(PLANS.find((p) => p.id === "hosting")?.audience).toBe("byok")
+    expect(PLANS.find((p) => p.id === "pro")?.audience).toBe("byok")
+    expect(PLANS.find((p) => p.id === "hosting-kredit")?.audience).toBe("kredit")
+    expect(PLANS.find((p) => p.id === "pro-kredit")?.audience).toBe("kredit")
   })
 })
 
@@ -179,7 +189,30 @@ describe("hero", () => {
     expect(html(0)).not.toMatch(/beta/i)
   })
 
-  it("has no em or en dash", () => {
-    expect(html(14)).not.toMatch(/[–—]/)
+  it("uses the final Cloud positioning and links assisted implementation to Nibie Console", () => {
+    const heroHtml = html(14)
+    const useCasesHtml = renderToStaticMarkup(createElement(UseCases))
+    const featuresHtml = renderToStaticMarkup(createElement(Features))
+    const pricingHtml = renderToStaticMarkup(createElement(Pricing))
+    expect(heroHtml).toContain("Asisten AI pribadi yang aktif 24 jam.")
+    expect(heroHtml).toContain("Jalankan AI agent tanpa perlu mengurus server sendiri. Pilih model AI, hubungkan perangkat, dan mulai bekerja.")
+    expect(heroHtml).toContain("Kamu istirahat. Hermes tetap bekerja.")
+    expect(heroHtml).toContain("Buat AI Agent")
+    expect(heroHtml).toContain("Butuh bantuan implementasi?")
+    expect(heroHtml).toContain('href="https://console.nibie.app/#mulai"')
+    expect(heroHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
+    expect(featuresHtml).toContain("Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.")
+    expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    expect(pricingHtml).toContain("mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta")
+    expect(pricingHtml).toContain("Untuk kunci API sendiri")
+    expect(pricingHtml).toContain("Termasuk kredit AI")
+    expect(pricingHtml).toContain("Butuh bantuan implementasi?")
+    expect(pricingHtml).toContain('href="https://console.nibie.app/#mulai"')
+    expect(pricingHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
+    expect(useCasesHtml).toContain("Hosting AI Agent Mandiri")
+    expect(useCasesHtml).toContain("Butuh bantuan implementasi?")
+    expect(useCasesHtml).toContain('href="https://console.nibie.app/#mulai"')
+    expect(useCasesHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
+    expect(featuresHtml).not.toMatch(/[–—]/)
   })
 })

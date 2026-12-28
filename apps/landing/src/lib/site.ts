@@ -175,3 +175,7 @@ export const LEGAL_LINKS = [
   { href: "/kebijakan-refund", label: "Kebijakan Refund" },
   { href: "/kebijakan-privasi", label: "Kebijakan Privasi" },
 ] as const
+
+/** Nibie Console assisted AI implementation intake (link contract with habiibullahm/nibie-console#25). */
+export const CONSOLE_URL = "https://console.nibie.app/"
+export const CONSOLE_IMPLEMENTATION_URL = "https://console.nibie.app/#mulai"
