@@ -29,9 +29,12 @@ export default function OverviewPage() {
   const id = useInstanceId()
   const { data: instance } = useInstance(id)
   const plans = usePlans(id)
+  const subs = useSubscriptions()
   const credit = creditOffer(useWallet().data, useAiAccount().data)
   if (!instance) return <Skeleton className="h-64 bg-card" />
 
+  // Right after an upgrade is paid the trial end is still set until the instance restarted.
+  const paid = subscriptionOfInstance(subs.data, id) !== null
   const provisioning = provisionStepIndex(instance.status) >= 0 && instance.status !== "ACTIVE" && instance.status !== "DEGRADED"
 
   return (
@@ -48,18 +51,18 @@ export default function OverviewPage() {
         </Card>
       ) : null}
       <FirstChatCard instance={instance} />
-      <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />
+      {paid ? null : <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />}
       <ImageVersionCard info={instance.imageInfo} />
       <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
       <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
-      <StatusCard instance={instance} />
+      <StatusCard instance={instance} paid={paid} />
       <HealthCard instance={instance} />
       <EventsCard instance={instance} />
     </div>
   )
 }
 
-function StatusCard({ instance }: { instance: Instance }) {
+function StatusCard({ instance, paid }: { instance: Instance; paid: boolean }) {
   // The access URL is the host-internal address of the container, useless to a customer. Customers reach Hermes
   // through a Telegram bot or Web & Mobile Access, so the internal URL is only shown outside customer mode.
   const showUrl = useApiMode() !== "customer"
@@ -67,7 +70,7 @@ function StatusCard({ instance }: { instance: Instance }) {
   const lang = useLang()
   const p = presentStatus(instance.status)
   // The server refuses to start an ended trial, so neither "stopped by you" nor "start it" is true for it.
-  const trial = trialInfo(instance)
+  const trial = paid ? null : trialInfo(instance)
   const ended = trial?.phase === "ended" ? trial : null
   const reason = ended ? trialText(ended, t, lang) : t(instance.statusReason ?? p.defaultReason ?? "Hermes is running and passing health checks.")
   const nextAction = ended ? "Choose a paid plan to start the instance again." : p.nextAction

@@ -246,7 +246,8 @@ function InstanceCard({ instance }: { instance: Instance }) {
   const billedPlanId = subscriptionOfInstance(subs.data, instance.id)?.planId
   const plan = plans.data?.find((p) => p.id === (billedPlanId ?? instance.planId))
   const p = presentStatus(instance.status)
-  const trial = trialInfo(instance)
+  // Right after an upgrade is paid the trial end is still set until the instance restarted.
+  const trial = billedPlanId ? null : trialInfo(instance)
   const reason = instance.statusReason ?? (p.tone === "ok" ? null : p.defaultReason)
 
   return (
