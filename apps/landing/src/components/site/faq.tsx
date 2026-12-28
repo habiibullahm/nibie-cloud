@@ -1,3 +1,4 @@
+import { FREE_TRIAL_DEADLINE } from "@/lib/site"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { formatUsd, visiblePlans } from "@/lib/plans"
 import { Section } from "./section"
@@ -20,7 +21,7 @@ const FAQ = [
   },
   {
     q: "Apakah saya perlu bayar untuk mulai?",
-    a: "Tidak. Paket utama untuk mulai adalah Starter Free: gratis 14 hari, satu kali per akun selama kapasitas server tersedia. Tanpa pembayaran. Saat kapasitas penuh, kamu bisa masuk daftar tunggu dan admin akan mengirim undangan lewat email. Paket berbayar tersedia bila kamu butuh resource lebih besar atau kredit AI.",
+    a: `Agen yang dibuat paling lambat ${FREE_TRIAL_DEADLINE} bisa memakai Starter Free: gratis 14 hari, satu kali per akun selama kapasitas server tersedia. Uji coba yang sudah dimulai tetap berjalan penuh 14 hari. Setelah tanggal itu, agen baru memakai paket berbayar.`,
   },
   {
     q: "Seberapa terisolasi instance saya dari pelanggan lain?",
@@ -28,7 +29,7 @@ const FAQ = [
   },
   {
     q: "Bagaimana cara membayar dan kapan instance aktif?",
-    a: "Starter Free tidak memerlukan pembayaran. Saat kapasitas server tersedia, instance diproses setelah kamu deploy; bila penuh, kamu masuk daftar tunggu lebih dulu. Paket berbayar dibayar lewat payment gateway dengan metode yang umum di Indonesia, termasuk QRIS, atau saldo; instance dibuat setelah server memverifikasi pembayaran selama kapasitas server tersedia.",
+    a: "Starter Free tidak memerlukan pembayaran. Saat kapasitas server tersedia, instance diproses setelah kamu deploy; pendaftarannya ditutup 31 Desember 2026 pukul 23.59 WIB. Paket berbayar dibayar lewat payment gateway dengan metode yang umum di Indonesia, termasuk QRIS, atau saldo; instance dibuat setelah server memverifikasi pembayaran selama kapasitas server tersedia.",
   },
   {
     q: "Bagaimana kebijakan refund?",

@@ -5,6 +5,9 @@ const open = { free: true, trialUsed: false, slots: true, stock: true, fits: tru
 it.each([
   [open, 'available'],
   [{ ...open, trialUsed: true, slots: false }, 'trial_used'],
+  [{ ...open, trialClosed: true, fits: false }, 'trial_closed'],
+  [{ ...open, trialClosed: true, trialUsed: true }, 'trial_used'],
+  [{ ...open, free: false, trialClosed: true }, 'available'],
   [{ ...open, slots: false }, 'slots_full'],
   [{ ...open, fits: false }, 'infrastructure_full'],
   [{ ...open, fits: null }, 'unknown'],

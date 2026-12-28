@@ -1,7 +1,7 @@
 import { Section } from "./section"
 
 const STEPS = [
-  { title: "Buat agen", body: "Beri nama dan pilih Starter Free jika tersedia. Hanya paket berbayar yang memerlukan pembayaran lewat saldo atau QRIS." },
+  { title: "Buat agen", body: "Beri nama dan pilih paket. Paket berbayar dibayar lewat saldo atau QRIS. Starter Free bisa dipilih sampai 31 Desember 2026, selama kapasitas tersedia." },
   { title: "Tunggu AI terpasang", body: "NibieRouter disiapkan otomatis. Kamu juga bisa memakai API key sendiri. Biaya AI terpisah dari hosting." },
   { title: "Buka Hermes", body: "Hubungkan akun Nous pribadi lewat Web & Mobile Access. Kirim pesan pertama di Webapp, lalu sambungkan ponsel jika perlu. Telegram opsional." },
 ]

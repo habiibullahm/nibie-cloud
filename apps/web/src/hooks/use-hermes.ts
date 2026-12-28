@@ -130,6 +130,9 @@ export function errorMessage(e: unknown, t: T = (s) => translate(currentLang(), 
     if (e.code === "free_trial_used") {
       return t("This account has already used its free trial. Choose a paid plan to continue.")
     }
+    if (e.code === "free_trial_closed") {
+      return t("New free trials are closed. Choose a paid plan to continue.")
+    }
     if (e.code === "capacity_full") {
       return t("Nibie Cloud is at capacity right now. For Starter Free, join the waiting list; paid plans remain available when a slot fits.")
     }

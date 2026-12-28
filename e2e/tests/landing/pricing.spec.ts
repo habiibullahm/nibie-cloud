@@ -19,12 +19,14 @@ test("the pricing page shows the current prices without beta badges", async ({ p
   } else {
     await expect(page.getByText("$2 setiap bulan")).toBeVisible()
   }
-  await expect(page.getByText("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")).toBeVisible()
+  await expect(page.getByText("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan", { exact: true })).toBeVisible()
   await expect(page.getByText("tidak termasuk", { exact: true })).toHaveCount(hidePro ? 1 : 2)
 })
 
 // Sign-up is open by default (NEXT_PUBLIC_SIGNUP_OPEN unset): every main button goes to the dashboard registration.
 test("the plan buttons and the main call-to-actions go to the dashboard registration", async ({ page }) => {
+  // The free trial buttons depend on the date (apps/landing/src/lib/site.ts, FREE_TRIAL_CLOSES_AT).
+  await page.clock.setFixedTime(new Date("2026-12-31T23:00:00+07:00"))
   await page.goto("/harga")
   const planNames = hidePro ? ["Hosting", "Hosting + Kredit AI"] : ["Hosting", "Hosting + Kredit AI", "Pro", "Pro + Kredit AI"]
   const plans = await page.getByRole("link", { name: /^Pilih / }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
@@ -36,4 +38,14 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
   expect(ctas.length).toBeGreaterThan(0)
   expect(new Set(ctas)).toEqual(new Set(["/dashboard/register"]))
   await expect(page.locator('a[href*="subject="]')).toHaveCount(0)
+})
+
+test("after the free trial deadline the free buttons lead to the paid plans", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-01T00:00:00+07:00"))
+  for (const path of ["/", "/harga"]) {
+    await page.goto(path)
+    await expect(page.getByText("Pendaftaran uji coba gratis sudah ditutup.")).toBeVisible()
+    await expect(page.getByRole("link", { name: "Mulai gratis" })).toHaveCount(0)
+    await expect(page.locator("main").getByRole("link", { name: "Lihat paket berbayar" }).first()).toHaveAttribute("href", "/harga#paket-berbayar")
+  }
 })

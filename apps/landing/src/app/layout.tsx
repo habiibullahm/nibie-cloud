@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
 import { SiteHeader } from "@/components/site/site-header"
 import { SiteFooter } from "@/components/site/site-footer"
+import { TrialNotice } from "@/components/site/trial-notice"
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE } from "@/lib/metadata"
 import { SITE } from "@/lib/site"
 import "./globals.css"
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Lewati ke konten
         </a>
         <SiteHeader />
+        <TrialNotice />
         <main id="konten">{children}</main>
         <SiteFooter />
       </body>

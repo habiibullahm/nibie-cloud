@@ -137,6 +137,12 @@ const schema = z.object({
   FREE_BETA_SLOTS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(100000).default(0)),
   /** Free trial: days a free instance runs before it is stopped. 0: no trial, the free plan never ends. */
   FREE_TRIAL_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(3650).default(0)),
+  /**
+   * First moment (ISO 8601 with zone) at which no NEW free trial may start. Trials that already run keep their own end date.
+   * Only used while FREE_TRIAL_DAYS > 0. Do not set FREE_TRIAL_DAYS to 0 to close the trial: that also stops ending the
+   * running ones and makes new free instances endless.
+   */
+  FREE_TRIAL_CLOSES_AT: z.preprocess(emptyToUndefined, z.string().datetime({ offset: true }).default('2027-01-01T00:00:00+07:00')),
   /** Days the data of a stopped free trial is kept before the instance is deleted. */
   FREE_RETENTION_DAYS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(3650).default(14)),
   /**
@@ -427,6 +433,8 @@ export interface Config {
   /** Deprecated fixed Starter Free slot setting; kept only for legacy admin/waitlist displays, not admission. */
   freeBetaSlots: number;
   freeTrialDays: number;
+  /** No new free trial from this moment on; absent: trials stay open. */
+  freeTrialClosesAt?: Date;
   freeRetentionDays: number;
   /** False: priced plans and checkout are for invited accounts only. */
   paidCheckoutOpen: boolean;
@@ -520,6 +528,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
     maxTotalInstances: e.MAX_TOTAL_INSTANCES ?? null,
     freeBetaSlots: e.FREE_BETA_SLOTS,
     freeTrialDays: e.FREE_TRIAL_DAYS,
+    freeTrialClosesAt: new Date(e.FREE_TRIAL_CLOSES_AT),
     freeRetentionDays: e.FREE_RETENTION_DAYS,
     paidCheckoutOpen: e.PAID_CHECKOUT_OPEN === 'true',
     hideProPlans: e.HIDE_PRO_PLANS === 'true',

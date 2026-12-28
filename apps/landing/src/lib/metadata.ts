@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
 import { SITE } from "@/lib/site"
 
-export const DEFAULT_TITLE = `${SITE.name} — Mulai Gratis: Hosting Agent AI Hermes`
+export const DEFAULT_TITLE = `${SITE.name} — Hosting Agent AI Hermes Tanpa VPS`
 export const DEFAULT_DESCRIPTION =
-  "Coba Starter Free 14 hari untuk menjalankan agent AI Hermes tanpa VPS. Webapp, Hermes Mobile, dan Telegram opsional. Upgrade mulai Rp 10.000."
+  "Jalankan agent AI Hermes tanpa VPS. Webapp, Hermes Mobile, dan Telegram opsional. Hosting Rp 10.000 di bulan pertama, lalu Rp 25.000 per bulan."
 
 export const OG_IMAGE = {
   url: "/og-image.png",

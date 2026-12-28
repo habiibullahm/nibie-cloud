@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { Config } from '../config/env.js';
 import { totalLoad } from '../modules/instances/capacity.js';
 import { waitingQueueCount } from '../modules/instances/free-beta.js';
+import { freeTrialClosed } from '../modules/instances/free-trial.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
 import type { RuntimeFleet } from '../modules/runtime/fleet.js';
 import { renderWaitlistConfirm } from '../modules/billing/email-templates.js';
@@ -13,7 +14,7 @@ import type { Mailer } from '../modules/billing/mailer.js';
 import { CONFIRM_TOKEN_PATTERN, confirmWaitlist, forgetConfirmSend, joinWaitlist, WaitlistFullError, WaitlistUnavailableError } from '../modules/waitlist/waitlist.js';
 import { CaptchaFailedError, type CaptchaVerifier } from '../modules/waitlist/turnstile.js';
 import { readSupportContact } from '../modules/support/contact.js';
-import { AppError } from '../shared/errors.js';
+import { AppError, FreeTrialClosedError } from '../shared/errors.js';
 import { ipv6Groups } from '../shared/ip.js';
 
 /**
@@ -87,6 +88,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: Prism
       if (!scheduler) return { total: 0, remaining: 0 };
       try {
         const now = new Date();
+        if (freeTrialClosed(config, now)) return { total: 0, remaining: 0 };
         // While confirmed people wait for manual approval, the public quote stays at zero so new
         // visitors cannot take a freed slot ahead of the queue. Paid plans do not use this quote.
         if (mailer && (await waitingQueueCount(prisma)) > 0) return { total: 0, remaining: 0 };
@@ -114,6 +116,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: Prism
       const body = waitlistBody.parse(req.body);
       // A bot that fills the hidden field gets the same answer as a person, and nothing is stored.
       if (body.website !== undefined && body.website.length > 0) return { ok: true };
+      if (freeTrialClosed(config, new Date())) throw new FreeTrialClosedError();
       if (!mailer) throw new WaitlistUnavailableError();
       // Before anything is stored or sent: a person must have solved the captcha.
       if (captcha) {
