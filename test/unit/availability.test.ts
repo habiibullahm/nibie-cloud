@@ -10,6 +10,8 @@ it.each([
   [{ ...open, free: false, trialClosed: true }, 'available'],
   [{ ...open, slots: false }, 'slots_full'],
   [{ ...open, fits: false }, 'infrastructure_full'],
+  [{ ...open, accountLimit: true, trialUsed: true, fits: false }, 'account_limit'],
+  [{ ...open, accountLimit: true, free: false, stock: false }, 'account_limit'],
   [{ ...open, fits: null }, 'unknown'],
   [{ ...open, free: false, stock: false }, 'sold_out'],
   [{ ...open, free: false, trialUsed: true, slots: false }, 'available'],

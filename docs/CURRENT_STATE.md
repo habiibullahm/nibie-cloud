@@ -8,6 +8,13 @@
   their connections are capped. The Hermes schema, roles and settings are unchanged.
 - **What this means here.** A restart or a compute change affects both products. Count connections of both before raising a pool size (60 in total).
 
+## 2026-12-28 · An account that already has an agent is sent to its upgrade page (release `release/2026-12-28-account-limit`)
+
+- **Before.** `GET /plans` reported `infrastructure_full` for every plan when the account had reached `MAX_INSTANCES_PER_TENANT`, so the deploy page said
+  "Kapasitas penuh" while the upgrade on the billing page was open.
+- **Now.** It reports `account_limit`, and the deploy page shows "Kamu sudah punya agen" with a button to the upgrade page of that agent. The paid plan offer
+  below the locked models on the Configuration page is judged for that agent, so it shows again. Limits, stock, prices and checkout are unchanged.
+
 ## 2026-12-28 · Deploy form starts on a plan that can be bought (release `release/2026-12-28-6`)
 
 - When the free trial cannot start (closed, already used, or full), the form starts on the cheapest paid plan for sale and shows all plans. Before, nothing was

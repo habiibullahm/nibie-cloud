@@ -261,6 +261,10 @@ export const ID: Record<string, string> = {
   "Nibie Cloud is at capacity right now. For Starter Free, join the waiting list; paid plans remain available when a slot fits.":
     "Kapasitas server sedang penuh. Untuk Starter Free, masuk daftar tunggu di halaman utama; paket berbayar tetap mengikuti ketersediaan slot.",
   Plan: "Paket",
+  "You already have an agent": "Kamu sudah punya agen",
+  "Your account has reached its number of agents. To get a paid plan, upgrade the agent you have. Its data stays.":
+    "Akunmu sudah mencapai batas jumlah agen. Untuk memakai paket berbayar, upgrade agen yang sudah ada. Datanya tetap tersimpan.",
+  "Upgrade this agent": "Upgrade agen ini",
   "No plan is open for your account": "Belum ada plan yang terbuka untuk akunmu",
   "Every plan is out of stock for your account right now. Try again later or contact support.":
     "Semua plan sedang habis untuk akunmu saat ini. Coba lagi nanti atau hubungi bantuan.",
