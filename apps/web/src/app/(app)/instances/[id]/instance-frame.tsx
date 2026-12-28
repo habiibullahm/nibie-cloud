@@ -133,7 +133,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
 
       <BillingNotice instanceId={id} />
 
-      <nav aria-label={t("Instance")} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <nav aria-label={t("Instance")} className="-mx-4 overflow-x-auto overflow-y-hidden px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-1 border-b">
           {sections.map(({ slug, label }) => {
             const href = slug ? `${base}/${slug}` : base
