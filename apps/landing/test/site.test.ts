@@ -186,6 +186,8 @@ describe("hero", () => {
     const pricingHtml = renderToStaticMarkup(createElement(Pricing))
     expect(heroHtml).toContain("Tanya setup bisnis")
     expect(heroHtml).toContain("#paket-berbayar")
+    expect(heroHtml).toContain("maksimal 5 pelanggan")
+    expect(useCasesHtml).toContain("bagi akun yang memenuhi syarat")
     expect(heroHtml).not.toMatch(/Coba gratis|Mulai gratis|[–—]/)
     expect(featuresHtml).toContain("Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.")
     expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")

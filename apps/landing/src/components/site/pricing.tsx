@@ -13,7 +13,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
     <>
       <aside className="mb-6 grid max-w-[840px] gap-3 rounded-md border bg-card p-5">
         <h3 className="font-heading text-xl font-semibold">Setup dibantu Asisten AI Bisnis</h3>
-        <p>Pilot terbatas untuk satu FAQ dan satu kanal sampai balasan pertama. Konfirmasi dulu dengan tim. Memilih paket sendiri tidak memesan bantuan setup.</p>
+        <p>Pilot untuk maksimal lima pelanggan berbayar. Kami bantu satu tugas di satu kanal sampai balasan pertama. Konfirmasi dulu dengan tim. Memilih paket sendiri tidak memesan bantuan setup.</p>
         <p>Setup {formatIdr(pilot.setupFeeIdr)} sekali + {pilot.planName} {formatIdr(pilot.monthlyPriceIdr)} per 30 hari.</p>
         <p className="font-semibold">Total awal {formatIdr(pilot.setupFeeIdr + pilot.monthlyPriceIdr)}</p>
         <p className="text-muted-foreground">Perpanjangan {formatIdr(pilot.monthlyPriceIdr)} per 30 hari termasuk kredit NibieRouter US${formatUsd(pilot.creditUsd)}. Setelah kredit habis, isi saldo atau gunakan kunci API sendiri.</p>

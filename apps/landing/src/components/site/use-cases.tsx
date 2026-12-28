@@ -23,7 +23,7 @@ export function UseCases() {
           </div>
           <h3 className="font-heading text-[1.125rem] font-semibold">Asisten AI Bisnis (Setup Dibantu)</h3>
           <p className="text-muted-foreground">
-            Kita pilih satu FAQ, atur gaya jawaban, hubungkan satu kanal, lalu uji bersama.
+            Kita pilih satu tugas, atur gaya jawaban, hubungkan satu kanal, lalu uji bersama.
             Kamu memasukkan sendiri kredensialmu. Tanyakan ketersediaan sebelum membayar.
           </p>
           <p>Total awal {formatIdr(ASSISTED_SETUP_PILOT.monthlyPriceIdr + ASSISTED_SETUP_PILOT.setupFeeIdr)}. Selanjutnya hanya biaya paket dan pemakaian AI tambahan.</p>
@@ -42,8 +42,7 @@ export function UseCases() {
           </div>
           <h3 className="font-heading text-[1.125rem] font-semibold">Asisten AI Pribadi 24 Jam</h3>
           <p className="text-muted-foreground">
-            Untuk individu, freelancer, dan developer yang ingin asisten Hermes selalu aktif untuk riset, catatan
-            harian, draf cepat, atau bot Telegram pribadi tanpa mengurus VPS dan Docker.
+            Mulai Rp 10.000 untuk bulan pertama bagi akun yang memenuhi syarat, lalu Rp 25.000 per bulan untuk Hosting. Gunakan kunci API sendiri atau beli kredit AI terpisah.
           </p>
           <div><Button asChild variant="outline"><a href="#paket-berbayar">Pilih paket sendiri</a></Button></div>
         </article>

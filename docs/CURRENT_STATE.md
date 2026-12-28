@@ -4,6 +4,14 @@
 
 The landing and pricing pages separate assisted contact from choosing an existing plan. The setup fee is one-time. No checkout, trial, billing, branding or entitlement changes. Landing tests and the local Playwright T0 suite passed.
 
+## 2026-12-28 · Database on Supabase Micro, shared with Nibie Moment (production, no code)
+
+- **Compute.** The Supabase project moved from Nano to Micro (0.5 to 1 GB memory). The database was offline from 10:19:59 to 10:21:13 UTC. The backend
+  reconnected by itself, and all active instances reported healthy afterwards. No extra cost; Spend Cap stays on.
+- **Shared project.** Nibie Moment now lives in the schema `moment` of the same project, with its own roles. Those cannot read `hermes` or `auth`, and
+  their connections are capped. The Hermes schema, roles and settings are unchanged.
+- **What this means here.** A restart or a compute change affects both products. Count connections of both before raising a pool size (60 in total).
+
 ## 2026-12-28 · An account that already has an agent is sent to its upgrade page (release `release/2026-12-28-account-limit`)
 
 - **Before.** `GET /plans` reported `infrastructure_full` for every plan when the account had reached `MAX_INSTANCES_PER_TENANT`, so the deploy page said

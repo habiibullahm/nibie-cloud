@@ -11,7 +11,7 @@ overrides:
 
 patchedDependencies:
   '@habiibullahm/ui@0.3.0':
-    hash: 5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301
+    hash: ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5
     path: patches/@habiibullahm__ui@0.3.0.patch
 
 importers:
@@ -20,7 +20,7 @@ importers:
     dependencies:
       '@nibie/ui':
         specifier: npm:@habiibullahm/ui@^0.3.0
-        version: '@habiibullahm/ui@0.3.0(patch_hash=5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301)(react@19.3.1)'
+        version: '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -423,6 +423,9 @@ packages:
     engines: {node: '>=22.12'}
     peerDependencies:
       react: '>=19'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3697,8 +3700,8 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.3.0(patch_hash=5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301)(react@19.3.1)':
-    dependencies:
+  '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)':
+    optionalDependencies:
       react: 19.3.1
 
   '@humanfs/core@0.19.2':

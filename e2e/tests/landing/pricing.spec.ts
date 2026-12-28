@@ -23,7 +23,7 @@ test("the pricing page shows the current prices without beta badges", async ({ p
   await expect(page.getByText("tidak termasuk", { exact: true })).toHaveCount(hidePro ? 1 : 2)
 })
 
-// Sign-up is open by default (NEXT_PUBLIC_SIGNUP_OPEN unset): every main button goes to the dashboard registration.
+// Sign-up is open by default (NEXT_PUBLIC_SIGNUP_OPEN unset): self-service buttons still go to registration.
 test("the plan buttons and the main call-to-actions go to the dashboard registration", async ({ page }) => {
   // The free trial buttons depend on the date (apps/landing/src/lib/site.ts, FREE_TRIAL_CLOSES_AT).
   await page.clock.setFixedTime(new Date("2026-12-31T23:00:00+07:00"))
@@ -37,7 +37,14 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
   const ctas = await page.getByRole("link", { name: "Mulai gratis" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
   expect(ctas.length).toBeGreaterThan(0)
   expect(new Set(ctas)).toEqual(new Set(["/dashboard/register"]))
-  await expect(page.locator('a[href*="subject="]')).toHaveCount(0)
+  const pilot = page.getByRole("link", { name: "Tanya setup bisnis" })
+  const href = await pilot.first().getAttribute("href")
+  expect(href).toMatch(/^([/]kontak$|mailto:[^?]+[?]subject=Pilot%20asisten%20AI%20bisnis&body=)/)
+  for (const link of await page.locator('a[href*="subject="]').all()) {
+    await expect(link).toHaveAttribute("href", href!)
+    await expect(link).toHaveAccessibleName(/^Tanya /)
+  }
+  await expect(page.getByRole("link", { name: "Lihat paket pribadi" })).toHaveAttribute("href", "#paket-berbayar")
 })
 
 test("after the free trial deadline the free buttons lead to the paid plans", async ({ page }) => {
