@@ -1,5 +1,7 @@
 # Feature Spec — Nibie Cloud (berdasarkan handoff task list)
 
+> **Superseded (2026-12-29):** This 2026-11-16 snapshot is kept for historical context only. For the active product direction, boundaries with Nibie Console, verified status, and launch baseline, read [CURRENT_STATE.md](CURRENT_STATE.md) and [handoff-console-operations.md](handoff-console-operations.md).
+
 **Bersumber dari:** `docs/prd.md` (PRD v1.0) + `docs/handoff-2026-11-15.md` + `docs/CURRENT_STATE.md`  
 **Update terakhir:** 2026-11-16 — Duitku sandbox berhasil, pindah ke SumoPod KYC.  
 **Legenda:** ✅ selesai / 🟡 sebagian / ❌ belum / 🔄 berubah sejak handoff
