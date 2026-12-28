@@ -239,6 +239,20 @@ describe('BillingTick', () => {
     expect(kinds()).toEqual([]);
   });
 
+  it('reaches every subscription in one run, not only the first 200', async () => {
+    const rows = Array.from({ length: 250 }, () => ({ subscription: randomUUID(), instance: randomUUID() }));
+    await prisma.instance.createMany({
+      data: rows.map((r) => ({ id: r.instance, tenantId: s.other.id, planId: s.plan.id, nodeId: s.node.id, name: r.instance, idempotencyKey: r.instance, image: 'stub', status: 'DELETED' as const })),
+    });
+    await prisma.subscription.createMany({
+      data: rows.map((r) => ({ id: r.subscription, tenantId: s.other.id, planId: s.plan.id, instanceId: r.instance, intendedName: 'x', status: 'ACTIVE' as const })),
+    });
+    await tick.runOnce();
+    // Every one points at a deleted instance, so a run that visits it ends it.
+    expect(await prisma.subscription.count({ where: { tenantId: s.other.id, status: 'ACTIVE' } })).toBe(0);
+    expect((await prisma.subscription.findFirstOrThrow({ where: { tenantId: s.tenant.id } })).status).toBe('ACTIVE');
+  });
+
   it('run() is throttled and never throws', async () => {
     const t = new BillingTick({ prisma, billing: env.billing, commands: env.commands, mailer: env.mailer, logger: env.logger, now: () => env.clock.now, minIntervalMs: 60_000 });
     expect(await t.run()).not.toBeNull();

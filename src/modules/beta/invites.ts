@@ -25,7 +25,7 @@ export function normalizeEmail(email: string): string {
 }
 
 /**
- * Hides most of an address for display: `husniattin@gmail.com` becomes `h*******n@gmail.com`. The domain stays so an admin can
+ * Hides most of an address for display: `customer@example.com` becomes `c******r@example.com`. The domain stays so an admin can
  * tell addresses apart; a one or two character local part is fully starred so nothing leaks from short names.
  */
 export function maskEmail(email: string): string {
