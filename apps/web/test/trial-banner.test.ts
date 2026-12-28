@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { TrialBanner } from "@/components/app/trial-banner"
 import type { Instance, Plan } from "@/lib/api/types"
 import { FixedLang } from "@/lib/i18n"
-import { cheapestPlan, trialInfo } from "@/lib/trial"
+import { cheapestPlan, trialInfo, trialUrgent } from "@/lib/trial"
 import { errorMessage } from "@/hooks/use-hermes"
 import { ApiError } from "@/lib/api/client"
 
@@ -42,6 +42,13 @@ describe("trialInfo", () => {
   it("is ended from the end on", () => {
     expect(trialInfo(instance({ trialEndsAt: iso(-1), trialDataUntil: iso(13) }), NOW)).toMatchObject({ phase: "ended", dataUntil: iso(13) })
     expect(trialInfo(instance({ trialEndsAt: new Date(NOW).toISOString() }), NOW)?.phase).toBe("ended")
+  })
+})
+
+describe("trialUrgent", () => {
+  it("starts three days before the end and stays on after it", () => {
+    const urgent = (days: number) => trialUrgent(trialInfo(instance({ trialEndsAt: iso(days) }), NOW)!)
+    expect([3.1, 3, 0.2, -1].map(urgent)).toEqual([false, true, true, true])
   })
 })
 
