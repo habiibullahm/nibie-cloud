@@ -167,7 +167,7 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
   const t = useT()
   const catalog = useRouterModels(id, true)
   const ai = useAiAccount().data
-  const plans = usePlans()
+  const plans = usePlans(id)
   const wallet = useWallet()
   const [selected, setSelected] = useState(cfg.model ?? "")
   const [saving, setSaving] = useState(false)

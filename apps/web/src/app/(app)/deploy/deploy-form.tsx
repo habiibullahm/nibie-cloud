@@ -15,7 +15,7 @@ import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
 import { WaitlistJoin } from "@/components/app/waitlist-join"
-import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
+import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, useInstances, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
@@ -24,6 +24,7 @@ import { visiblePlans } from "@/lib/plan-visibility"
 import { FREE_TRIAL_DEADLINE } from "@/lib/trial-cutoff"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { AccountLimit } from "./account-limit"
 import { keyForBody, type KeySlot } from "./idempotency-key"
 import { initialPlan } from "./initial-plan"
 import { keepModel } from "./model-choice"
@@ -33,6 +34,7 @@ export function DeployForm() {
   const lang = useLang()
   const router = useRouter()
   const plans = usePlans()
+  const instances = useInstances()
   const regions = useRegions()
   const create = useCreateInstance()
   const checkout = useCheckout()
@@ -68,6 +70,7 @@ export function DeployForm() {
   const fallback = !planId && !search.get("package") && initial?.monthlyPriceIdr != null
   const visible = expanded || fallback || !plan ? availablePlans : [plan]
   const reasons = {
+    account_limit: "Kamu sudah punya agen",
     trial_used: "Uji coba sudah digunakan",
     trial_closed: "Pendaftaran ditutup",
     slots_full: "Slot gratis penuh",
@@ -117,6 +120,15 @@ export function DeployForm() {
         { onSuccess: (instance) => router.push(`/instances/${instance.id}`) }
       ),
     })
+  }
+  // Not while an order is running or just made its instance: the form then still shows the payment or opens that instance.
+  if (!busy && !create.isSuccess && !checkout.isSuccess && plans.data?.some((p) => p.availability === "account_limit")) {
+    return (
+      <div className="grid min-w-0 gap-4">
+        <PageHeader title={t("Deploy a Hermes instance")} className="pb-3" />
+        <AccountLimit instances={instances.data} />
+      </div>
+    )
   }
   return (
     <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
