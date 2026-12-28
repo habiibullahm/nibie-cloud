@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useState } from "react"
 import { Boxes, CircleCheck, Clock, Plus, RefreshCw, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { StatusBadge } from "@/components/app/status-badge"
 import { errorMessage, keys, useApiMode, useInstanceMeta, useInstances, usePlans, useSubscriptions } from "@/hooks/use-hermes"
+import { useReturnedFromPayment } from "@/hooks/use-returned-from-payment"
 import type { BillingSubscription, Instance } from "@/lib/api/types"
 import {
   deployAgainHref,
@@ -31,18 +32,10 @@ import { PayButton } from "@/components/app/pay-button"
 import { useLang } from "@/lib/prefs"
 import { presentStatus } from "@/lib/api/status"
 import { formatPriceIdr, formatRelative, shortId } from "@/lib/format"
+import { trialInfo, trialText, trialUrgent } from "@/lib/trial"
 import { cn } from "@/lib/utils"
 
 const RETURN_POLL_MS = 5 * 60_000
-
-/** True when the payment gateway sent the customer back here (`?payment=<order id>`, see backend returnUrl). */
-function useReturnedFromPayment(): boolean {
-  return useSyncExternalStore(
-    () => () => {},
-    () => new URLSearchParams(window.location.search).has("payment"),
-    () => false
-  )
-}
 
 export function InstancesView() {
   const t = useT()
@@ -253,6 +246,8 @@ function InstanceCard({ instance }: { instance: Instance }) {
   const billedPlanId = subscriptionOfInstance(subs.data, instance.id)?.planId
   const plan = plans.data?.find((p) => p.id === (billedPlanId ?? instance.planId))
   const p = presentStatus(instance.status)
+  // Right after an upgrade is paid the trial end is still set until the instance restarted.
+  const trial = billedPlanId ? null : trialInfo(instance)
   const reason = instance.statusReason ?? (p.tone === "ok" ? null : p.defaultReason)
 
   return (
@@ -275,7 +270,14 @@ function InstanceCard({ instance }: { instance: Instance }) {
         {meta.data && !customer ? ` · ${meta.data.runtime}` : ""}
       </p>
       {/* A backend statusReason is English; only the default reasons have translations. */}
-      {reason ? <p className="text-muted-foreground">{t(reason)}</p> : null}
+      {trial?.phase !== "ended" && reason ? <p className="text-muted-foreground">{t(reason)}</p> : null}
+      {trial ? <p className="text-muted-foreground">{trialText(trial, t, lang)}</p> : null}
+      {trial && trialUrgent(trial) ? (
+        // Above the card's own link, which covers the whole card.
+        <Button asChild size="sm" className="relative z-10 w-fit">
+          <Link href={`/instances/${instance.id}/billing`}>{t("See paid plans")}</Link>
+        </Button>
+      ) : null}
       <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3 text-muted-foreground">
         <span>{t("Created {when}", { when: formatRelative(instance.createdAt, undefined, lang) })}</span>
         <span className="text-foreground underline decoration-input underline-offset-4" aria-hidden="true">
