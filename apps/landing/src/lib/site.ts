@@ -176,9 +176,6 @@ export const LEGAL_LINKS = [
   { href: "/kebijakan-privasi", label: "Kebijakan Privasi" },
 ] as const
 
-export function pilotContactHref(email = contactEmail()): string {
-  if (!email) return "/kontak"
-  const subject = encodeURIComponent("Pilot asisten AI bisnis")
-  const body = encodeURIComponent("Saya ingin dibantu menyiapkan asisten AI. Tugas yang ingin saya coba: ")
-  return `mailto:${email}?subject=${subject}&body=${body}`
-}
+/** Nibie Console assisted AI implementation intake (link contract with habiibullahm/nibie-console#25). */
+export const CONSOLE_URL = "https://console.nibie.app/"
+export const CONSOLE_IMPLEMENTATION_URL = "https://console.nibie.app/#mulai"

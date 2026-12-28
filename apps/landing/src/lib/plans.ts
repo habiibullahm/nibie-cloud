@@ -38,15 +38,6 @@ export const PLANS: readonly Plan[] = [
   { id: "pro-kredit", name: "Pro + Kredit AI", priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20, audience: "kredit" },
 ]
 
-/** Limited pilot offer built on top of existing Hosting + Kredit AI plus a one-time setup fee (not a new recurring plan). */
-export const ASSISTED_SETUP_PILOT = {
-  planId: "hosting-kredit" as const,
-  planName: "Hosting + Kredit AI",
-  monthlyPriceIdr: 50_000,
-  setupFeeIdr: 100_000,
-  creditUsd: 1.5,
-} as const
-
 export const PRO_PLAN_IDS: readonly PlanId[] = ["pro", "pro-kredit"]
 
 /** Plans shown on the public pricing pages. Pro plans are hidden while NEXT_PUBLIC_HIDE_PRO_PLANS=true. */

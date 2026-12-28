@@ -34,17 +34,13 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
   await expect(page.getByRole("link", { name: "Mulai gratis" })).toHaveAttribute("href", "/dashboard/register")
 
   await page.goto("/")
+  await expect(page.getByRole("link", { name: "Buat AI Agent" })).toHaveAttribute("href", "/dashboard/register")
+  await expect(page.getByRole("link", { name: "Butuh bantuan implementasi?" })).toHaveAttribute("href", "https://console.nibie.app/#mulai")
   const ctas = await page.getByRole("link", { name: "Mulai gratis" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
   expect(ctas.length).toBeGreaterThan(0)
   expect(new Set(ctas)).toEqual(new Set(["/dashboard/register"]))
-  const pilot = page.getByRole("link", { name: "Tanya setup bisnis" })
-  const href = await pilot.first().getAttribute("href")
-  expect(href).toMatch(/^([/]kontak$|mailto:[^?]+[?]subject=Pilot%20asisten%20AI%20bisnis&body=)/)
-  for (const link of await page.locator('a[href*="subject="]').all()) {
-    await expect(link).toHaveAttribute("href", href!)
-    await expect(link).toHaveAccessibleName(/^Tanya /)
-  }
-  await expect(page.getByRole("link", { name: "Lihat paket pribadi" })).toHaveAttribute("href", "#paket-berbayar")
+  await expect(page.locator('a[href*="subject="]')).toHaveCount(0)
+  await expect(page.locator('a[href="https://console.nibie.app/#mulai"]').first()).toBeVisible()
 })
 
 test("after the free trial deadline the free buttons lead to the paid plans", async ({ page }) => {

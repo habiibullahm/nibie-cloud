@@ -1,9 +1,5 @@
 # Current State — Hermes Cloud
 
-## 2026-12-29 · Assisted and self-service entry points, #188 (draft)
-
-The landing and pricing pages separate assisted contact from choosing an existing plan. The setup fee is one-time. No checkout, trial, billing, branding or entitlement changes. Landing tests and the local Playwright T0 suite passed.
-
 ## 2026-12-28 · Database on Supabase Micro, shared with Nibie Moment (production, no code)
 
 - **Compute.** The Supabase project moved from Nano to Micro (0.5 to 1 GB memory). The database was offline from 10:19:59 to 10:21:13 UTC. The backend

@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
-import { ASSISTED_SETUP_PILOT as pilot, FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
-import { pilotContactHref, ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
+import { FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
+import { CONSOLE_IMPLEMENTATION_URL, ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
 import { Section } from "./section"
 
 export function Pricing({ headingLevel = "section" }: { headingLevel?: "section" | "page" }) {
@@ -11,14 +11,6 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   const credits = creditAmountsText(plans)
   const body = (
     <>
-      <aside className="mb-6 grid max-w-[840px] gap-3 rounded-md border bg-card p-5">
-        <h3 className="font-heading text-xl font-semibold">Setup dibantu Asisten AI Bisnis</h3>
-        <p>Pilot untuk maksimal lima pelanggan berbayar. Kami bantu satu tugas di satu kanal sampai balasan pertama. Konfirmasi dulu dengan tim. Memilih paket sendiri tidak memesan bantuan setup.</p>
-        <p>Setup {formatIdr(pilot.setupFeeIdr)} sekali + {pilot.planName} {formatIdr(pilot.monthlyPriceIdr)} per 30 hari.</p>
-        <p className="font-semibold">Total awal {formatIdr(pilot.setupFeeIdr + pilot.monthlyPriceIdr)}</p>
-        <p className="text-muted-foreground">Perpanjangan {formatIdr(pilot.monthlyPriceIdr)} per 30 hari termasuk kredit NibieRouter US${formatUsd(pilot.creditUsd)}. Setelah kredit habis, isi saldo atau gunakan kunci API sendiri.</p>
-        <div><Button asChild><a href={pilotContactHref()}>Tanya setup bisnis</a></Button></div>
-      </aside>
       <div className="grid max-w-[840px] gap-4 rounded-md border bg-card p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -64,10 +56,22 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
         pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
       </p>
       <p className="mt-4 max-w-[840px] text-[0.8125rem] text-muted-foreground">
-        Seluruh harga dalam Rupiah (IDR) per bulan.
+        Seluruh harga dalam Rupiah (IDR) per bulan, berlaku untuk individu maupun bisnis tanpa kontrak tahunan.
         {FIRST_MONTH_PLANS.length > 0 ? " Harga bulan pertama berlaku untuk bulan berbayar pertama setiap akun, bulan berikutnya memakai harga biasa." : ""} Lihat <a href="/kebijakan-refund" className="text-foreground underline underline-offset-4">Kebijakan Refund</a> dan{" "}
         <a href="/syarat-layanan" className="text-foreground underline underline-offset-4">Syarat Layanan</a>.
       </p>
+      <aside className="mt-6 grid max-w-[840px] gap-3 rounded-md border bg-card p-5">
+        <h3 className="font-heading text-xl font-semibold">Butuh bantuan implementasi?</h3>
+        <p className="text-muted-foreground">
+          Jasa implementasi dan setup dibantu bersifat opsional dan ditangani terpisah melalui Nibie Console. Biaya
+          implementasi tidak dimasukkan ke checkout hosting Nibie Cloud.
+        </p>
+        <div>
+          <Button asChild variant="outline">
+            <a href={CONSOLE_IMPLEMENTATION_URL}>Buka Nibie Console</a>
+          </Button>
+        </div>
+      </aside>
     </>
   )
   if (headingLevel === "page") return <div>{body}</div>
