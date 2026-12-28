@@ -7,10 +7,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { getSupabase } from "@/lib/auth/supabase"
+import { useT } from "@/lib/i18n"
 
 /** Consumes `#ticket=` from the NibieRouter handoff fragment and signs into Supabase Auth. */
 export function SsoView() {
   const router = useRouter()
+  const t = useT()
   const supabase = getSupabase()
   const [exchangeError, setExchangeError] = useState<string | null>(null)
   const started = useRef(false)
@@ -65,19 +67,19 @@ export function SsoView() {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">{error ? "Sign-in paused" : "Signing you in"}</h1>
+        <h1 className="type-h1">{error ? t("Sign-in paused") : t("Signing you in")}</h1>
         <CardDescription>
-          {error ? "Could not finish the NibieRouter handoff." : "Connecting your NibieRouter account."}
+          {error ? t("Could not finish the NibieRouter handoff.") : t("Connecting your NibieRouter account.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {error ? (
           <>
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{t(error)}</AlertDescription>
             </Alert>
             <Button asChild>
-              <Link href="/sign-in">Go to sign in</Link>
+              <Link href="/sign-in">{t("Go to sign in")}</Link>
             </Button>
           </>
         ) : null}
