@@ -1,5 +1,18 @@
 # Free-to-paid roadmap (2026-12-05)
 
+## Status (2026-12-29): Final product direction & 1 Jan 2027 launch readiness
+
+- **Product boundary:** Nibie Cloud remains an actively maintained managed AI agent hosting SaaS for individuals and businesses (same existing plans, zero new Business SKU). Optional assisted AI implementation services live in Nibie Console (`https://console.nibie.app/`), documented in [handoff-console-operations.md](../../handoff-console-operations.md).
+- **Single benchmark:** Hostinger Managed Hermes (outcome-first clarity, in-dashboard AI credits and BYOK, guided connection setup, without multi-year billing lock-in).
+- **Active release candidates (ahead of 2027-01-01 WIB):**
+  - `#206`: verified order-specific payment return and 320px billing recovery.
+  - `#183`: Cloud positioning ("Asisten AI pribadi yang aktif 24 jam." / "Buat AI Agent") and Console referral CTA (`https://console.nibie.app/#mulai`).
+  - `#207`: agent-first overview (AI model, AI credit balance, allocated resources), EN/ID deploy localization, and retention clarity.
+  - `#186`: free-trial cutoff live (`2027-01-01 00:00 WIB`); post-midnight rejection check remains.
+- **Deferred / frozen out of scope:** `#184` (first-party analytics migration, closed/deferred), standalone CRM, managed n8n, application hosting, WhatsApp integration, custom chat frontend, broad Hermes `v1.0.8` rollout, and VPS/infrastructure expansion (`Rp 0` incremental budget).
+
+---
+
 Index of the upgrade levers from the 2026-12-05 funnel review and the owner decisions the same day. Each code lever
 has its own plan; the owner-only levers have a checklist here or in a private note. Customer data (emails, ids,
 counts) and cost or margin figures stay out of this public repository: they live in the private note

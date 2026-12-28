@@ -1,5 +1,26 @@
 # Current State — Hermes Cloud
 
+## 2026-12-29 · Final product direction & 1 Jan 2027 launch readiness (draft PR stack, not deployed)
+
+- **Baseline.** Remote `main` is `75416f9`. Live production runs `0924d91` (includes `#194` free-trial cutoff, `#195`, `#198`, `#200`, `#201`, and `#203`). Live `/syarat-layanan` section 3a states the `31 Desember 2026 pukul 23.59 WIB` cutoff; `/healthz` returns `200`.
+- **Product boundaries.** Nibie Cloud remains an actively maintained managed AI agent hosting SaaS for individuals and businesses using the existing plans (no new Business recurring SKU). Nibie Console (`https://console.nibie.app/`) owns optional assisted AI implementation services, sales/CRM, and manual setup fees. NibieRouter provides AI model access. AI CRM is an implementation use case delivered through Console, not a standalone Nibie product. See [handoff-console-operations.md](handoff-console-operations.md).
+- **Single benchmark.** Hostinger Managed Hermes (`https://www.hostinger.com/id/managed-hermes-agent`). Focus is monthly QRIS flexibility without multi-year lock-in, outcome-first positioning, clear AI model and credit visibility on Agent Overview, and clean EN/ID self-service setup.
+- **Draft PR stack & recommended release order (none merged or deployed yet; tracking `#208`):**
+  1. `#206` (`892317d`, backend first then `apps/web`) — tenant-scoped order-return verification (`GET /api/v1/payments/:merchantOrderId`, fail-closed on missing/stale/unrelated order) and 320 px suspended billing recovery. No migration.
+  2. Nibie Console release (`habiibullahm/nibie-console#25`) — deploy before Cloud `#183` so `https://console.nibie.app/#mulai` lands on the live intake form.
+  3. `#183` (`ad0d7a0`, `apps/landing`) — Cloud positioning ("Asisten AI pribadi yang aktif 24 jam." / "Buat AI Agent"), tagline ("Kamu istirahat. Hermes tetap bekerja."), and Console referral CTA (`https://console.nibie.app/#mulai`). Setup fees stay out of Cloud checkout.
+  4. `#207` (`0649b74`, `apps/web`) — agent-first overview surfacing AI model, AI credit balance, and allocated resources, EN/ID deploy localization, and retention vs deletion clarity. Conflict-free with `#206`; no backend change or migration.
+  5. This docs PR (`docs/launch-readiness-console-handoff`) — operational handover guide, roadmap update, `feature-spec.md` superseded banner, and this state entry.
+  - `#184` (first-party analytics migration) remains closed and deferred; `#159` is closed.
+- **Verification (local + GitHub CI, synthetic fixtures only):**
+  - Backend: `712/712` unit tests (`#206`) and `459/459` tests across 28 targeted integration suites.
+  - Frontends: `apps/web` `346/346` unit tests (`#207`), `apps/landing` `95/95` unit tests (`#183`), Playwright T0 `58/58` on combined RC.
+  - Real `customer`-mode RC browser QA (`#183 + #206 + #207`): `170/170` responsive checks (`320`–`1440 px`, ID/EN, dark/light), `0` horizontal overflows, `0` serious/critical WCAG 2.1 AA axe violations, `0` page errors; exact paid order return confirmed and unrelated order return failed closed.
+  - GitHub CI: `7/7` green on `#206` (`892317d`), `#183` (`ad0d7a0`), and `#207` (`0649b74`).
+  - Local hardened Hermes `v0.23.1`: boot, unauthenticated `401` / authenticated `200` on `/api/sessions`, and restart readiness passed under the `hardening.ts` baseline.
+- **Honest AI inference boundary.** Container boot, readiness, and non-empty `/api/sessions` do not prove successful LLM inference. Real upstream LLM inference was not run in this Cloud pass and is covered separately on the Console delivery track.
+- **Capacity note.** Production admission remains gated by `NodeScheduler` CPU/RAM/storage budgets and the 2 GiB host RAM safety buffer. Operators run a read-only capacity check before committing multi-customer Console provisioning batches (see [handoff-console-operations.md](handoff-console-operations.md)). Broad Hermes `v1.0.8` rollout remains paused and incremental infrastructure budget stays `Rp 0`.
+
 ## 2026-12-28 · Database on Supabase Micro, shared with Nibie Moment (production, no code)
 
 - **Compute.** The Supabase project moved from Nano to Micro (0.5 to 1 GB memory). The database was offline from 10:19:59 to 10:21:13 UTC. The backend
