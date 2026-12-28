@@ -1,5 +1,25 @@
 # AGENTS.md — Hermes Cloud
 
+## Before every task
+
+Cloud is public. Use an authorized private tracker for sensitive work and keep private references out of
+public artifacts.
+
+1. After reading applicable instructions, read the official product backlog before technical analysis or
+   changes, including skill-driven tasks. Follow any designated local tracker.
+   Default to GitHub Issues. Search open and recently closed issues by goal. Check assignees, active PRs, worktrees
+   and concurrent sessions for overlap.
+2. Reuse the matching item and coordinate with its owner. Check the resolution of closed matches before
+   resuming. For new work, recheck for duplicates and create one item with goal, scope and acceptance
+   criteria before implementation. If tracker access or authorization is missing, stop and report the
+   blocker.
+3. Cite the item at kickoff, in progress updates, commits, PRs and handoff where safe. Update that same
+   item as work proceeds with results, verification evidence (commands and outcomes), blockers and
+   remaining work. Close only after verifying all acceptance criteria and meeting product release and
+   closure rules.
+
+## Repository scope
+
 Managed hosting for Hermes AI agents: one dedicated, isolated container plus one volume per customer.
 Product source of truth: `docs/prd.md`. **Not production-ready** (open gaps: `docs/architecture.md`,
 "Known gaps and deferred security work").
