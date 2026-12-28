@@ -905,4 +905,35 @@ export const ID: Record<string, string> = {
   "SSO ticket already used": "Tiket login sudah dipakai.",
   "Could not issue SSO session link": "Sesi login gagal dibuat. Coba lagi.",
   "This email belongs to another NibieRouter account": "Email ini milik akun NibieRouter lain.",
+  // Overview credit and deploy localization
+  "Billed by your provider": "Ditagih oleh penyedia pilihanmu",
+  "Trial already used": "Uji coba sudah digunakan",
+  "Registration closed": "Pendaftaran ditutup",
+  "Free slots full": "Slot gratis penuh",
+  "Capacity full": "Kapasitas penuh",
+  "Plan not available yet": "Paket belum tersedia",
+  "Could not check yet": "Belum dapat diperiksa",
+  Available: "Tersedia",
+  "At most 63 characters.": "Maksimal 63 karakter.",
+  "Free trial registration is closed": "Pendaftaran uji coba gratis sudah ditutup",
+  "New trials closed {deadline}. Choose a paid plan to create an agent. Existing trials still run for their full 14 days.":
+    "Uji coba baru ditutup {deadline}. Pilih paket berbayar untuk membuat agen. Uji coba yang sudah berjalan tetap penuh 14 hari.",
+  "Starter Free full": "Starter Free penuh",
+  "Hide options": "Tutup pilihan",
+  "Checking…": "Memeriksa…",
+  "Check availability": "Cek ketersediaan",
+  "Availability is unknown. Check again before continuing.": "Ketersediaan belum diketahui. Periksa lagi sebelum melanjutkan.",
+  "Model {name} is set up automatically. Free models have no AI cost. Paid usage is billed separately from hosting.":
+    "Model {name} dipasang otomatis. Model gratis tanpa biaya AI. Pemakaian berbayar terpisah dari hosting.",
+  default: "bawaan",
+  "Models, own API key & specs": "Model, API key sendiri & spesifikasi",
+  "After your agent is active, open Configuration → AI provider to use your own key (BYOK). Charges follow your chosen provider.":
+    "Setelah agen aktif, buka Konfigurasi → AI provider untuk memakai kunci sendiri (BYOK). Biaya mengikuti penyedia pilihanmu.",
+  "Prices are in US$ per one million input and output tokens.": "Harga dalam US$ per satu juta token masukan dan keluaran.",
+  "Loading models…": "Memuat model…",
+  "Model selection is not available yet. Use the default model or try again later.":
+    "Pilihan model belum tersedia. Gunakan model bawaan atau coba lagi nanti.",
+  month: "bulan",
+  "Free for 14 days, once per account. New trials can be started until {deadline}. After that the agent stops. Upgrade within the next 14 days to keep its data before permanent deletion.":
+    "Gratis 14 hari, satu kali per akun. Uji coba baru bisa dimulai sampai {deadline}. Setelah itu agen berhenti. Upgrade dalam 14 hari berikutnya untuk mempertahankan data sebelum dihapus permanen.",
 }

@@ -20,7 +20,7 @@ import { billingNotice, subscriptionOfInstance } from "@/lib/billing"
 import type { Instance } from "@/lib/api/types"
 import { copyWithToast } from "@/lib/copy"
 import { creditOffer } from "@/lib/credit-offer"
-import { formatDateTime, formatRelative } from "@/lib/format"
+import { formatDateTime, formatPriceIdr, formatRelative, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { useInstanceId } from "./instance-frame"
@@ -133,8 +133,10 @@ function HealthRow({ label, state, text }: { label: string; state: Health; text:
 
 function HealthCard({ instance }: { instance: Instance }) {
   const t = useT()
+  const lang = useLang()
   const provider = useProvider(instance.id)
   const telegram = useTelegram(instance.id)
+  const aiAccount = useAiAccount()
   // Provider and Telegram are real in customer mode; only the mock and the dev bridge serve sample health.
   const customer = useApiMode() === "customer"
   // A late-payment notice owns the screen's one primary button ("Renew now"), so secondary actions step back.
@@ -168,6 +170,27 @@ function HealthCard({ instance }: { instance: Instance }) {
       : provider.data.status === "error"
         ? ["fail", "Connection error"]
         : ["warn", "Not tested"]
+  const modelRow: [Health, string] = provider.error
+    ? ["warn", t("Could not check")]
+    : !provider.data
+      ? ["none", t("Loading")]
+      : !provider.data.configured
+        ? ["none", t("Not set up yet")]
+        : ["ok", provider.data.model || t("Default model")]
+  const creditRow: [Health, string] | null =
+    !provider.data?.configured
+      ? null
+      : provider.data.kind === "byok"
+        ? ["none", t("Billed by your provider")]
+        : aiAccount.error
+          ? ["warn", t("Could not check")]
+          : !aiAccount.data
+            ? ["none", t("Loading")]
+            : !aiAccount.data.hasAccount
+              ? ["none", t("Not available")]
+              : aiAccount.data.balanceIdr !== null
+                ? ["ok", formatPriceIdr(aiAccount.data.balanceIdr, lang)]
+                : ["ok", `US$${formatUsdAmount(aiAccount.data.balanceUsd, lang)}`]
   const tg: [Health, string] = telegram.error
     ? ["warn", "Could not check"]
     : !telegram.data
@@ -194,12 +217,19 @@ function HealthCard({ instance }: { instance: Instance }) {
           <HealthRow label="Runtime" state={runtime[0]} text={t(runtime[1])} />
           <HealthRow label="Hermes gateway" state={gateway[0]} text={t(gateway[1])} />
           <HealthRow label={t("AI provider")} state={prov[0]} text={t(prov[1])} />
+          <HealthRow label={t("AI model")} state={modelRow[0]} text={modelRow[1]} />
+          {creditRow ? <HealthRow label={t("AI credit")} state={creditRow[0]} text={creditRow[1]} /> : null}
           <HealthRow label="Telegram" state={tg[0]} text={t(tg[1])} />
         </ul>
         <div className="flex flex-wrap gap-2 pt-4">
           <Button asChild variant={provider.data && !provider.data.configured && !billingLate ? "default" : "outline"} size="sm">
             <Link href={`/instances/${instance.id}/configuration?tab=provider`}>{t("AI provider settings")}</Link>
           </Button>
+          {provider.data?.kind === "nibierouter" ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/billing">{t("AI balance")}</Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" size="sm">
             <Link href={`/instances/${instance.id}/configuration?tab=telegram`}>
               {telegram.data?.configured ? t("Telegram settings") : t("Connect Telegram")}

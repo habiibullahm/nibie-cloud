@@ -14,7 +14,7 @@ import { StatusBadge } from "@/components/app/status-badge"
 import { useApiMode, useInstance, useInstanceMeta, usePlans, useSubscriptions } from "@/hooks/use-hermes"
 import { ApiError } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { formatPriceIdr, shortId } from "@/lib/format"
+import { formatCpu, formatMb, formatPriceIdr, shortId } from "@/lib/format"
 import { subscriptionOfInstance } from "@/lib/billing"
 import { useT, type T } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
@@ -110,7 +110,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
                 <StatusBadge status={instance.status} />
                 <span className="type-mono text-muted-foreground">
                   {shortId(instance.id)}
-                  {plan ? ` · ${plan.name.toLowerCase()}` : ""}
+                  {plan ? ` · ${plan.name.toLowerCase()} · ${formatCpu(plan.cpuMillis)} · RAM ${formatMb(plan.memoryMb)} · ${formatMb(plan.storageMb)}` : ""}
                   {meta.data && !customer ? ` · ${meta.data.regionId} · ${meta.data.runtime}` : ""}
                 </span>
                 {mock ? <PreviewNote what="This instance and its events" reason="mock" /> : null}

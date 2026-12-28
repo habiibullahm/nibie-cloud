@@ -36,10 +36,6 @@
   sign-in pages, and all error messages. Before, Indonesian visitors got the email code step and all errors in English, and English visitors got parts in Indonesian.
 - **How.** The texts go through `useT()` and `i18n-id.ts`. `test/i18n.test.ts` fails when an auth message has no translation. Auth logic is unchanged.
 
-## 2026-12-29 · Agent activation and retention, #205 (draft)
-
-The customer list prioritizes agents over optional setup help. The overview puts access above technical controls. Localized Web and Mobile steps separate sign-in and testing a reply. Retention deadlines no longer imply permanent deletion or an eligible upgrade. No lifecycle, permission or billing policy changes.
-
 ## 2026-12-28 · Trial banner names the first month price (release `release/2026-12-28-4`)
 
 - **What.** The trial banner on the instance page shows the first month price when this account would get it at checkout, as the trial emails and the
