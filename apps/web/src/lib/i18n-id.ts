@@ -505,6 +505,8 @@ export const ID: Record<string, string> = {
   "Your instance is stopped. Its data is kept until {date}, then permanently deleted. Renew to reactivate it.": "Instance kamu dihentikan. Datanya disimpan sampai {date}, lalu dihapus permanen. Perpanjang untuk mengaktifkannya lagi.",
   "Your instance is stopped. Its data is kept for a limited time, then permanently deleted. Renew to reactivate it.": "Instance kamu dihentikan. Datanya disimpan untuk waktu terbatas, lalu dihapus permanen. Perpanjang untuk mengaktifkannya lagi.",
   "Renew now to prevent deletion": "Perpanjang sekarang agar tidak dihapus",
+  "Payment not confirmed": "Pembayaran belum terkonfirmasi",
+  "Check billing before paying again.": "Periksa tagihan sebelum membayar lagi.",
   "Billing details": "Detail tagihan",
   "Access": "Akses",
   "Monitor": "Monitor",

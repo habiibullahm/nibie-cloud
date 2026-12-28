@@ -22,7 +22,6 @@ import {
   evaluateReturn,
   isPendingPurchase,
   isRenewal,
-  newestOrder,
   retryHref,
   payableUrl,
   paymentText,
@@ -140,35 +139,31 @@ describe("purchases and lookup", () => {
 })
 
 describe("evaluateReturn", () => {
-  const pending = (p: BillingPayment | null) => sub({ status: "PENDING_PAYMENT", instanceId: null, latestPayment: p })
-  it("is paid when no purchase is left waiting", () => {
-    expect(evaluateReturn([sub()], NOW)).toBe("paid")
-    expect(evaluateReturn([], NOW)).toBe("paid")
+  const other = payment({ id: "p2", subscriptionId: "s2", expiresAt: new Date(NOW + 2 * HOUR).toISOString() })
+  const rows = [sub({ latestPayment: payment() }), sub({ id: "s2", instanceId: "i2", latestPayment: other })]
+  it("matches the returned invoice regardless of expiry order or unrelated payments", () => {
+    for (const status of ["PAID", "PENDING"] as const) {
+      const list = [sub({ ...rows[1], latestPayment: { ...other, status } }), rows[0]!]
+      expect(evaluateReturn(list, payment(), undefined, NOW)?.state).toBe("waiting")
+      expect(evaluateReturn(list, payment({ status: "PAID" }))?.order.id).toBe("s1")
+    }
   })
-  it("is waiting while the invoice is still payable", () => {
-    expect(evaluateReturn([pending(payment())], NOW)).toBe("waiting")
+  it("does not confirm missing, stale, ambiguous or wrong-instance returns", () => {
+    expect(evaluateReturn([], payment())).toBeNull()
+    expect(evaluateReturn(rows, undefined)).toBeNull()
+    expect(evaluateReturn(rows, payment({ id: "old" }))).toBeNull()
+    expect(evaluateReturn(rows, payment(), "i2")).toBeNull()
+    expect(evaluateReturn([...rows, ...rows], payment())).toBeNull()
   })
-  it("is failed when the invoice failed, expired or is missing", () => {
-    expect(evaluateReturn([pending(payment({ status: "FAILED" }))], NOW)).toBe("failed")
-    expect(evaluateReturn([pending(payment({ status: "EXPIRED" }))], NOW)).toBe("failed")
-    expect(evaluateReturn([pending(payment({ expiresAt: new Date(NOW - 1).toISOString() }))], NOW)).toBe("failed")
-    expect(evaluateReturn([pending(null)], NOW)).toBe("failed")
-  })
-  it("judges the newest invoice, not older abandoned purchases", () => {
-    const old = pending(payment({ status: "EXPIRED", expiresAt: new Date(NOW - 2 * HOUR).toISOString() }))
-    const paid = sub({ latestPayment: payment({ status: "PAID", expiresAt: new Date(NOW + HOUR).toISOString() }) })
-    expect(evaluateReturn([paid, old], NOW)).toBe("paid")
-    expect(evaluateReturn([old, pending(payment())], NOW)).toBe("waiting")
+  it("tracks delayed confirmation and terminal failures", () => {
+    for (const status of ["FAILED", "EXPIRED"] as const)
+      expect(evaluateReturn(rows, payment({ status }), undefined, NOW)?.state).toBe("failed")
+    expect(evaluateReturn(rows, payment(), undefined, NOW + HOUR)?.state).toBe("failed")
+    expect(evaluateReturn(rows, payment({ status: "PAID" }))?.state).toBe("paid")
   })
 })
 
-describe("newestOrder and deployAgainHref", () => {
-  it("picks the subscription with the latest invoice and skips ones without a payment", () => {
-    const old = sub({ id: "old", latestPayment: payment({ expiresAt: new Date(NOW - HOUR).toISOString() }) })
-    const fresh = sub({ id: "fresh", latestPayment: payment({ expiresAt: new Date(NOW + HOUR).toISOString() }) })
-    expect(newestOrder([old, sub({ id: "none", latestPayment: null }), fresh])?.id).toBe("fresh")
-    expect(newestOrder([sub({ latestPayment: null })])).toBeNull()
-  })
+describe("deployAgainHref", () => {
   it("prefills the deploy form with the order's name and plan, encoded", () => {
     expect(deployAgainHref({ name: "my bot & co", planId: "p1" })).toBe("/deploy?name=my+bot+%26+co&plan=p1")
   })

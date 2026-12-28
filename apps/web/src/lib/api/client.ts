@@ -4,6 +4,7 @@ import type {
   Account,
   Backup,
   BackupMetadata,
+  BillingPayment,
   BillingSubscription,
   ByokModel,
   ChangePlanResult,
@@ -61,6 +62,7 @@ export interface InstancesApi {
 
 /** SumoPod billing (backend milestone D). Real in customer mode, in-memory sample data in mock mode. */
 export interface BillingApi {
+  returnedPayment?(order: string): Promise<BillingPayment>
   /** Every subscription of the tenant, including purchases that are still waiting for payment. */
   list(): Promise<BillingSubscription[]>
   /** Starts a purchase; the instance is created by the backend only after the first verified payment. */

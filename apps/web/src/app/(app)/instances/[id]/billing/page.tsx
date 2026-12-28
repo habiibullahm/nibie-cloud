@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -41,7 +41,6 @@ import {
   billingStatusLabel,
   canCancelRenewal,
   canRenew,
-  evaluateReturn,
   firstChargeIdr,
   payableUrl,
   paymentText,
@@ -58,6 +57,10 @@ import { useInstanceId } from "../instance-frame"
 import { UpgradeCard } from "./upgrade-card"
 
 export default function BillingPage() {
+  return <Suspense><BillingContent /></Suspense>
+}
+
+function BillingContent() {
   const t = useT()
   const lang = useLang()
   const id = useInstanceId()
@@ -76,7 +79,7 @@ export default function BillingPage() {
   const confirmAction = useActionConfirmation()
   const setAutoRenew = useSetAutoRenew()
   const mock = useApiMode() === "mock"
-  const returned = useReturnedFromPayment()
+  const returned = useReturnedFromPayment(subs.data, id)
   const [confirmCancel, setConfirmCancel] = useState(false)
 
   if (!subs.data || !plans.data || !instance.data) {
@@ -92,7 +95,14 @@ export default function BillingPage() {
         </Alert>
       )
     }
-    return <FreeUpgrade instance={instance.data} plans={plans.data} pending={pending} returned={returned} />
+    return <>
+      {returned && (!pending || returned.order?.id !== pending.id || returned.state === "failed") && (
+        <Alert role="status"><AlertTitle>{t("Payment not confirmed")}</AlertTitle>
+          <AlertDescription>{t("Check billing before paying again.")}</AlertDescription></Alert>
+      )}
+      <FreeUpgrade instance={instance.data} plans={plans.data} pending={pending}
+        returned={!!pending && returned?.order?.id === pending.id && returned.state === "waiting"} />
+    </>
   }
   const current = plans.data.find((p) => p.id === sub.planId)
   const late = billingNotice(sub) !== null
@@ -110,7 +120,13 @@ export default function BillingPage() {
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
-      {returned && evaluateReturn(subs.data) === "paid" ? (
+      {returned && returned.state !== "paid" && (
+        <Alert role="status">
+          <AlertTitle>{t(returned.state === "waiting" ? "Waiting for your payment" : "Payment not confirmed")}</AlertTitle>
+          <AlertDescription>{t("Check billing before paying again.")}</AlertDescription>
+        </Alert>
+      )}
+      {returned?.state === "paid" && returned.order?.id === sub.id ? (
         <Alert role="status">
           <AlertTitle>{t("Payment received")}</AlertTitle>
           <AlertDescription>{t("Thank you. {name} is on {plan}.", { name: sub.name, plan: sub.planName })}</AlertDescription>

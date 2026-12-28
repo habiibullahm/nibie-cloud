@@ -207,6 +207,10 @@ describe('billing API', () => {
       const alice = await user('alice@example.test');
       const bob = await user('bob@example.test');
       const { subscription, payment } = (await checkout(a, alice)).json();
+      const { merchantOrderId } = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      const url = `/api/v1/payments/${merchantOrderId}`;
+      expect((await a.inject({ method: 'GET', url, headers: alice })).json().payment.id).toBe(payment.id);
+      expect((await a.inject({ method: 'GET', url, headers: bob })).statusCode).toBe(404);
       for (const [method, url] of [
         ['GET', `/api/v1/subscriptions/${subscription.id}`], ['POST', `/api/v1/subscriptions/${subscription.id}/renew`],
         ['POST', `/api/v1/subscriptions/${subscription.id}/cancel`], ['GET', `/api/v1/payments/${payment.id}`],

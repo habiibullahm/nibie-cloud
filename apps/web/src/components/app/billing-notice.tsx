@@ -31,9 +31,9 @@ export function BillingNotice({ instanceId }: { instanceId: string }) {
       <AlertTitle id="billing-notice-title">
         {notice.title}
       </AlertTitle>
-      <AlertDescription>
+      <AlertDescription className="min-w-0 [overflow-wrap:anywhere]">
         <p>{notice.body}</p>
-        <div className="flex flex-wrap items-center gap-3 pt-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3 pt-2">
           <RenewButton sub={sub} label={notice.renewLabel} />
           <Button asChild variant="outline" size="sm">
             <Link href={`/instances/${instanceId}/billing`}>{t("Billing details")}</Link>
@@ -54,7 +54,7 @@ function RenewButton({ sub, label }: { sub: BillingSubscription; label: string }
 
   return (
     <>
-      <Button size="sm" disabled={paying} onClick={() => pay({
+      <Button className="h-auto max-w-full whitespace-normal py-2" size="sm" disabled={paying} onClick={() => pay({
         amountIdr,
         qrisOnly: true,
         purpose: t("Renew {name}", { name: sub.name }),

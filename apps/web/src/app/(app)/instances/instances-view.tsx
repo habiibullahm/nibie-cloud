@@ -18,10 +18,8 @@ import { useReturnedFromPayment } from "@/hooks/use-returned-from-payment"
 import type { BillingSubscription, Instance } from "@/lib/api/types"
 import {
   deployAgainHref,
-  evaluateReturn,
   isPendingPurchase,
   isRenewal,
-  newestOrder,
   payableUrl,
   retryHref,
   subscriptionOfInstance,
@@ -42,19 +40,15 @@ export function InstancesView() {
   const { data, isLoading, error, refetch, isFetching } = useInstances()
   const mock = useApiMode() === "mock"
   const qc = useQueryClient()
-  // Latched: the `?payment=` query is dropped once the outcome is known, but the alert stays for this visit.
-  const returnedNow = useReturnedFromPayment()
-  const [returned, setReturned] = useState(false)
-  if (returnedNow && !returned) setReturned(true)
   const [since] = useState(() => Date.now())
   const [waitingTooLong, setWaitingTooLong] = useState(false)
   const [group, setGroup] = useState<InstanceGroup>("all")
   const [sort, setSort] = useState<InstanceSort>("active")
   const subs = useSubscriptions()
-  const returnState = returned && subs.data ? evaluateReturn(subs.data) : null
-  const newest = subs.data ? newestOrder(subs.data) : null
-  // Poll while the callback is on its way, and after "paid" until the new instance exists.
-  useSubscriptions(returned && !waitingTooLong && !(returnState === "paid" && newest?.instanceId))
+  const result = useReturnedFromPayment(subs.data)
+  const returnState = result?.state
+  const returnedOrder = result?.order ?? null
+  useSubscriptions(!waitingTooLong && returnState === "paid" && !returnedOrder?.instanceId)
   const purchases = subs.data?.filter(isPendingPurchase) ?? []
   const payable = purchases.filter((s) => payableUrl(s.latestPayment) !== null)
   const expired = purchases.filter((s) => payableUrl(s.latestPayment) === null)
@@ -66,17 +60,10 @@ export function InstancesView() {
     return () => clearTimeout(timer)
   }, [returnState, since])
   // Once the purchase is paid the backend creates the instance: pick it up.
-  const newInstanceId = newest?.instanceId
+  const newInstanceId = returnedOrder?.instanceId
   useEffect(() => {
     if (returnState === "paid") void qc.invalidateQueries({ queryKey: keys.instances })
   }, [returnState, newInstanceId, qc])
-  // A final outcome must not come back on reload or from a bookmark.
-  useEffect(() => {
-    if (returnedNow && (returnState === "paid" || returnState === "failed")) {
-      window.history.replaceState(null, "", window.location.pathname)
-    }
-  }, [returnedNow, returnState])
-
   const showInstances = !(data && data.length === 0 && payable.length > 0)
   const shown = data ? arrangeInstances(data, group, sort) : []
 
@@ -101,7 +88,7 @@ export function InstancesView() {
 
       <HermesDocsCta />
 
-      {returnState ? <PaymentReturn state={returnState} timedOut={waitingTooLong} order={newest} /> : null}
+      {returnState ? <PaymentReturn state={returnState} timedOut={waitingTooLong} order={returnedOrder} /> : null}
 
       {payable.length > 0 ? (
         <section className="grid gap-3" aria-labelledby="pending-title">
@@ -293,11 +280,13 @@ function PaymentReturn({
   timedOut,
   order,
 }: {
-  state: "waiting" | "paid" | "failed"
+  state: "waiting" | "paid" | "failed" | "unknown"
   timedOut: boolean
   order: BillingSubscription | null
 }) {
   const t = useT()
+  if (state === "unknown") return <Alert><AlertTitle>{t("Payment not confirmed")}</AlertTitle>
+    <AlertDescription><Link href="/billing">{t("Check billing before paying again.")}</Link></AlertDescription></Alert>
   const renewal = isRenewal(order)
   if (state === "paid") {
     return (
