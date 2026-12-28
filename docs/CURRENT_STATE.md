@@ -1,5 +1,10 @@
 # Current State — Hermes Cloud
 
+## 2026-12-28 · Deploy form starts on a plan that can be bought (release `release/2026-12-28-6`)
+
+- When the free trial cannot start (closed, already used, or full), the form starts on the cheapest paid plan for sale and shows all plans. Before, nothing was
+  selected and the button read "Get Started for Free" but was off. A plan picked on the landing page still wins. Paying still needs the usual confirmation.
+
 ## 2026-12-28 · Trial to paid journey (branch `feat/trial-to-paid-journey`)
 
 - **Instance list.** A trial instance shows when its trial ends, or until when its data is kept. From three days before the end it has a button to the paid plans.

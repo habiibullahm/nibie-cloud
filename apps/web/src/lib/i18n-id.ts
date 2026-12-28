@@ -580,6 +580,7 @@ export const ID: Record<string, string> = {
   "Free trial ends on {date} (less than a day left).": "Uji coba gratis berakhir pada {date} (sisa kurang dari sehari).",
   "Your free trial has ended. The agent is stopped and your data is kept until {date}.": "Uji coba gratis kamu sudah berakhir. Agen dihentikan dan datamu disimpan sampai {date}.",
   "{plan} costs {price} per month.": "{plan} harganya {price} per bulan.",
+  "Choose a plan": "Pilih paket",
   "Keep it running": "Tetap jalankan",
   "Thank you. {name} is on {plan}.": "Terima kasih. {name} sekarang memakai {plan}.",
   "Already paid? You do not need to pay again. The confirmation can take a minute.": "Sudah bayar? Kamu tidak perlu bayar lagi. Konfirmasinya bisa memakan waktu sekitar satu menit.",
