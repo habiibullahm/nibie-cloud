@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
-import { ASSISTED_SETUP_PILOT, FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
-import { betaAccessHref, ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
+import { ASSISTED_SETUP_PILOT as pilot, FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
+import { pilotContactHref, ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
 import { Section } from "./section"
 
 export function Pricing({ headingLevel = "section" }: { headingLevel?: "section" | "page" }) {
@@ -11,6 +11,14 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   const credits = creditAmountsText(plans)
   const body = (
     <>
+      <aside className="mb-6 grid max-w-[840px] gap-3 rounded-md border bg-card p-5">
+        <h3 className="font-heading text-xl font-semibold">Setup dibantu Asisten AI Bisnis</h3>
+        <p>Pilot terbatas untuk satu FAQ dan satu kanal sampai balasan pertama. Konfirmasi dulu dengan tim. Memilih paket sendiri tidak memesan bantuan setup.</p>
+        <p>Setup {formatIdr(pilot.setupFeeIdr)} sekali + {pilot.planName} {formatIdr(pilot.monthlyPriceIdr)} per 30 hari.</p>
+        <p className="font-semibold">Total awal {formatIdr(pilot.setupFeeIdr + pilot.monthlyPriceIdr)}</p>
+        <p className="text-muted-foreground">Perpanjangan {formatIdr(pilot.monthlyPriceIdr)} per 30 hari termasuk kredit NibieRouter US${formatUsd(pilot.creditUsd)}. Setelah kredit habis, isi saldo atau gunakan kunci API sendiri.</p>
+        <div><Button asChild><a href={pilotContactHref()}>Tanya setup bisnis</a></Button></div>
+      </aside>
       <div className="grid max-w-[840px] gap-4 rounded-md border bg-card p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -49,34 +57,6 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           ))}
         </div>
       </div>
-      <article className="mt-6 grid max-w-[840px] gap-4 rounded-md border bg-card p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-        <div className="grid gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">Pilot terbatas</Badge>
-            <h3 className="font-heading text-xl font-bold tracking-tight">Setup dibantu Asisten AI Bisnis</h3>
-          </div>
-          <p className="text-muted-foreground">
-            Berbasis paket {ASSISTED_SETUP_PILOT.planName} ({formatIdr(ASSISTED_SETUP_PILOT.monthlyPriceIdr)}/bulan,
-            termasuk kredit AI ${formatUsd(ASSISTED_SETUP_PILOT.creditUsd)}) ditambah biaya setup awal satu kali{" "}
-            {formatIdr(ASSISTED_SETUP_PILOT.setupFeeIdr)}. Ini bukan paket langganan berulang baru.
-          </p>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            <li>Koneksi bot Telegram atau Webapp</li>
-            <li>Pengaturan persona dan instruksi agent</li>
-            <li>1 dokumen FAQ atau rutinitas harian</li>
-            <li>Uji pesan pertama sampai berjalan</li>
-          </ul>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            Kanal yang didukung: Webapp, Hermes Mobile, dan Telegram (belum termasuk WhatsApp dan integrasi kustom).
-            Kuota pilot terbatas mengikuti kapasitas tim.
-          </p>
-        </div>
-        <div className="grid gap-2 md:justify-items-end">
-          <Button asChild variant="outline">
-            <a href={betaAccessHref("Pilot Setup Dibantu Asisten AI Bisnis")}>Tanya pilot setup dibantu</a>
-          </Button>
-        </div>
-      </article>
       <p role="note" className="mt-4 max-w-[840px] rounded-md border border-input bg-elevated p-4 text-muted-foreground">
         <strong className="font-normal text-foreground">Soal pemakaian AI. </strong>
         {credits ? <>Kredit {credits} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. </> : null}
@@ -113,7 +93,6 @@ function PlanCard({ plan }: { plan: Plan }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="type-label text-muted-foreground">{plan.name}</h3>
         <div className="flex flex-wrap items-center gap-2">
-          {plan.id === "hosting-kredit" ? <Badge variant="outline">Disarankan untuk mulai</Badge> : null}
           <Badge variant="outline">{plan.audience === "byok" ? "Untuk kunci API sendiri" : "Termasuk kredit AI"}</Badge>
         </div>
       </div>

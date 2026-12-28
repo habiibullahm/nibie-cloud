@@ -44,9 +44,4 @@ describe("first month price on plan cards", () => {
     expect(firstMonthText(plan({ firstMonthPriceIdr: null }), en, "en")).toBeNull()
     expect(firstMonthText(plan({ monthlyPriceIdr: null }), en, "en")).toBeNull()
   })
-
-  it("translates the BYOK audience hint in Indonesian", () => {
-    expect(en("Best when you use your own AI provider key.")).toBe("Best when you use your own AI provider key.")
-    expect(id("Best when you use your own AI provider key.")).toBe("Cocok bila memakai API key provider sendiri.")
-  })
 })

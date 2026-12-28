@@ -1,10 +1,41 @@
 # Current State — Hermes Cloud
 
-## 2026-12-27 · Landing repositioning and assisted-setup pilot copy (branch `feat/month3-landing-repositioning`, stacked on #181, not merged, not deployed)
+## 2026-12-29 · Assisted and self-service entry points, #188 (draft)
 
-- **Scope.** Repositions `apps/landing` toward ready-to-use Business and Personal AI Assistants on the existing Hermes stack, adds a two-card `UseCases` section, applies Pricing Ladder Option C labels (BYOK vs included AI credit) on landing and dashboard plan cards (`upgrade-card.tsx`, `deploy-form.tsx`, `i18n-id.ts`), and adds a limited assisted-setup pilot block built on existing `Hosting + Kredit AI` (Rp 50.000/month) plus a one-time Rp 100.000 setup fee. No new recurring plan or DB pricing change.
-- **Preserves #181 & claims.** Stacked on `feat/free-trial-cutoff` (`307bd54`); keeps the 31 Dec 2026 23:59 WIB cutoff and existing 14-day trial entitlements unchanged. Keeps verified `cloud.json` claim phrases intact (`always-on`, `isolated`, `access`, `ai-path`, `price-hosting`, `spec-hosting`; `free` text follows #181's deadline wording). No em/en dashes in updated landing copy.
-- **Reconciliation.** Does not touch `auth-card.tsx` (PR #182) or `fix/billing-and-sso-replay`. Supersedes PR #159.
+The landing and pricing pages separate assisted contact from choosing an existing plan. The setup fee is one-time. No checkout, trial, billing, branding or entitlement changes. Landing tests and the local Playwright T0 suite passed.
+
+## 2026-12-28 · An account that already has an agent is sent to its upgrade page (release `release/2026-12-28-account-limit`)
+
+- **Before.** `GET /plans` reported `infrastructure_full` for every plan when the account had reached `MAX_INSTANCES_PER_TENANT`, so the deploy page said
+  "Kapasitas penuh" while the upgrade on the billing page was open.
+- **Now.** It reports `account_limit`, and the deploy page shows "Kamu sudah punya agen" with a button to the upgrade page of that agent. The paid plan offer
+  below the locked models on the Configuration page is judged for that agent, so it shows again. Limits, stock, prices and checkout are unchanged.
+
+## 2026-12-28 · Deploy form starts on a plan that can be bought (release `release/2026-12-28-6`)
+
+- When the free trial cannot start (closed, already used, or full), the form starts on the cheapest paid plan for sale and shows all plans. Before, nothing was
+  selected and the button read "Get Started for Free" but was off. A plan picked on the landing page still wins. Paying still needs the usual confirmation.
+
+## 2026-12-28 · Trial to paid journey (branch `feat/trial-to-paid-journey`)
+
+- **Instance list.** A trial instance shows when its trial ends, or until when its data is kept. From three days before the end it has a button to the paid plans.
+- **Trial banner.** The button is the primary one from three days before the end.
+- **Upgrade page.** It shows the trial date, says that the 30 days start at payment and that left trial days are not added, and tells "server full" and
+  "sold out" apart. After the payment page it confirms the paid plan, or says not to pay again while the confirmation is on its way.
+- **Overview.** The status card no longer says "stopped by you, start it again" for an ended trial. The status, health and activity cards are in Indonesian too
+  (event messages come from the server and stay English).
+- Frontend only. Prices, stock, periods and checkout are unchanged.
+
+## 2026-12-28 · Sign-in and sign-up pages in one language (release `release/2026-12-28-4`)
+
+- **What.** Every text on the auth pages follows the viewer's language: consent line, Google button, email code step, set-password, link and NibieRouter
+  sign-in pages, and all error messages. Before, Indonesian visitors got the email code step and all errors in English, and English visitors got parts in Indonesian.
+- **How.** The texts go through `useT()` and `i18n-id.ts`. `test/i18n.test.ts` fails when an auth message has no translation. Auth logic is unchanged.
+
+## 2026-12-28 · Trial banner names the first month price (release `release/2026-12-28-4`)
+
+- **What.** The trial banner on the instance page shows the first month price when this account would get it at checkout, as the trial emails and the
+  billing page already do. Before, it named only the monthly price.
 
 ## 2026-12-26 · New free trials close after 31 December 2026 (branch `feat/free-trial-cutoff`, not merged, not deployed)
 
@@ -17,6 +48,29 @@
 - **Landing, dashboard, docs.** The date and the paid plans are stated everywhere a trial is offered. The pages are static: the text stays true after the
   deadline and the buttons and notice switch in the browser. The terms gained one rule under 3a.
 - **Deploy order.** Backend first, then the frontends. No migration.
+
+## 2026-12-28 · Two-panel sign-in and registration layout (branch `feat/auth-two-panel`, not merged, not deployed)
+
+- **What.** Added `apps/web/src/app/(auth)/auth-shell.tsx` and wrapped `apps/web/src/app/(auth)/layout.tsx` so `/sign-in` and `/register` render a two-panel split from `860px` up: a fixed dark-neutral brand panel on the left (using the approved `Brand` lockup, `#4ca5de` Cloud accent rule, factual container/channel/model points in ID and EN, and a link back to `cloud.nibie.app`) and the existing auth card with `PreferenceToggles` on the right. Below `860px`, a compact dark banner stacks above the form. Other auth routes (`/set-password`, `/auth/callback`, `/auth/confirm`, `/auth/nibie-sso`) keep the centered single-column shell. Auth forms and logic are unchanged.
+
+## 2026-12-27 · Nibie Brand System v2 (branch `feat/brand-system-v2`, not merged, not deployed)
+
+- **What.** Adopted the approved Nibie Cloud Updraft mark and joined two-color `NibieCloud` wordmark (`Nibie` neutral, `Cloud` identity blue `#4CA5DE` dark / `#19679B` light; Bricolage Grotesque 600) across `apps/landing`, `apps/web`, and `apps/docs`. Primary buttons stay terracotta (`#AD5B3C`).
+- **Landing (`apps/landing`).** Bumped `@nibie/ui` to `0.3.0`, refreshed `pnpm-lock.yaml`, and updated the pnpm patch to `@habiibullahm/ui@0.3.0` so the shared Products panel continues hiding the `"Beta"` badge. Moved the header `Masuk` button into the mobile menu sheet below 640px to eliminate the pre-existing 320px header overflow. Updated `public/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, `public/og-image.png`, and staged `public/brand/cloud-mark.png` (96x96 PNG) for the future email header swap.
+- **Dashboard (`apps/web`).** Replaced `<img>` and the light-mode ink-tile workaround in `src/components/app/brand.tsx` with an inline theme-adaptive SVG and `--hc-identity-cloud` token (`#4ca5de` dark, `#19679b` light). Updated `public/brand/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, and `public/og-image.png`.
+- **Docs (`apps/docs`).** Updated `src/lib/layout.shared.tsx`, `src/app/global.css`, `src/assets/mark-paper.svg`, `src/app/{icon.svg,favicon.ico,icon.png,apple-icon.png}`, and `public/og-image.png`.
+- **Two-step email safety.** `src/modules/billing/email-templates.ts` still points at `https://nibie.app/brand/nibie-mark.png` so transactional emails never show a broken image. After deploying `apps/landing/public/brand/cloud-mark.png` and confirming HTTP 200 `image/png`, swap that single URL to `https://cloud.nibie.app/brand/cloud-mark.png` in a follow-up PR.
+- **Status.** Locked to published `@habiibullahm/ui@0.3.0`; not merged, not deployed.
+- **Billing email follow-up (`fix/cloud-email-brand-mark`, pending approval).** After `https://cloud.nibie.app/brand/cloud-mark.png` went live (HTTP 200 `image/png`), updated `src/modules/billing/email-templates.ts` header to use `cloud-mark.png` (`28x28`) and the `NibieCloud` wordmark (`#4ca5de` suffix), keeping the footer and text copy as `Nibie Cloud`.
+
+## 2026-12-27 · Billing and sign-in corrections (branch `fix/billing-and-sso-replay`, not merged, not deployed)
+
+- **Billing tick.** Each run now goes through every active, grace and suspended subscription in pages. Before, only the 200 oldest were read.
+- **Plan change paid too late.** When the new plan can no longer be applied, the invoice says wallet top-up, because that is where the money went.
+- **Trial emails.** They name the first-month price when the customer would still get it at checkout, otherwise the monthly price.
+- **Sign-in with NibieRouter.** A ticket issued in the same second as the last one used is refused.
+- **Docs.** The billing guide describes plan change, which is already in the dashboard. No migration, no new setting.
+- **Not verified.** A deployed instance or a real payment.
 
 ## 2026-12-25 · Security Center and limits on admin keys (branch `fix/security-remediation`, not merged, not deployed)
 

@@ -206,14 +206,29 @@ describe('cheapestOffer', () => {
   it('is the cheapest active priced plan that is not sold out, read from the database', async () => {
     const mk = (slug: string, price: number | null, extra: object = {}) =>
       prisma.plan.create({ data: { slug, name: slug, cpuMillis: 500, memoryMb: 256, pids: 128, storageMb: 1024, monthlyPriceIdr: price, ...extra } });
-    expect(await cheapestOffer(prisma, START)).toBeNull();
+    expect(await cheapestOffer(prisma, START, randomUUID())).toBeNull();
     await mk('free', null);
     await mk('retired', 10_000, { active: false });
     await mk('mid', 60_000);
-    expect(await cheapestOffer(prisma, START)).toEqual({ planName: 'mid', firstIdr: 60_000, monthlyIdr: 60_000 });
+    expect(await cheapestOffer(prisma, START, randomUUID())).toEqual({ planName: 'mid', firstIdr: 60_000, monthlyIdr: 60_000 });
     await mk('sold-out', 20_000, { stockLimit: 0 });
-    expect(await cheapestOffer(prisma, START)).toMatchObject({ planName: 'mid' });
+    expect(await cheapestOffer(prisma, START, randomUUID())).toMatchObject({ planName: 'mid' });
     await mk('cheap', 30_000, { stockLimit: 1 });
-    expect(await cheapestOffer(prisma, START)).toMatchObject({ planName: 'cheap', monthlyIdr: 30_000 });
+    expect(await cheapestOffer(prisma, START, randomUUID())).toMatchObject({ planName: 'cheap', monthlyIdr: 30_000 });
+  });
+
+  it('names the first-month price only to a tenant who still gets it', async () => {
+    const seeded = await seedBilling(prisma);
+    await prisma.plan.updateMany({ data: { active: false } });
+    const plan = await prisma.plan.create({ data: {
+      slug: 'promo', name: 'promo', cpuMillis: 500, memoryMb: 256, pids: 128, storageMb: 1024, monthlyPriceIdr: 30_000, firstMonthPriceIdr: 10_000,
+    } });
+    const tenantId = seeded.tenant.id;
+    expect(await cheapestOffer(prisma, START, tenantId)).toEqual({ planName: 'promo', firstIdr: 10_000, monthlyIdr: 30_000 });
+    await prisma.subscription.create({ data: {
+      tenantId, planId: plan.id, intendedName: 'paid', status: 'ENDED',
+      payments: { create: { merchantOrderId: randomUUID(), amountIdr: 30_000, purpose: 'NEW', status: 'PAID', expiresAt: START, paidAt: START } },
+    } });
+    expect(await cheapestOffer(prisma, START, tenantId)).toEqual({ planName: 'promo', firstIdr: 30_000, monthlyIdr: 30_000 });
   });
 });

@@ -258,7 +258,7 @@ export async function exchangeCloudSsoTicket(params: {
   }
   // The in-memory guard covers one isolate only. The account remembers its newest ticket for all of them.
   const last = meta.router_sso as { jti?: string; iat?: number } | undefined
-  if (last && (last.jti === claims.jti || (last.iat ?? 0) > claims.iat)) {
+  if (last && (last.jti === claims.jti || (last.iat ?? 0) >= claims.iat)) {
     return { ok: false, status: 409, code: "replay_detected", message: "SSO ticket already used" }
   }
 

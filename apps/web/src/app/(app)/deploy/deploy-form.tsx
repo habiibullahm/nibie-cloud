@@ -15,7 +15,7 @@ import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
 import { WaitlistJoin } from "@/components/app/waitlist-join"
-import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
+import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, useInstances, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
 import type { CheckoutResult } from "@/lib/api"
 import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
 import { cn } from "@/lib/utils"
@@ -24,7 +24,9 @@ import { visiblePlans } from "@/lib/plan-visibility"
 import { FREE_TRIAL_DEADLINE } from "@/lib/trial-cutoff"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { AccountLimit } from "./account-limit"
 import { keyForBody, type KeySlot } from "./idempotency-key"
+import { initialPlan } from "./initial-plan"
 import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
 export function DeployForm() {
@@ -32,6 +34,7 @@ export function DeployForm() {
   const lang = useLang()
   const router = useRouter()
   const plans = usePlans()
+  const instances = useInstances()
   const regions = useRegions()
   const create = useCreateInstance()
   const checkout = useCheckout()
@@ -60,12 +63,14 @@ export function DeployForm() {
   const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
   const freeClosed = freePlan?.availability === "trial_closed"
   const [expanded, setExpanded] = useState(false)
-  const preferred = search.get("package")
-  const initial = availablePlans.find(p => p.name === preferred) ?? availablePlans.find(p => p.monthlyPriceIdr === null) ?? openPlans[0]
+  const initial = initialPlan(availablePlans, search.get("package"))
   const selected = availablePlans.find(p => p.id === (planId || initial?.id))
   const plan = selected?.available && !plans.isError ? selected : undefined
-  const visible = expanded || !plan ? availablePlans : [plan]
+  // A paid start nobody picked: keep the other plans in sight.
+  const fallback = !planId && !search.get("package") && initial?.monthlyPriceIdr != null
+  const visible = expanded || fallback || !plan ? availablePlans : [plan]
   const reasons = {
+    account_limit: "Kamu sudah punya agen",
     trial_used: "Uji coba sudah digunakan",
     trial_closed: "Pendaftaran ditutup",
     slots_full: "Slot gratis penuh",
@@ -115,6 +120,15 @@ export function DeployForm() {
         { onSuccess: (instance) => router.push(`/instances/${instance.id}`) }
       ),
     })
+  }
+  // Not while an order is running or just made its instance: the form then still shows the payment or opens that instance.
+  if (!busy && !create.isSuccess && !checkout.isSuccess && plans.data?.some((p) => p.availability === "account_limit")) {
+    return (
+      <div className="grid min-w-0 gap-4">
+        <PageHeader title={t("Deploy a Hermes instance")} className="pb-3" />
+        <AccountLimit instances={instances.data} />
+      </div>
+    )
   }
   return (
     <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
@@ -224,16 +238,12 @@ export function DeployForm() {
                       <span className="text-muted-foreground">
                         {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
                       </span>
-                    ) : p.monthlyPriceIdr !== null ? (
-                      <span className="text-muted-foreground">
-                        {t("Best when you use your own AI provider key.")}
-                      </span>
                     ) : null}
                   </OptionCard>
                 ))}
               </RadioGroup>
               <div className="flex flex-wrap gap-2">
-                {plan && <Button type="button" variant="outline" size="sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? "Tutup pilihan" : "Ganti paket"}</Button>}
+                {plan && !fallback && <Button type="button" variant="outline" size="sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? "Tutup pilihan" : "Ganti paket"}</Button>}
                 <Button type="button" variant="ghost" size="sm" disabled={plans.isFetching} onClick={() => void plans.refetch()}>{plans.isFetching ? "Memeriksa…" : "Cek ketersediaan"}</Button>
               </div>
               {plans.isError && <p role="alert">Ketersediaan belum diketahui. Periksa lagi sebelum melanjutkan.</p>}
@@ -306,8 +316,8 @@ export function DeployForm() {
                 : t("Deploying…")
               : priced
                 ? t("Pay {amount} and deploy", { amount: formatPriceIdr(plan ? firstChargeIdr(plan) : null, lang) })
-                : freeClosed && !plan
-                  ? "Pilih paket"
+                : !plan
+                  ? t("Choose a plan")
                   : t("Get Started for Free")}
           </Button>
         </aside>

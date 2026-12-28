@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/co
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { validateNewPassword } from "@/lib/auth/password"
+import { authErrorMessage } from "@/lib/auth/signup"
 import { getSupabase } from "@/lib/auth/supabase"
 import { useT } from "@/lib/i18n"
 
@@ -35,6 +36,7 @@ export function SetPasswordForm() {
     const { error: e2 } = await supabase.auth.updateUser({ password })
     setBusy(false)
     if (e2) {
+      if (e2.code === "weak_password") return setError(authErrorMessage(e2, "sign-up"))
       return setError(
         fromAccount
           ? "Could not save the password. Try again, or sign out and sign in again first."
@@ -47,8 +49,8 @@ export function SetPasswordForm() {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">Set your password</h1>
-        <CardDescription>Choose a password for your account.</CardDescription>
+        <h1 className="type-h1">{t("Set your password")}</h1>
+        <CardDescription>{t("Choose a password for your account.")}</CardDescription>
       </CardHeader>
       <form onSubmit={(e) => {
         e.preventDefault()
@@ -65,26 +67,26 @@ export function SetPasswordForm() {
       }}>
         <CardContent className="grid gap-4">
           <div className="grid gap-2">
-            <Label htmlFor="new-password">New password</Label>
+            <Label htmlFor="new-password">{t("New password")}</Label>
             <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="confirm-password">Repeat password</Label>
+            <Label htmlFor="confirm-password">{t("Repeat password")}</Label>
             <Input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </div>
           {error ? (
             <Alert variant="destructive" role="alert">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{t(error)}</AlertDescription>
             </Alert>
           ) : null}
         </CardContent>
         <CardFooter className="mt-4 flex-col items-stretch gap-3">
           <Button type="submit" disabled={busy}>
-            Save password
+            {t("Save password")}
           </Button>
           {fromAccount ? (
             <Button asChild variant="ghost">
-              <Link href="/account">Back to account</Link>
+              <Link href="/account">{t("Back to account")}</Link>
             </Button>
           ) : null}
         </CardFooter>

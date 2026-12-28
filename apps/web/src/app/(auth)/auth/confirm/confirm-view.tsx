@@ -8,10 +8,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { destinationFor, parseConfirmParams } from "@/lib/auth/confirm"
 import { getSupabase } from "@/lib/auth/supabase"
+import { useT } from "@/lib/i18n"
 
 /** Landing page for the links in Supabase auth emails: verifies the token, then continues. */
 export function ConfirmView() {
   const router = useRouter()
+  const t = useT()
   const search = useSearchParams()
   const params = parseConfirmParams(search)
   const supabase = getSupabase()
@@ -37,17 +39,17 @@ export function ConfirmView() {
   return (
     <Card>
       <CardHeader>
-        <h1 className="type-h1">{error ? "Link not accepted" : "Confirming your email"}</h1>
-        <CardDescription>{error ? "We could not finish this step." : "One moment."}</CardDescription>
+        <h1 className="type-h1">{error ? t("Link not accepted") : t("Confirming your email")}</h1>
+        <CardDescription>{error ? t("We could not finish this step.") : t("One moment.")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {error ? (
           <>
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>{t(error)}</AlertDescription>
             </Alert>
             <Button asChild>
-              <Link href="/sign-in">Go to sign in</Link>
+              <Link href="/sign-in">{t("Go to sign in")}</Link>
             </Button>
           </>
         ) : null}

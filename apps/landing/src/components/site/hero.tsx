@@ -1,16 +1,8 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { FreeTierBadge, FreeTierCta } from "@/components/site/free-tier-cta"
-import { ctaHref, freeTrialDays, signupOpen, SITE } from "@/lib/site"
+import { pilotContactHref } from "@/lib/site"
 
-/** `trialDays` is the free trial length from the build variable; 0 leaves the badge and the buttons as they were. */
-export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
-  const open = signupOpen()
-  const docsButton = (
-    <Button asChild variant="outline">
-      <a href={SITE.docsUrl}>Baca dokumentasi</a>
-    </Button>
-  )
+export function Hero() {
   return (
     <section className="relative overflow-hidden">
       <div aria-hidden className="hero-grid-bg pointer-events-none absolute inset-x-0 top-0 h-[760px]" />
@@ -18,27 +10,17 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
         <div className="min-w-0">
           <Badge className="hc-rise">
             <span aria-hidden className="size-1.5 rounded-full bg-foreground" />
-            <FreeTierBadge trialDays={trialDays} />
+            Pilot bisnis terbatas
           </Badge>
-          <h1 className="type-display hc-rise hc-rise-1 mt-4">Asisten AI bisnis dan pribadi: Agent <span className="whitespace-nowrap">Hermes-mu</span> aktif 24 jam, tanpa kamu mengurus server.</h1>
+          <h1 className="type-display hc-rise hc-rise-1 mt-4">Asisten AI untuk bisnis yang tetap bekerja saat kamu istirahat</h1>
           <p className="type-lead hc-rise hc-rise-2 mt-6 max-w-[52ch] text-muted-foreground">
-            {SITE.name} menjalankan satu container terisolasi dan satu volume penyimpanan khusus untuk setiap
-            pelanggan. Kamu tinggal deploy, buka Hermes di Webapp atau aplikasi resmi Hermes Mobile, dan pakai. Telegram
-            tetap tersedia sebagai integrasi opsional. Tersedia juga pilot terbatas setup dibantu untuk asisten AI bisnis
-            di Telegram dan Webapp. Tanpa VPS, tanpa Docker, tanpa perawatan.
+            Siapkan draf jawaban dari FAQ usahamu. Kami bantu mengatur Hermes sampai kamu menerima balasan pertama di Webapp atau Telegram.
           </p>
-          <div className="hc-rise hc-rise-3 mt-8 flex flex-wrap gap-3">
-            {open ? (
-              <FreeTierCta availableLabel="Mulai gratis">{docsButton}</FreeTierCta>
-            ) : (
-              <>
-                <Button asChild>
-                  <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
-                </Button>
-                {docsButton}
-              </>
-            )}
+          <div className="hc-rise hc-rise-3 mt-6 flex flex-wrap gap-3">
+            <Button asChild><a href={pilotContactHref()}>Tanya setup bisnis</a></Button>
+            <Button asChild variant="outline"><a href="#paket-berbayar">Lihat paket pribadi</a></Button>
           </div>
+          <p className="mt-4 text-sm text-muted-foreground">Setup Rp 100.000 sekali. Hosting + Kredit AI Rp 50.000 per 30 hari.</p>
           <ul className="hc-rise hc-rise-4 mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
             <li>1 container per pelanggan</li>
             <li>Webapp + Hermes Mobile</li>

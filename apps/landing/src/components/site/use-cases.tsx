@@ -2,7 +2,7 @@ import { Briefcase, UserRound } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ASSISTED_SETUP_PILOT, formatIdr } from "@/lib/plans"
-import { betaAccessHref } from "@/lib/site"
+import { pilotContactHref } from "@/lib/site"
 import { Section } from "./section"
 
 export function UseCases() {
@@ -23,15 +23,13 @@ export function UseCases() {
           </div>
           <h3 className="font-heading text-[1.125rem] font-semibold">Asisten AI Bisnis (Setup Dibantu)</h3>
           <p className="text-muted-foreground">
-            Untuk tim kecil dan usaha yang butuh asisten FAQ, pencarian SOP internal, atau rekap harian di Telegram dan
-            Webapp. Dibantu setup awal lewat paket {ASSISTED_SETUP_PILOT.planName}{" "}
-            {formatIdr(ASSISTED_SETUP_PILOT.monthlyPriceIdr)}/bulan ditambah biaya setup satu kali{" "}
-            {formatIdr(ASSISTED_SETUP_PILOT.setupFeeIdr)}. Kanal saat ini: Webapp, Hermes Mobile, dan Telegram (belum
-            termasuk WhatsApp).
+            Kita pilih satu FAQ, atur gaya jawaban, hubungkan satu kanal, lalu uji bersama.
+            Kamu memasukkan sendiri kredensialmu. Tanyakan ketersediaan sebelum membayar.
           </p>
-          <div className="pt-1">
+          <p>Total awal {formatIdr(ASSISTED_SETUP_PILOT.monthlyPriceIdr + ASSISTED_SETUP_PILOT.setupFeeIdr)}. Selanjutnya hanya biaya paket dan pemakaian AI tambahan.</p>
+          <div>
             <Button asChild variant="outline" size="sm">
-              <a href={betaAccessHref("Pilot Setup Dibantu Asisten AI Bisnis")}>Tanya pilot setup dibantu</a>
+              <a href={pilotContactHref()}>Tanya pilot setup dibantu</a>
             </Button>
           </div>
         </article>
@@ -47,6 +45,7 @@ export function UseCases() {
             Untuk individu, freelancer, dan developer yang ingin asisten Hermes selalu aktif untuk riset, catatan
             harian, draf cepat, atau bot Telegram pribadi tanpa mengurus VPS dan Docker.
           </p>
+          <div><Button asChild variant="outline"><a href="#paket-berbayar">Pilih paket sendiri</a></Button></div>
         </article>
       </div>
     </Section>

@@ -34,12 +34,14 @@ import {
   useUpgrade,
   useWallet,
 } from "@/hooks/use-hermes"
-import type { BillingSubscription, Plan } from "@/lib/api"
+import { useReturnedFromPayment } from "@/hooks/use-returned-from-payment"
+import type { BillingSubscription, Instance, Plan } from "@/lib/api"
 import {
   billingNotice,
   billingStatusLabel,
   canCancelRenewal,
   canRenew,
+  evaluateReturn,
   firstChargeIdr,
   payableUrl,
   paymentText,
@@ -50,6 +52,7 @@ import { formatDate, formatDateTime, formatPriceIdr, formatUsdAmount } from "@/l
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { creditValueIdr } from "@/lib/credit-value"
+import { trialInfo, trialText } from "@/lib/trial"
 import { upsellPlan } from "@/lib/upsell-plan"
 import { useInstanceId } from "../instance-frame"
 import { UpgradeCard } from "./upgrade-card"
@@ -73,6 +76,7 @@ export default function BillingPage() {
   const confirmAction = useActionConfirmation()
   const setAutoRenew = useSetAutoRenew()
   const mock = useApiMode() === "mock"
+  const returned = useReturnedFromPayment()
   const [confirmCancel, setConfirmCancel] = useState(false)
 
   if (!subs.data || !plans.data || !instance.data) {
@@ -88,7 +92,7 @@ export default function BillingPage() {
         </Alert>
       )
     }
-    return <FreeUpgrade instanceId={id} plans={plans.data} pending={pending} />
+    return <FreeUpgrade instance={instance.data} plans={plans.data} pending={pending} returned={returned} />
   }
   const current = plans.data.find((p) => p.id === sub.planId)
   const late = billingNotice(sub) !== null
@@ -106,6 +110,12 @@ export default function BillingPage() {
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
+      {returned && evaluateReturn(subs.data) === "paid" ? (
+        <Alert role="status">
+          <AlertTitle>{t("Payment received")}</AlertTitle>
+          <AlertDescription>{t("Thank you. {name} is on {plan}.", { name: sub.name, plan: sub.planName })}</AlertDescription>
+        </Alert>
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>{t("Subscription")}</CardTitle>
@@ -212,8 +222,22 @@ export default function BillingPage() {
  * A free instance moves to a paid plan with one payment and keeps everything it has (agent, memory, Telegram). The
  * backend changes the plan once the payment is verified; until then this page polls and shows the open invoice.
  */
-function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans: Plan[]; pending: BillingSubscription | null }) {
+function FreeUpgrade({
+  instance,
+  plans,
+  pending,
+  returned,
+}: {
+  instance: Instance
+  plans: Plan[]
+  pending: BillingSubscription | null
+  /** The payment page sent the customer back; the confirmation can still be on its way. */
+  returned: boolean
+}) {
   const t = useT()
+  const lang = useLang()
+  const instanceId = instance.id
+  const trial = trialInfo(instance)
   const upgrade = useUpgrade()
   const { pay, covers, paying, confirm } = usePay()
   // One key per plan for this visit: a double click replays the same invoice, another plan is a new request.
@@ -229,6 +253,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
       <Alert>
         <AlertTitle>{t("Starter Free instance")}</AlertTitle>
         <AlertDescription>
+          {trial ? <p className="text-foreground">{trialText(trial, t, lang)}</p> : null}
           {t("This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.")}
         </AlertDescription>
       </Alert>
@@ -237,6 +262,9 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
         <Alert>
           <AlertTitle>{t("Upgrade to {plan} is waiting for payment", { plan: pending.planName })}</AlertTitle>
           <AlertDescription>
+            {returned && pendingUrl ? (
+              <p role="status">{t("Already paid? You do not need to pay again. The confirmation can take a minute.")}</p>
+            ) : null}
             <p>
               {pendingUrl && pending.latestPayment
                 ? t("Finish the payment before {until} to apply the new plan. This page updates by itself once it is paid.", {
@@ -289,7 +317,7 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
                 disabled={!p.available || upgrade.isPending || paying}
                 label={
                   !p.available
-                    ? t("Not available yet")
+                    ? t(p.availability === "infrastructure_full" ? "Server full right now" : p.availability === "sold_out" ? "Sold out right now" : "Not available yet")
                     : (upgrade.isPending || paying) && upgrade.variables?.planId === p.id
                       ? t("Preparing payment…")
                       : covers(firstChargeIdr(p))
@@ -310,6 +338,14 @@ function FreeUpgrade({ instanceId, plans, pending }: { instanceId: string; plans
             ))}
           </ul>
         )}
+        {forSale.some((p) => p.availability === "infrastructure_full") ? (
+          <p>
+            {t("The server has no room for some plans right now. Room opens when other trials end, so check again later or contact support.")}
+          </p>
+        ) : null}
+        <p className="text-muted-foreground">
+          {t("The 30 days start when your payment is confirmed. Free trial days you have left are not added.")}
+        </p>
         <p className="text-muted-foreground">
           {t("The price is taken from your Nibie Cloud balance when it covers it, otherwise you pay by QRIS on the SumoPod page. After the payment, the instance restarts once to apply the new plan.")}
         </p>

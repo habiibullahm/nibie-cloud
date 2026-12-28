@@ -179,45 +179,22 @@ describe("free trial label", () => {
 })
 
 describe("hero", () => {
-  const html = (trialDays: number) => renderToStaticMarkup(createElement(Hero, { trialDays }))
-
-  it("says Coba gratis 14 hari when the trial is on", () => {
-    expect(html(14)).toContain("Coba gratis 14 hari")
-  })
-
-  it("uses the Web and Mobile badge without a trial", () => {
-    expect(html(0)).not.toContain("Coba gratis")
-    expect(html(0)).toContain("Webapp + Hermes Mobile")
-    expect(html(0)).not.toMatch(/beta/i)
-  })
-
-  it("has no outdated beta badge with or without a trial", () => {
-    expect(html(14)).not.toMatch(/beta/i)
-    expect(html(0)).not.toMatch(/beta/i)
-  })
-
-  it("has no em or en dash", () => {
-    expect(html(14)).not.toMatch(/[–—]/)
-  })
-
-  it("keeps verified public claim phrases intact across hero, features, use cases, and pricing", () => {
-    const heroHtml = html(14)
+  it("offers assisted contact and a separate self-service path", () => {
+    const heroHtml = renderToStaticMarkup(createElement(Hero))
     const useCasesHtml = renderToStaticMarkup(createElement(UseCases))
     const featuresHtml = renderToStaticMarkup(createElement(Features))
     const pricingHtml = renderToStaticMarkup(createElement(Pricing))
-
-    expect(heroHtml).toContain("aktif 24 jam, tanpa kamu mengurus server")
-    expect(heroHtml).toContain("satu container terisolasi dan satu volume penyimpanan khusus untuk setiap pelanggan")
-    expect(heroHtml).toContain("buka Hermes di Webapp atau aplikasi resmi Hermes Mobile")
-    expect(heroHtml).toContain("Telegram tetap tersedia sebagai integrasi opsional")
+    expect(heroHtml).toContain("Tanya setup bisnis")
+    expect(heroHtml).toContain("#paket-berbayar")
+    expect(heroHtml).not.toMatch(/Coba gratis|Mulai gratis|[–—]/)
     expect(featuresHtml).toContain("Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.")
     expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
     expect(pricingHtml).toContain("mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta")
     expect(pricingHtml).toContain("Untuk kunci API sendiri")
-    expect(pricingHtml).toContain("Disarankan untuk mulai")
+    expect(pricingHtml).toContain("Termasuk kredit AI")
     expect(pricingHtml).toContain("Setup dibantu Asisten AI Bisnis")
     expect(pricingHtml).toContain("Rp 100.000")
-    expect(pricingHtml).toContain("bukan paket langganan berulang baru")
+    expect(pricingHtml).toContain("Rp 150.000")
     expect(useCasesHtml).toContain("Asisten AI Bisnis (Setup Dibantu)")
     expect(useCasesHtml).toContain("Asisten AI Pribadi 24 Jam")
     expect(useCasesHtml).not.toMatch(/[–—]/)
