@@ -5,6 +5,7 @@ import { Clock } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import type { Instance, Plan } from "@/lib/api/types"
+import { firstMonthText } from "@/lib/billing"
 import { formatDate, formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
@@ -32,6 +33,12 @@ export function TrialBanner({
   const info = trialInfo(instance, now)
   if (!info) return null
   const offer = cheapestPlan(plans)
+  const promo = offer ? firstMonthText(offer, t, lang) : null
+  const price = !offer
+    ? null
+    : promo
+      ? `${offer.name} · ${promo}`
+      : t("{plan} costs {price} per month.", { plan: offer.name, price: formatPriceIdr(offer.monthlyPriceIdr, lang) })
   const billing = `/instances/${instance.id}/billing`
 
   if (info.phase === "ended") {
@@ -45,9 +52,7 @@ export function TrialBanner({
               date: info.dataUntil ? formatDate(info.dataUntil, lang) : "-",
             })}
           </p>
-          {offer ? (
-            <p>{t("{plan} costs {price} per month.", { plan: offer.name, price: formatPriceIdr(offer.monthlyPriceIdr, lang) })}</p>
-          ) : null}
+          {price ? <p>{price}</p> : null}
           <div className="pt-2">
             <Button asChild variant="outline" size="sm">
               <Link href={billing}>{offer ? t("Continue with {plan}", { plan: offer.name }) : t("See paid plans")}</Link>
@@ -69,9 +74,7 @@ export function TrialBanner({
             ? t("Free trial ends on {date} (less than a day left).", { date })
             : t("Free trial ends on {date} ({days} days left).", { date, days: info.daysLeft })}
         </p>
-        {offer ? (
-          <p>{t("{plan} costs {price} per month.", { plan: offer.name, price: formatPriceIdr(offer.monthlyPriceIdr, lang) })}</p>
-        ) : null}
+        {price ? <p>{price}</p> : null}
         <div className="pt-2">
           <Button asChild variant="outline" size="sm">
             <Link href={billing}>{t("Keep it running")}</Link>

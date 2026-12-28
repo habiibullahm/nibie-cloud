@@ -1,5 +1,10 @@
 # Current State — Hermes Cloud
 
+## 2026-12-28 · Trial banner names the first month price (branch `fix/trial-banner-first-month`, not merged, not deployed)
+
+- **What.** The trial banner on the instance page shows the first month price when this account would get it at checkout, as the trial emails and the
+  billing page already do. Before, it named only the monthly price.
+
 ## 2026-12-26 · New free trials close after 31 December 2026 (branch `feat/free-trial-cutoff`, not merged, not deployed)
 
 - **Rule (owner decision).** No new Starter Free trial starts from 2027-01-01 00:00 WIB. What counts is when the instance is created, not when the
