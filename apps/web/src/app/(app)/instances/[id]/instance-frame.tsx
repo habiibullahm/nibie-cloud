@@ -125,9 +125,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
           )}
         </div>
         {instance ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <InstanceActions instance={instance} suspended={subscription?.status === "SUSPENDED"} />
-          </div>
+          <a href="#agent-controls" className="hit-area type-label underline underline-offset-4">{t("Agent controls")}</a>
         ) : null}
       </header>
 
@@ -171,6 +169,14 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
           children
         )}
       </div>
+      {instance ? (
+        <section id="agent-controls" className="grid scroll-mt-24 gap-3 border-t pt-4" aria-labelledby="controls-title">
+          <h2 id="controls-title" className="type-label">{t("Agent controls")}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <InstanceActions instance={instance} suspended={subscription?.status === "SUSPENDED"} />
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }

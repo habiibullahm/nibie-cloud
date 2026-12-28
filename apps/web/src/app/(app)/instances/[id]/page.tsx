@@ -12,7 +12,7 @@ import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { ProvisionProgress } from "@/components/app/provision-progress"
 import { FreeUpsell } from "@/components/app/free-upsell"
-import { trialEnded, trialInfo, trialText } from "@/lib/trial"
+import { retentionPassed, trialEnded, trialInfo, trialText } from "@/lib/trial"
 import { TrialBanner } from "@/components/app/trial-banner"
 import { useAiAccount, useApiMode, useEvents, useInstance, usePlans, useProvider, useSubscriptions, useTelegram, useWallet } from "@/hooks/use-hermes"
 import { isTransitional, presentStatus, provisionStepIndex } from "@/lib/api/status"
@@ -26,6 +26,7 @@ import { useLang } from "@/lib/prefs"
 import { useInstanceId } from "./instance-frame"
 
 export default function OverviewPage() {
+  const t = useT()
   const id = useInstanceId()
   const { data: instance } = useInstance(id)
   const plans = usePlans(id)
@@ -42,19 +43,19 @@ export default function OverviewPage() {
       {provisioning ? (
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Menyiapkan agen</CardTitle>
-            <CardDescription>Kamu bisa menutup halaman ini. Proses tetap berjalan dan NibieRouter akan dipasang otomatis.</CardDescription>
+            <CardTitle>{t("Preparing your agent")}</CardTitle>
+            <CardDescription>{t("You can close this page. Setup continues and NibieRouter is configured automatically.")}</CardDescription>
           </CardHeader>
           <CardContent>
             <ProvisionProgress status={instance.status} />
           </CardContent>
         </Card>
       ) : null}
-      <FirstChatCard instance={instance} />
       {paid ? null : <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />}
-      <ImageVersionCard info={instance.imageInfo} />
       <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
-      <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" />
+      <FirstChatCard instance={instance} />
+      {!trialEnded(instance) && instance.status !== "DELETED" && instance.status !== "DELETING" ? <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" /> : null}
+      <ImageVersionCard info={instance.imageInfo} />
       <StatusCard instance={instance} paid={paid} />
       <HealthCard instance={instance} />
       <EventsCard instance={instance} />
@@ -73,7 +74,7 @@ function StatusCard({ instance, paid }: { instance: Instance; paid: boolean }) {
   const trial = paid ? null : trialInfo(instance)
   const ended = trial?.phase === "ended" ? trial : null
   const reason = ended ? trialText(ended, t, lang) : t(instance.statusReason ?? p.defaultReason ?? "Hermes is running and passing health checks.")
-  const nextAction = ended ? "Choose a paid plan to start the instance again." : p.nextAction
+  const nextAction = retentionPassed(ended) ? null : ended ? "Choose a paid plan to start the instance again." : p.nextAction
   return (
     <Card>
       <CardHeader>

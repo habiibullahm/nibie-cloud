@@ -52,7 +52,7 @@ import { formatDate, formatDateTime, formatPriceIdr, formatUsdAmount } from "@/l
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { creditValueIdr } from "@/lib/credit-value"
-import { trialInfo, trialText } from "@/lib/trial"
+import { retentionPassed, trialInfo, trialText } from "@/lib/trial"
 import { upsellPlan } from "@/lib/upsell-plan"
 import { useInstanceId } from "../instance-frame"
 import { UpgradeCard } from "./upgrade-card"
@@ -242,9 +242,14 @@ function FreeUpgrade({
   const { pay, covers, paying, confirm } = usePay()
   // One key per plan for this visit: a double click replays the same invoice, another plan is a new request.
   const [visit] = useState(() => crypto.randomUUID())
+  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
+  if (instance.status === "DELETED" || instance.status === "DELETING" || (retentionPassed(trial) && !pending)) {
+    return <Alert><AlertTitle>{t("Starter Free instance")}</AlertTitle>
+      <AlertDescription>{trial ? trialText(trial, t, lang) : t(instance.status === "DELETED" ? "This agent has been permanently deleted." : "This agent is being deleted.")}</AlertDescription>
+    </Alert>
+  }
   const forSale = plans.filter((p) => p.monthlyPriceIdr !== null)
   const recommended = upsellPlan(plans)
-  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
   const pendingUrl = pending ? payableUrl(pending.latestPayment) : null
   const pendingPlan = pending ? forSale.find((p) => p.id === pending.planId && p.available) ?? null : null
 
@@ -254,7 +259,9 @@ function FreeUpgrade({
         <AlertTitle>{t("Starter Free instance")}</AlertTitle>
         <AlertDescription>
           {trial ? <p className="text-foreground">{trialText(trial, t, lang)}</p> : null}
-          {t("This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.")}
+          {trial?.phase === "ended"
+            ? (!retentionPassed(trial) && forSale.some(p => p.available) ? t("Choose an available paid plan to restart the agent with its retained data.") : null)
+            : t("This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.")}
         </AlertDescription>
       </Alert>
 
@@ -300,7 +307,7 @@ function FreeUpgrade({
         </Alert>
       ) : null}
 
-      <section className="grid gap-3" aria-labelledby="upgrade-title">
+      {!retentionPassed(trial) ? <section className="grid gap-3" aria-labelledby="upgrade-title">
         <h2 id="upgrade-title" className="type-label">
           {t("Upgrade to a paid plan")}
         </h2>
@@ -349,7 +356,7 @@ function FreeUpgrade({
         <p className="text-muted-foreground">
           {t("The price is taken from your Nibie Cloud balance when it covers it, otherwise you pay by QRIS on the SumoPod page. After the payment, the instance restarts once to apply the new plan.")}
         </p>
-      </section>
+      </section> : null}
       {confirm}
     </div>
   )

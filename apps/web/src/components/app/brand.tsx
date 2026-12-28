@@ -13,7 +13,7 @@ export function Brand({ href = "/instances" }: { href?: string }) {
   return (
     <Link
       href={href}
-      aria-label="Nibie Cloud"
+      aria-label="NibieCloud"
       className="hit-area relative flex w-fit items-center gap-2.5 rounded-sm text-foreground no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <svg aria-hidden="true" focusable="false" viewBox="0 0 64 64" width={22} height={22} className="shrink-0">
