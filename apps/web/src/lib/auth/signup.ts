@@ -45,7 +45,7 @@ export function authErrorMessage(err: AuthErrorLike | null | undefined, step: Au
     case "email_exists":
       return "An account with this email already exists. Sign in instead."
     case "weak_password":
-      return "Choose a stronger password: longer, mixing letters and numbers."
+      return "Choose a stronger password. This one is too simple or has appeared in a data leak."
     case "email_address_invalid":
     case "validation_failed":
       return "Enter a valid email address."

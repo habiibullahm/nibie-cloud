@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/co
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { validateNewPassword } from "@/lib/auth/password"
+import { authErrorMessage } from "@/lib/auth/signup"
 import { getSupabase } from "@/lib/auth/supabase"
 import { useT } from "@/lib/i18n"
 
@@ -35,6 +36,7 @@ export function SetPasswordForm() {
     const { error: e2 } = await supabase.auth.updateUser({ password })
     setBusy(false)
     if (e2) {
+      if (e2.code === "weak_password") return setError(authErrorMessage(e2, "sign-up"))
       return setError(
         fromAccount
           ? "Could not save the password. Try again, or sign out and sign in again first."
