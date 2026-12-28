@@ -216,6 +216,15 @@ describe('Free-first acquisition and Pro purchase gate', () => {
       expect(slots.statusCode).toBe(200);
       expect(slots.json()).toEqual({ total: 0, remaining: 0 });
 
+      // The account that has the instance hears that, not "server full", although the server is full too.
+      const own = await env.app.inject({ method: 'GET', url: '/api/v1/plans', headers: first });
+      const ownPlans = own.json().plans as { slug: string; available: boolean; availability: string }[];
+      expect(ownPlans.length).toBeGreaterThan(1);
+      for (const p of ownPlans) expect(p).toMatchObject({ available: false, availability: 'account_limit' });
+      // Its upgrade page is judged on stock and room only.
+      const upgrade = await env.app.inject({ method: 'GET', url: `/api/v1/plans?instanceId=${freeId}`, headers: first });
+      expect(upgrade.json().plans.map((p: { availability: string }) => p.availability)).not.toContain('account_limit');
+
       const second = await headers('second@example.test');
       const listed = await env.app.inject({ method: 'GET', url: '/api/v1/plans', headers: second });
       expect(listed.json().plans.find((p: { slug: string }) => p.slug === 'test-small')).toMatchObject({

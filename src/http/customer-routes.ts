@@ -108,10 +108,9 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { freeTrialUsedAt: true } });
       const fleet = deps.customer.fleet;
       const scheduler = fleet && new NodeScheduler(() => fleet.placementNodes());
-      const atLimit = !current && (
-        (config.maxTotalInstances !== null && await totalLoad(prisma, now) >= config.maxTotalInstances) ||
-        await prisma.instance.count({ where: { tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant
-      );
+      const accountLimit = !instanceId &&
+        await prisma.instance.count({ where: { tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant;
+      const atLimit = !current && config.maxTotalInstances !== null && await totalLoad(prisma, now) >= config.maxTotalInstances;
       const reservation = current ? await prisma.subscription.findUnique({ where: { instanceId }, select: { id: true } }) : null;
       const invite = !current && await hasActiveInvite(prisma, principal.email, now);
       const queueBlocked = !current && !invite && Boolean(deps.mailer?.enabled) && (await waitingQueueCount(prisma)) > 0;
@@ -142,7 +141,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
           const free = p.monthlyPriceIdr === null;
           const hidden = isHiddenProPlan(p, config.hideProPlans);
           const fits = free ? (queueBlocked ? false : freeFits(p)) : paidFits(p);
-          const state = hidden ? 'sold_out' : availability({ free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
+          const state = hidden ? 'sold_out' : availability({ accountLimit, free, trialUsed: config.freeTrialDays > 0 && !!tenant.freeTrialUsedAt,
             trialClosed: freeTrialClosed(config, now), stock: paidOpen && left[i] !== 0, fits });
           return {
             id: p.id, slug: p.slug, name: p.name, cpuMillis: p.cpuMillis, memoryMb: p.memoryMb,
