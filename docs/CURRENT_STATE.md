@@ -1,5 +1,15 @@
 # Current State — Hermes Cloud
 
+## 2026-12-28 · Trial to paid journey (branch `feat/trial-to-paid-journey`)
+
+- **Instance list.** A trial instance shows when its trial ends, or until when its data is kept. From three days before the end it has a button to the paid plans.
+- **Trial banner.** The button is the primary one from three days before the end.
+- **Upgrade page.** It shows the trial date, says that the 30 days start at payment and that left trial days are not added, and tells "server full" and
+  "sold out" apart. After the payment page it confirms the paid plan, or says not to pay again while the confirmation is on its way.
+- **Overview.** The status card no longer says "stopped by you, start it again" for an ended trial. The status, health and activity cards are in Indonesian too
+  (event messages come from the server and stay English).
+- Frontend only. Prices, stock, periods and checkout are unchanged.
+
 ## 2026-12-28 · Sign-in and sign-up pages in one language (release `release/2026-12-28-4`)
 
 - **What.** Every text on the auth pages follows the viewer's language: consent line, Google button, email code step, set-password, link and NibieRouter

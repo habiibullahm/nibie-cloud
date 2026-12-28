@@ -12,7 +12,7 @@ import { PreviewNote } from "@/components/app/preview-note"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { ProvisionProgress } from "@/components/app/provision-progress"
 import { FreeUpsell } from "@/components/app/free-upsell"
-import { trialEnded } from "@/lib/trial"
+import { trialEnded, trialInfo, trialText } from "@/lib/trial"
 import { TrialBanner } from "@/components/app/trial-banner"
 import { useAiAccount, useApiMode, useEvents, useInstance, usePlans, useProvider, useSubscriptions, useTelegram, useWallet } from "@/hooks/use-hermes"
 import { isTransitional, presentStatus, provisionStepIndex } from "@/lib/api/status"
@@ -21,6 +21,8 @@ import type { Instance } from "@/lib/api/types"
 import { copyWithToast } from "@/lib/copy"
 import { creditOffer } from "@/lib/credit-offer"
 import { formatDateTime, formatRelative } from "@/lib/format"
+import { useT } from "@/lib/i18n"
+import { useLang } from "@/lib/prefs"
 import { useInstanceId } from "./instance-frame"
 
 export default function OverviewPage() {
@@ -61,20 +63,26 @@ function StatusCard({ instance }: { instance: Instance }) {
   // The access URL is the host-internal address of the container, useless to a customer. Customers reach Hermes
   // through a Telegram bot or Web & Mobile Access, so the internal URL is only shown outside customer mode.
   const showUrl = useApiMode() !== "customer"
+  const t = useT()
+  const lang = useLang()
   const p = presentStatus(instance.status)
-  const reason = instance.statusReason ?? p.defaultReason
+  // The server refuses to start an ended trial, so neither "stopped by you" nor "start it" is true for it.
+  const trial = trialInfo(instance)
+  const ended = trial?.phase === "ended" ? trial : null
+  const reason = ended ? trialText(ended, t, lang) : t(instance.statusReason ?? p.defaultReason ?? "Hermes is running and passing health checks.")
+  const nextAction = ended ? "Choose a paid plan to start the instance again." : p.nextAction
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Hermes status</CardTitle>
-        <CardDescription>{p.label}</CardDescription>
+        <CardTitle>{t("Hermes status")}</CardTitle>
+        <CardDescription>{t(p.label)}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {reason ? <p>{reason}</p> : <p>Hermes is running and passing health checks.</p>}
-        {p.nextAction ? (
+        <p>{reason}</p>
+        {nextAction ? (
           <div className="grid gap-1 border-t pt-4">
-            <span className="type-label text-muted-foreground">Next step</span>
-            <p>{p.nextAction}</p>
+            <span className="type-label text-muted-foreground">{t("Next step")}</span>
+            <p>{t(nextAction)}</p>
           </div>
         ) : null}
         {showUrl ? (
@@ -120,6 +128,7 @@ function HealthRow({ label, state, text }: { label: string; state: Health; text:
 }
 
 function HealthCard({ instance }: { instance: Instance }) {
+  const t = useT()
   const provider = useProvider(instance.id)
   const telegram = useTelegram(instance.id)
   // Provider and Telegram are real in customer mode; only the mock and the dev bridge serve sample health.
@@ -168,8 +177,8 @@ function HealthCard({ instance }: { instance: Instance }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Health</CardTitle>
-        <CardDescription>Each layer is checked separately.</CardDescription>
+        <CardTitle>{t("Health")}</CardTitle>
+        <CardDescription>{t("Each layer is checked separately.")}</CardDescription>
         {customer ? null : (
           <CardAction>
             <PreviewNote what="Provider, Web & Mobile and Telegram health" />
@@ -178,18 +187,18 @@ function HealthCard({ instance }: { instance: Instance }) {
       </CardHeader>
       <CardContent>
         <ul className="grid">
-          <HealthRow label="Runtime" state={runtime[0]} text={runtime[1]} />
-          <HealthRow label="Hermes gateway" state={gateway[0]} text={gateway[1]} />
-          <HealthRow label="AI provider" state={prov[0]} text={prov[1]} />
-          <HealthRow label="Telegram" state={tg[0]} text={tg[1]} />
+          <HealthRow label="Runtime" state={runtime[0]} text={t(runtime[1])} />
+          <HealthRow label="Hermes gateway" state={gateway[0]} text={t(gateway[1])} />
+          <HealthRow label={t("AI provider")} state={prov[0]} text={t(prov[1])} />
+          <HealthRow label="Telegram" state={tg[0]} text={t(tg[1])} />
         </ul>
         <div className="flex flex-wrap gap-2 pt-4">
           <Button asChild variant={provider.data && !provider.data.configured && !billingLate ? "default" : "outline"} size="sm">
-            <Link href={`/instances/${instance.id}/configuration?tab=provider`}>AI provider settings</Link>
+            <Link href={`/instances/${instance.id}/configuration?tab=provider`}>{t("AI provider settings")}</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
             <Link href={`/instances/${instance.id}/configuration?tab=telegram`}>
-              {telegram.data?.configured ? "Telegram settings" : "Connect Telegram"}
+              {telegram.data?.configured ? t("Telegram settings") : t("Connect Telegram")}
             </Link>
           </Button>
         </div>
@@ -199,19 +208,21 @@ function HealthCard({ instance }: { instance: Instance }) {
 }
 
 function EventsCard({ instance }: { instance: Instance }) {
+  const t = useT()
+  const lang = useLang()
   const events = useEvents(instance.id, isTransitional(instance.status))
   const list = [...(events.data ?? [])].reverse()
   return (
     <Card className="lg:col-span-2">
       <CardHeader>
-        <CardTitle>Recent activity</CardTitle>
-        <CardDescription>Deployment and health events for this instance.</CardDescription>
+        <CardTitle>{t("Recent activity")}</CardTitle>
+        <CardDescription>{t("Deployment and health events for this instance.")}</CardDescription>
       </CardHeader>
       <CardContent>
         {!events.data ? (
-          <QueryFallback what="activity" queries={[events]} className="h-24 bg-elevated" />
+          <QueryFallback what={t("activity")} queries={[events]} className="h-24 bg-elevated" />
         ) : list.length === 0 ? (
-          <p className="text-muted-foreground">No events yet.</p>
+          <p className="text-muted-foreground">{t("No events yet.")}</p>
         ) : (
           <ol className="grid">
             {list.slice(0, 12).map((e, i) => (
@@ -220,7 +231,7 @@ function EventsCard({ instance }: { instance: Instance }) {
                 className="grid gap-1 border-t py-2 first:border-t-0 first:pt-0 sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4"
               >
                 <time dateTime={e.createdAt} className="type-mono text-muted-foreground" title={formatDateTime(e.createdAt)}>
-                  {formatRelative(e.createdAt)}
+                  {formatRelative(e.createdAt, undefined, lang)}
                 </time>
                 <span className="min-w-0 break-words">{e.message}</span>
               </li>

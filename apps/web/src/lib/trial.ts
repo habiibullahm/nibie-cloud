@@ -1,4 +1,7 @@
 import type { Instance, Plan } from "./api/types"
+import { formatDate } from "./format"
+import type { T } from "./i18n"
+import type { Lang } from "./prefs"
 
 const DAY_MS = 86_400_000
 
@@ -19,6 +22,24 @@ export function trialInfo(
   const left = new Date(instance.trialEndsAt).getTime() - now
   if (left <= 0) return { phase: "ended", endsAt: instance.trialEndsAt, dataUntil: instance.trialDataUntil, daysLeft: 0 }
   return { phase: "running", endsAt: instance.trialEndsAt, dataUntil: instance.trialDataUntil, daysLeft: Math.ceil(left / DAY_MS) }
+}
+
+/** The one sentence that says when the trial ends, or that it ended and until when the data is kept. */
+export function trialText(info: TrialInfo, t: T, lang: Lang): string {
+  if (info.phase === "ended") {
+    return t("Your free trial has ended. The agent is stopped and your data is kept until {date}.", {
+      date: info.dataUntil ? formatDate(info.dataUntil, lang) : "-",
+    })
+  }
+  const date = formatDate(info.endsAt, lang)
+  return info.daysLeft <= 1
+    ? t("Free trial ends on {date} (less than a day left).", { date })
+    : t("Free trial ends on {date} ({days} days left).", { date, days: info.daysLeft })
+}
+
+/** The trial needs a decision now: it ended, or it ends within three days. */
+export function trialUrgent(info: TrialInfo): boolean {
+  return info.phase === "ended" || info.daysLeft <= 3
 }
 
 /** True once the trial has ended: the backend refuses start and restart (`free_trial_ended`) until a paid plan is bought. */
