@@ -21,7 +21,7 @@ import type { Instance } from "@/lib/api/types"
 import { allowedActions, runtimeReachable } from "@/lib/api/status"
 import { useApiMode, useInstanceAction, usePlans } from "@/hooks/use-hermes"
 import { useT } from "@/lib/i18n"
-import { cheapestPlan, trialEnded } from "@/lib/trial"
+import { cheapestPlan, retentionPassed, trialInfo, trialEnded } from "@/lib/trial"
 
 /** Restart, stop/start, open console, delete. Buttons that are not allowed are hidden, not faked. */
 export function InstanceActions({
@@ -57,7 +57,7 @@ export function InstanceActions({
       ) : null}
       {/* Secondary like Restart and Stop: the page's one terracotta button belongs to its main task (Connect Telegram, Renew now). */}
       {/* An ended free trial comes back only through a paid plan (the backend answers free_trial_ended), so the button is the way there. */}
-      {ended && (allowed.has("start") || allowed.has("restart")) ? (
+      {ended && !retentionPassed(trialInfo(instance)) && (allowed.has("start") || allowed.has("restart")) ? (
         <Button asChild variant="secondary">
           <Link href={`/instances/${instance.id}/billing`}>
             <Play aria-hidden="true" />

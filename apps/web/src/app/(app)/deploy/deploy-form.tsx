@@ -70,14 +70,14 @@ export function DeployForm() {
   const fallback = !planId && !search.get("package") && initial?.monthlyPriceIdr != null
   const visible = expanded || fallback || !plan ? availablePlans : [plan]
   const reasons = {
-    account_limit: "Kamu sudah punya agen",
-    trial_used: "Uji coba sudah digunakan",
-    trial_closed: "Pendaftaran ditutup",
-    slots_full: "Slot gratis penuh",
-    infrastructure_full: "Kapasitas penuh",
-    sold_out: "Paket belum tersedia",
-    unknown: "Belum dapat diperiksa",
-    available: "Tersedia",
+    account_limit: "You already have an agent",
+    trial_used: "Trial already used",
+    trial_closed: "Registration closed",
+    slots_full: "Free slots full",
+    infrastructure_full: "Capacity full",
+    sold_out: "Plan not available yet",
+    unknown: "Could not check yet",
+    available: "Available",
   }
   const aiModels = useAiModels(plan?.id)
   const [model, setModel] = useState("")
@@ -155,7 +155,7 @@ export function DeployForm() {
                 onBlur={() => setTouched(true)}
               />
               <p id="instance-name-hint" className={cn("text-muted-foreground", touched && nameError && "text-foreground")}>
-                {touched && nameError ? t(nameError) : "Maksimal 63 karakter."}
+                {touched && nameError ? t(nameError) : t("At most 63 characters.")}
               </p>
             </div>
           </section>
@@ -214,8 +214,8 @@ export function DeployForm() {
               {freeClosed ? (
                 <Alert>
                   <Info aria-hidden="true" />
-                  <AlertTitle>Pendaftaran uji coba gratis sudah ditutup</AlertTitle>
-                  <AlertDescription>Uji coba baru ditutup {FREE_TRIAL_DEADLINE}. Pilih paket berbayar untuk membuat agen. Uji coba yang sudah berjalan tetap penuh 14 hari.</AlertDescription>
+                  <AlertTitle>{t("Free trial registration is closed")}</AlertTitle>
+                  <AlertDescription>{t("New trials closed {deadline}. Choose a paid plan to create an agent. Existing trials still run for their full 14 days.", { deadline: FREE_TRIAL_DEADLINE })}</AlertDescription>
                 </Alert>
               ) : null}
               <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
@@ -223,7 +223,7 @@ export function DeployForm() {
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="type-label text-foreground">{p.name}</span>
-                      {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{p.monthlyPriceIdr === null && p.availability === "infrastructure_full" ? "Starter Free penuh" : reasons[p.availability ?? "unknown"]}</Badge>}
+                      {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{p.monthlyPriceIdr === null && p.availability === "infrastructure_full" ? t("Starter Free full") : t(reasons[p.availability ?? "unknown"])}</Badge>}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">
@@ -243,24 +243,24 @@ export function DeployForm() {
                 ))}
               </RadioGroup>
               <div className="flex flex-wrap gap-2">
-                {plan && !fallback && <Button type="button" variant="outline" size="sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? "Tutup pilihan" : "Ganti paket"}</Button>}
-                <Button type="button" variant="ghost" size="sm" disabled={plans.isFetching} onClick={() => void plans.refetch()}>{plans.isFetching ? "Memeriksa…" : "Cek ketersediaan"}</Button>
+                {plan && !fallback && <Button type="button" variant="outline" size="sm" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? t("Hide options") : t("Change plan")}</Button>}
+                <Button type="button" variant="ghost" size="sm" disabled={plans.isFetching} onClick={() => void plans.refetch()}>{plans.isFetching ? t("Checking…") : t("Check availability")}</Button>
               </div>
-              {plans.isError && <p role="alert">Ketersediaan belum diketahui. Periksa lagi sebelum melanjutkan.</p>}
+              {plans.isError && <p role="alert">{t("Availability is unknown. Check again before continuing.")}</p>}
               </>
             )}
           </section>
           <div className="grid min-w-0 gap-2">
             <h2 className="type-label">AI · NibieRouter</h2>
-            <p className="text-sm">Model {chosen?.name ?? "bawaan"} dipasang otomatis. Model gratis tanpa biaya AI. Pemakaian berbayar terpisah dari hosting.</p>
+            <p className="text-sm">{t("Model {name} is set up automatically. Free models have no AI cost. Paid usage is billed separately from hosting.", { name: chosen?.name ?? t("default") })}</p>
             <details className="min-w-0 text-sm">
-              <summary className="cursor-pointer py-2 font-medium underline underline-offset-4">Model, API key sendiri &amp; spesifikasi</summary>
-              {plan && <p>{formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · Penyimpanan {formatMb(plan.storageMb)}</p>}
-              <p className="my-3 text-muted-foreground">Setelah agen aktif, buka Konfigurasi → AI provider untuk memakai kunci sendiri (BYOK). Biaya mengikuti penyedia pilihanmu.</p>
+              <summary className="cursor-pointer py-2 font-medium underline underline-offset-4">{t("Models, own API key & specs")}</summary>
+              {plan && <p>{formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · {t("Storage")} {formatMb(plan.storageMb)}</p>}
+              <p className="my-3 text-muted-foreground">{t("After your agent is active, open Configuration → AI provider to use your own key (BYOK). Charges follow your chosen provider.")}</p>
               {aiModels.data && !aiModels.isError ? <>
-                <p>Harga dalam US$ per satu juta token masukan dan keluaran.</p>
+                <p>{t("Prices are in US$ per one million input and output tokens.")}</p>
                 <RouterModelList models={aiModels.data.models} locked={[]} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
-              </> : <p>{aiModels.isLoading ? "Memuat model…" : "Pilihan model belum tersedia. Gunakan model bawaan atau coba lagi nanti."}</p>}
+              </> : <p>{aiModels.isLoading ? t("Loading models…") : t("Model selection is not available yet. Use the default model or try again later.")}</p>}
             </details>
           </div>
         </div>
@@ -268,14 +268,14 @@ export function DeployForm() {
           <h2 id="sum-title" className="sr-only">
             {t("Summary")}
           </h2>
-          {plan && <p className="font-medium">{plan.name} · {firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang)}{priced && !firstMonthText(plan, t, lang) ? " / bulan" : ""}</p>}
+          {plan && <p className="font-medium">{plan.name} · {firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang)}{priced && !firstMonthText(plan, t, lang) ? ` / ${t("month")}` : ""}</p>}
           {plan ? (
             <Alert>
               <Info aria-hidden="true" />
               <AlertTitle>{!priced ? t("Free plan") : fromBalance ? t("Pay from your balance") : t("Pay with QRIS")}</AlertTitle>
               <AlertDescription>
                 {!priced
-                  ? `Gratis 14 hari, satu kali per akun. Uji coba baru bisa dimulai sampai ${FREE_TRIAL_DEADLINE}. Setelah itu agen berhenti. Upgrade dalam 14 hari berikutnya untuk mempertahankan data sebelum dihapus permanen.`
+                  ? t("Free for 14 days, once per account. New trials can be started until {deadline}. After that the agent stops. Upgrade within the next 14 days to keep its data before permanent deletion.", { deadline: FREE_TRIAL_DEADLINE })
                   : fromBalance
                     ? t("The price is taken from your Nibie Cloud balance and your instance is created right away.")
                     : t("You pay by QRIS on the SumoPod payment page. Your instance is created after the payment is confirmed, usually within a minute.")}

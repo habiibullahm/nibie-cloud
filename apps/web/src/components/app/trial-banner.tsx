@@ -9,7 +9,7 @@ import { firstMonthText } from "@/lib/billing"
 import { formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
-import { cheapestPlan, trialInfo, trialText, trialUrgent } from "@/lib/trial"
+import { cheapestPlan, retentionPassed, trialInfo, trialText, trialUrgent } from "@/lib/trial"
 
 /**
  * The free trial of a free instance: how long it runs, and after the end that the agent is stopped and its data kept
@@ -32,6 +32,12 @@ export function TrialBanner({
   const lang = useLang()
   const info = trialInfo(instance, now)
   if (!info) return null
+  if (retentionPassed(info, now)) return (
+    <Alert className={className}>
+      <AlertTitle>{t("Free trial ended")}</AlertTitle>
+      <AlertDescription>{trialText(info, t, lang, now)}</AlertDescription>
+    </Alert>
+  )
   const offer = cheapestPlan(plans)
   const promo = offer ? firstMonthText(offer, t, lang) : null
   const price = !offer
@@ -47,7 +53,7 @@ export function TrialBanner({
         <Clock aria-hidden="true" />
         <AlertTitle id="trial-banner-title">{t("Free trial ended")}</AlertTitle>
         <AlertDescription>
-          <p>{trialText(info, t, lang)}</p>
+          <p>{trialText(info, t, lang, now)}</p>
           {price ? <p>{price}</p> : null}
           <div className="pt-2">
             <Button asChild size="sm">
@@ -64,7 +70,7 @@ export function TrialBanner({
       <Clock aria-hidden="true" />
       <AlertTitle id="trial-banner-title">{t("Free trial")}</AlertTitle>
       <AlertDescription>
-        <p>{trialText(info, t, lang)}</p>
+        <p>{trialText(info, t, lang, now)}</p>
         {price ? <p>{price}</p> : null}
         <div className="pt-2">
           <Button asChild variant={trialUrgent(info) ? "default" : "outline"} size="sm">

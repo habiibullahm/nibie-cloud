@@ -163,12 +163,12 @@ function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="max-w-64 gap-2 px-2" aria-label={t("Account menu")}>
+        <Button variant="ghost" className="max-w-64 gap-2 px-2" aria-label={shown ? `${t("Account menu")} · ${shown}` : t("Account menu")}>
           <span
             aria-hidden="true"
             className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-secondary type-label text-foreground"
           >
-            {(shown[0] ?? "?").toUpperCase()}
+            <UserRound className="size-4" />
           </span>
           <span className="hidden truncate md:inline">{shown}</span>
           <ChevronDown aria-hidden="true" />

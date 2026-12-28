@@ -99,6 +99,12 @@ describe("TrialBanner", () => {
     expect(html).not.toContain("days left")
   })
 
+  it("withdraws restoration at the retention deadline without claiming deletion", () => {
+    const html = render("en", instance({ status: "STOPPED", trialEndsAt: iso(-14), trialDataUntil: iso(0) }), [FREE, HOSTING])
+    expect(html).toContain("retention period has ended")
+    expect(html).not.toMatch(/href=|deleted|Continue with/)
+  })
+
   it("falls back to a plain link when no plan can be offered", () => {
     const html = render("en", instance({ status: "STOPPED", trialEndsAt: iso(-1), trialDataUntil: iso(13) }), [FREE])
     expect(html).toContain("See paid plans")

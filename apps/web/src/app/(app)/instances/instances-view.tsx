@@ -30,7 +30,7 @@ import { PayButton } from "@/components/app/pay-button"
 import { useLang } from "@/lib/prefs"
 import { presentStatus } from "@/lib/api/status"
 import { formatPriceIdr, formatRelative, shortId } from "@/lib/format"
-import { trialInfo, trialText, trialUrgent } from "@/lib/trial"
+import { retentionPassed, trialInfo, trialText, trialUrgent } from "@/lib/trial"
 import { cn } from "@/lib/utils"
 
 const RETURN_POLL_MS = 5 * 60_000
@@ -86,7 +86,7 @@ export function InstancesView() {
         }
       />
 
-      <HermesDocsCta />
+
 
       {returnState ? <PaymentReturn state={returnState} timedOut={waitingTooLong} order={returnedOrder} /> : null}
 
@@ -135,7 +135,7 @@ export function InstancesView() {
               icon={<Boxes />}
               title={t("No instances yet")}
               description={t(
-                "Pick a plan and a name. Nibie Cloud runs the container, keeps its storage and restarts it if it crashes."
+                "Choose an available plan and name your agent. AI is configured automatically. Use a personal Nous account for Webapp access."
               )}
               action={
                 <Button asChild>
@@ -162,6 +162,7 @@ export function InstancesView() {
         </section>
       ) : null}
 
+      {data?.length === 0 ? <HermesDocsCta /> : null}
       {expired.length > 0 ? <ExpiredOrders orders={expired} /> : null}
     </div>
   )
@@ -206,8 +207,8 @@ function ListControls({
           {t("Sort")}
         </span>
         <Select value={sort} onValueChange={(v) => onSort(v as InstanceSort)}>
-          <SelectTrigger size="sm" aria-labelledby="sort-label" className="w-auto">
-            <SelectValue />
+          <SelectTrigger size="sm" aria-labelledby="sort-label sort-value" className="w-auto">
+            <SelectValue id="sort-value" />
           </SelectTrigger>
           <SelectContent>
             {SORTS.map((s) => (
@@ -259,7 +260,7 @@ function InstanceCard({ instance }: { instance: Instance }) {
       {/* A backend statusReason is English; only the default reasons have translations. */}
       {trial?.phase !== "ended" && reason ? <p className="text-muted-foreground">{t(reason)}</p> : null}
       {trial ? <p className="text-muted-foreground">{trialText(trial, t, lang)}</p> : null}
-      {trial && trialUrgent(trial) ? (
+      {trial && !retentionPassed(trial) && trialUrgent(trial) ? (
         // Above the card's own link, which covers the whole card.
         <Button asChild size="sm" className="relative z-10 w-fit">
           <Link href={`/instances/${instance.id}/billing`}>{t("See paid plans")}</Link>

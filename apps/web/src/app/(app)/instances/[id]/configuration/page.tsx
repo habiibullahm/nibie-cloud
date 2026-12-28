@@ -208,7 +208,7 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
       <Card>
         <CardHeader>
           <CardTitle>NibieRouter model</CardTitle>
-          <CardDescription>The model Hermes uses through NibieRouter. Prices are per 1 million tokens.</CardDescription>
+          <CardDescription>{t("Choose a NibieRouter model. Prices are per million tokens.")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           {catalog.data.freeOnly && locked.length === 0 ? (
@@ -224,10 +224,9 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
           ) : null}
           {ai?.hasAccount ? (
             <p className="text-muted-foreground">
-              AI balance: <span className="tabular-nums text-foreground">{formatAiAmount(ai.balanceIdr, ai.balanceUsd)}</span>. See usage
-              and set a low-balance reminder on{" "}
+              {t("AI balance")}: <span className="tabular-nums text-foreground">{formatAiAmount(ai.balanceIdr, ai.balanceUsd)}</span>. {t("View usage and set a low-balance reminder on")}{" "}
               <Link href="/billing" className="text-foreground underline underline-offset-4">
-                Billing
+                {t("Billing")}
               </Link>
               .
             </p>
@@ -241,7 +240,7 @@ function RouterModelCard({ id, cfg }: { id: string; cfg: ProviderConfig }) {
         </CardContent>
         <CardFooter className="border-t">
           <Button type="submit" disabled={saving || !chosen || selected === cfg.model}>
-            {saving ? "Saving…" : "Save model"}
+            {saving ? t("Saving…") : t("Save model")}
           </Button>
         </CardFooter>
       </Card>
@@ -806,7 +805,7 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
                 run: () => run("remove", () => getApi().preview.removeTelegram(id), "Telegram bot disconnected. Restart your instance to apply it."),
               })}
             >
-              Disconnect bot
+              {t("Disconnect bot")}
             </Button>
           ) : null}
         </CardFooter>

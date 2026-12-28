@@ -24,8 +24,15 @@ export function trialInfo(
   return { phase: "running", endsAt: instance.trialEndsAt, dataUntil: instance.trialDataUntil, daysLeft: Math.ceil(left / DAY_MS) }
 }
 
+/** A passed deadline is not evidence of deletion. Only the backend can confirm it. */
+export function retentionPassed(info: TrialInfo | null, now = Date.now()): boolean {
+  return info?.phase === "ended" && !!info.dataUntil && Date.parse(info.dataUntil) <= now
+}
+
 /** The one sentence that says when the trial ends, or that it ended and until when the data is kept. */
-export function trialText(info: TrialInfo, t: T, lang: Lang): string {
+export function trialText(info: TrialInfo, t: T, lang: Lang, now = Date.now()): string {
+  if (retentionPassed(info, now)) return t("The data retention period has ended. Check billing for any pending payment.")
+  if (info.phase === "ended" && !info.dataUntil) return t("The trial has ended. Check billing for recovery options.")
   if (info.phase === "ended") {
     return t("Your free trial has ended. The agent is stopped and your data is kept until {date}.", {
       date: info.dataUntil ? formatDate(info.dataUntil, lang) : "-",

@@ -14,7 +14,7 @@ import { StatusBadge } from "@/components/app/status-badge"
 import { useApiMode, useInstance, useInstanceMeta, usePlans, useSubscriptions } from "@/hooks/use-hermes"
 import { ApiError } from "@/lib/api"
 import { cn } from "@/lib/utils"
-import { formatPriceIdr, shortId } from "@/lib/format"
+import { formatCpu, formatMb, formatPriceIdr, shortId } from "@/lib/format"
 import { subscriptionOfInstance } from "@/lib/billing"
 import { useT, type T } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
@@ -110,7 +110,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
                 <StatusBadge status={instance.status} />
                 <span className="type-mono text-muted-foreground">
                   {shortId(instance.id)}
-                  {plan ? ` · ${plan.name.toLowerCase()}` : ""}
+                  {plan ? ` · ${plan.name.toLowerCase()} · ${formatCpu(plan.cpuMillis)} · RAM ${formatMb(plan.memoryMb)} · ${formatMb(plan.storageMb)}` : ""}
                   {meta.data && !customer ? ` · ${meta.data.regionId} · ${meta.data.runtime}` : ""}
                 </span>
                 {mock ? <PreviewNote what="This instance and its events" reason="mock" /> : null}
@@ -125,9 +125,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
           )}
         </div>
         {instance ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <InstanceActions instance={instance} suspended={subscription?.status === "SUSPENDED"} />
-          </div>
+          <a href="#agent-controls" className="hit-area type-label underline underline-offset-4">{t("Agent controls")}</a>
         ) : null}
       </header>
 
@@ -171,6 +169,14 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
           children
         )}
       </div>
+      {instance ? (
+        <section id="agent-controls" className="grid scroll-mt-24 gap-3 border-t pt-4" aria-labelledby="controls-title">
+          <h2 id="controls-title" className="type-label">{t("Agent controls")}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <InstanceActions instance={instance} suspended={subscription?.status === "SUSPENDED"} />
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }

@@ -72,6 +72,7 @@ export function AdminNodesView() {
   return (
     <div className="grid gap-6">
       <PageHeader title="Node" description="Host yang menjalankan container pelanggan." />
+      <p className="text-sm text-muted-foreground md:hidden">Geser tabel untuk melihat penjadwalan dan jumlah instance.</p>
 
       {fleet
         ? rows.map((node) => node.host ? <HostCapacity key={node.id} nodeName={node.name} host={node.host} now={nodes.dataUpdatedAt} /> : null)
