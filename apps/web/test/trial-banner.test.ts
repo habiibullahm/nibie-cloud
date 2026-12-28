@@ -65,6 +65,14 @@ describe("TrialBanner", () => {
     expect(html).toContain('href="/instances/inst-1/billing"')
   })
 
+  it("names the first month price while this account still gets it, before and after the end", () => {
+    const promo = { ...HOSTING, firstMonthPriceIdr: 10_000 }
+    for (const i of [instance(), instance({ status: "STOPPED", trialEndsAt: iso(-1), trialDataUntil: iso(13) })]) {
+      const html = render("id", i, [FREE, KREDIT, promo]).replace(/\u00a0/g, " ")
+      expect(html).toContain("Hosting · Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    }
+  })
+
   it("still names the days when the offer is not known yet", () => {
     const html = render("en", instance(), undefined)
     expect(html).toContain("(11 days left)")
