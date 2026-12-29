@@ -46,7 +46,7 @@ export function FreeTierCta({
     : [freeTierNote(slots), `Mulai paling lambat ${FREE_TRIAL_DEADLINE}.`].filter(Boolean).join(" ")
   return (
     <>
-      <Button asChild>
+      <Button asChild size="lg">
         <a href={href}>{label}</a>
       </Button>
       {children}

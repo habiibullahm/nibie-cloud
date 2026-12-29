@@ -15,7 +15,7 @@ export function TrialNotice() {
           {closed ? "Pendaftaran uji coba gratis sudah ditutup." : `Uji coba gratis bisa dimulai sampai ${FREE_TRIAL_DEADLINE}.`}
         </strong>{" "}
         Uji coba yang sudah berjalan tetap penuh 14 hari. {offer}{" "}
-        <a href="/harga#paket-berbayar" className="text-foreground underline underline-offset-4">
+        <a href="/harga#paket-berbayar" className="font-medium text-foreground hover:underline">
           Lihat paket berbayar
         </a>
       </p>
