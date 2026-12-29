@@ -9,13 +9,13 @@ const STEPS = [
 export function HowItWorks() {
   return (
     <Section id="cara-kerja" label="Cara kerja" title="Dari daftar sampai balasan pertama" intro="Kamu istirahat. Hermes tetap bekerja.">
-      <ol className="grid gap-4 md:grid-cols-3">
+      <ol className="grid gap-6 md:grid-cols-3">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="grid content-start gap-3 rounded-md border bg-card p-6">
-            <span className="type-mono grid size-7 place-items-center rounded-sm border border-input bg-elevated">
-              {i + 1}
+          <li key={s.title} className="grid content-start gap-3 border-t pt-4">
+            <span className="type-mono text-muted-foreground">
+              {String(i + 1).padStart(2, "0")}
             </span>
-            <h3 className="font-heading text-[1.0625rem] font-semibold">{s.title}</h3>
+            <h3 className="type-section">{s.title}</h3>
             <p className="text-muted-foreground">{s.body}</p>
           </li>
         ))}

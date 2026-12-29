@@ -11,7 +11,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   const credits = creditAmountsText(plans)
   const body = (
     <>
-      <div className="grid max-w-[840px] gap-4 rounded-md border bg-card p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+      <div className="grid gap-4 rounded-md border bg-card p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">Gratis 14 hari</Badge>
@@ -35,9 +35,9 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           )}
         </div>
       </div>
-      <div id="paket-berbayar" className="mt-8 grid max-w-[840px] scroll-mt-6 gap-4">
+      <div id="paket-berbayar" className="mt-8 grid scroll-mt-6 gap-4">
         <div className="grid gap-1">
-          <h3 className="type-label text-muted-foreground">Paket berbayar</h3>
+          <h3 className="type-section">Paket berbayar</h3>
           <p className="text-muted-foreground">
             Untuk agen yang terus berjalan, dengan pilihan kredit AI bulanan. Pembayaran lewat saldo atau QRIS.
             Ketersediaan paket mengikuti kapasitas server.
@@ -49,18 +49,18 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           ))}
         </div>
       </div>
-      <p role="note" className="mt-4 max-w-[840px] rounded-md border border-input bg-elevated p-4 text-muted-foreground">
+      <p role="note" className="mt-4 rounded-md border bg-elevated p-4 text-muted-foreground">
         <strong className="font-normal text-foreground">Soal pemakaian AI. </strong>
         {credits ? <>Kredit {credits} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. </> : null}
         Di luar kredit itu, atau pada paket tanpa kredit, pemakaian AI ditagih terpisah oleh NibieRouter atau provider
         pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
       </p>
-      <p className="mt-4 max-w-[840px] text-[0.8125rem] text-muted-foreground">
+      <p className="mt-4 text-[0.8125rem] text-muted-foreground">
         Seluruh harga dalam Rupiah (IDR) per bulan, berlaku untuk individu maupun bisnis tanpa kontrak tahunan.
         {FIRST_MONTH_PLANS.length > 0 ? " Harga bulan pertama berlaku untuk bulan berbayar pertama setiap akun, bulan berikutnya memakai harga biasa." : ""} Lihat <a href="/kebijakan-refund" className="text-foreground underline underline-offset-4">Kebijakan Refund</a> dan{" "}
         <a href="/syarat-layanan" className="text-foreground underline underline-offset-4">Syarat Layanan</a>.
       </p>
-      <aside className="mt-6 grid max-w-[840px] gap-3 rounded-md border bg-card p-5">
+      <aside className="mt-6 grid gap-3 border-t pt-6">
         <h3 className="font-heading text-xl font-semibold">Butuh bantuan implementasi?</h3>
         <p className="text-muted-foreground">
           Jasa implementasi dan setup dibantu bersifat opsional dan ditangani terpisah melalui Nibie Console. Biaya
@@ -93,19 +93,19 @@ function PlanCard({ plan }: { plan: Plan }) {
     ["Kredit NibieRouter", plan.creditUsd > 0 ? `$${formatUsd(plan.creditUsd)} setiap bulan` : "tidak termasuk"],
   ]
   return (
-    <article className="grid content-start gap-4 rounded-md border bg-card p-6">
+    <article className="flex flex-col gap-4 rounded-md border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="type-label text-muted-foreground">{plan.name}</h3>
+        <h3 className="type-section">{plan.name}</h3>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">{plan.audience === "byok" ? "Untuk kunci API sendiri" : "Termasuk kredit AI"}</Badge>
         </div>
       </div>
-      <p className="font-heading text-[2rem] leading-tight font-bold tracking-tight">
+      <p className="type-h2 tabular-nums">
         {formatIdr(plan.priceIdr)}{" "}
         <small className="font-sans text-sm font-normal tracking-normal text-muted-foreground">/ bulan</small>
       </p>
       {firstMonthLine(plan) ? <p className="font-medium text-foreground">{firstMonthLine(plan)}</p> : null}
-      <dl className="grid gap-2">
+      <dl className="mt-auto grid gap-2">
         {specs.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 border-b pb-2">
             <dt className="text-muted-foreground">{k}</dt>
