@@ -1,5 +1,12 @@
 # Current State — Hermes Cloud
 
+## 2026-12-29 · Precision UI refinement (#217, pending founder review)
+
+- Tightened shared tokens and primitives in `apps/cloud-ui` and `DESIGN.md` to Geist/Vercel proportions: 32px controls with 6px radius (`rounded.control`), 1.375rem `h1`, 0.75rem `mono`, 1200px container, and shared `ResourceName` / `ResourceStatus` with theme-aware semantic status icon colors.
+- Compacted dashboard shell (208px sidebar, 48px header, 61px instance rows with hairline dividers, compact tabs/select/table headers, dev-only data mode chip) and landing page (52px navbar, tighter hero/section spacing, shared resource preview).
+- Verified in an isolated staged copy without restarting the live preview: `DESIGN.md` lint (0 errors, 0 warnings), dashboard and landing production builds, typechecks, lint, unit tests (348 web, 95 landing), Playwright T0 (72/72), and 29 routes × 4 widths × 2 themes (0 overflow/console/HTTP errors). Shared component parity confirmed across 9 `@hermes-cloud/ui` modules.
+- Isolated full-stack T1 remains unavailable in this checkout. No push, merge, or deployment. Founder visual approval remains required.
+
 ## 2026-12-29 · UI correction (#217, pending founder review)
 
 - Supersedes the earlier visual pass. Shared System, Light and Dark controls, neutral surfaces, compact dashboard rows and revised landing layout. Theme selection persists across both apps on the same origin.
