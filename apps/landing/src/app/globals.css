@@ -10,18 +10,18 @@
 @layer components {
   /* typography.display (marketing scale, DESIGN.md) */
   .type-display {
-    font-family: var(--font-heading);
-    font-size: clamp(2rem, 4.6vw, 3.25rem);
-    font-weight: 700;
+    font-family: var(--font-sans);
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 600;
     line-height: 1.08;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.04em;
     text-wrap: balance;
   }
   /* typography.h2 (marketing scale) */
   .type-h2 {
-    font-family: var(--font-heading);
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    font-weight: 700;
+    font-family: var(--font-sans);
+    font-size: clamp(1.5rem, 2.5vw, 1.75rem);
+    font-weight: 600;
     line-height: 1.15;
     letter-spacing: -0.015em;
     text-wrap: balance;
@@ -64,4 +64,9 @@
 [data-product="cloud"] {
   --color-brand: var(--hc-tertiary);
   --color-brand-hover: var(--primary-hover);
+}
+
+/* The shared footer uses Cloud's adaptive card surface in both palettes. */
+:root[data-theme="light"] .on-graphite {
+  --color-identity-cloud: var(--hc-identity-cloud);
 }

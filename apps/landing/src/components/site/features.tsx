@@ -51,7 +51,7 @@ export function Features() {
     >
       <div className="grid gap-px overflow-hidden rounded-md border bg-border lg:grid-cols-6">
         {FEATURES.map(({ icon: Icon, title, body, planned, span }) => (
-          <article key={title} className={cn("grid content-start gap-3 bg-background p-4 sm:p-6", span)}>
+          <article key={title} className={cn("grid content-start gap-3 bg-background p-4", span)}>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">
                 <Icon aria-hidden className="size-4" />

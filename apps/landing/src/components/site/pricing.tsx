@@ -11,7 +11,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   const credits = creditAmountsText(plans)
   const body = (
     <>
-      <div className="grid gap-4 rounded-md border bg-card p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+      <div className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">Gratis 14 hari</Badge>
@@ -93,7 +93,7 @@ function PlanCard({ plan }: { plan: Plan }) {
     ["Kredit NibieRouter", plan.creditUsd > 0 ? `$${formatUsd(plan.creditUsd)} setiap bulan` : "tidak termasuk"],
   ]
   return (
-    <article className="flex flex-col gap-4 rounded-md border bg-card p-4 sm:p-6">
+    <article className="flex flex-col gap-3 rounded-md border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="type-section">{plan.name}</h3>
         <div className="flex flex-wrap items-center gap-2">

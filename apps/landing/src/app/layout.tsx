@@ -1,3 +1,5 @@
+import { ThemeSwitch } from "@hermes-cloud/ui/theme-switch"
+import { THEME_SCRIPT } from "@hermes-cloud/ui/theme"
 import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
 import { SiteHeader } from "@/components/site/site-header"
@@ -52,7 +54,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={`${bricolage.variable} ${onest.variable}`}>
+    <html lang="id" suppressHydrationWarning className={`${bricolage.variable} ${onest.variable}`}>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>
         <a
           href="#konten"
@@ -63,6 +66,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SiteHeader />
         <TrialNotice />
         <main id="konten">{children}</main>
+        <div className="cloud-container flex justify-end py-3 lg:hidden"><ThemeSwitch /></div>
         <SiteFooter />
       </body>
     </html>

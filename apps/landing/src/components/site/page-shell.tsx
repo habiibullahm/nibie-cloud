@@ -13,8 +13,8 @@ export function PageShell({
   className?: string
 }) {
   return (
-    <div className="mx-auto max-w-[1120px] px-4 py-12 sm:px-6">
-      <header className="mb-8 grid max-w-[66ch] gap-2">
+    <div className="cloud-container py-8">
+      <header className="mb-6 grid max-w-[66ch] gap-2">
         <h1 className="type-h2">{title}</h1>
         {intro ? <p className="type-lead text-muted-foreground">{intro}</p> : null}
       </header>

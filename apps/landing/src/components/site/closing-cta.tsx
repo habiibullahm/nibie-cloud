@@ -5,8 +5,8 @@ import { ctaHref, FREE_TRIAL_LAST_DAY, signupOpen, SITE } from "@/lib/site"
 export function ClosingCta() {
   const open = signupOpen()
   return (
-    <section className="border-t bg-card py-12">
-      <div className="mx-auto grid max-w-[1120px] justify-items-start gap-4 sm:justify-items-center sm:text-center px-4 sm:px-6">
+    <section className="border-t bg-card py-8">
+      <div className="cloud-container grid justify-items-start gap-4 sm:justify-items-center sm:text-center px-4">
         <h2 className="type-h2 max-w-[24ch]">Mulai jalankan agent Hermes-mu hari ini</h2>
         <p className="max-w-[62ch] text-pretty text-muted-foreground">
           {open

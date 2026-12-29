@@ -13,7 +13,7 @@ export function UseCases() {
       intro="Individu maupun bisnis memakai paket hosting Nibie Cloud yang sama. Untuk jasa setup dibantu dan proyek implementasi, gunakan Nibie Console."
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <article className="flex flex-col gap-4 rounded-md border bg-card p-4 sm:p-6">
+        <article className="flex flex-col gap-3 rounded-md border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="grid size-8 place-items-center rounded-sm border bg-background">
               <UserRound aria-hidden className="size-4" />
@@ -31,7 +31,7 @@ export function UseCases() {
             </Button>
           </div>
         </article>
-        <article className="flex flex-col gap-4 rounded-md border bg-card p-4 sm:p-6">
+        <article className="flex flex-col gap-3 rounded-md border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="grid size-8 place-items-center rounded-sm border bg-background">
               <Briefcase aria-hidden className="size-4" />
