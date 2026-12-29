@@ -1,3 +1,6 @@
+"use client"
+
+import { useEffect } from "react"
 import { SiteHeader as NibieHeader } from "@nibie/ui"
 import { ThemeSwitch } from "@hermes-cloud/ui/theme-switch"
 import { Button } from "@/components/ui/button"
@@ -8,12 +11,23 @@ import { NAV_LINKS, SITE } from "@/lib/site"
  * Colors come from this app's DESIGN.md tokens through the mapping in globals.css.
  */
 export function SiteHeader() {
+  // A same-page anchor scrolls without dismissing its native popover.
+  useEffect(() => {
+    const menu = document.getElementById("nibie-menu")
+    if (!menu) return
+    function dismiss(event: MouseEvent) {
+      if (event.target instanceof Element && event.target.closest("a[href]")) menu?.hidePopover()
+    }
+    menu.addEventListener("click", dismiss)
+    return () => menu.removeEventListener("click", dismiss)
+  }, [])
+
   return (
     <NibieHeader
       locale="id"
       product="cloud"
       homeHref="/"
-      sticky={false}
+      sticky
       navLabel="Utama"
       // /docs is a separate app; every link is a plain anchor in the shared header.
       nav={[...NAV_LINKS.map((l) => ({ label: l.label, href: l.href })), { label: "Dokumentasi", href: SITE.docsUrl }]}

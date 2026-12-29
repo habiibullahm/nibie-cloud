@@ -71,11 +71,35 @@
   --color-identity-cloud: var(--hc-identity-cloud);
 }
 
-header[data-product="cloud"] {
+/* Share the sticky bar's clearance with fragment navigation and the native menus. */
+:root {
   --header-height: 52px;
+  --header-gap: --spacing(2);
+  --header-clearance: calc(var(--header-height) + 2 * var(--header-gap));
+  scroll-padding-top: var(--header-clearance);
 }
 
-header[data-product="cloud"] > div:first-child,
+header[data-product="cloud"] {
+  @apply cloud-container rounded-md border bg-card;
+  width: calc(100% - 2 * var(--header-gap));
+  top: var(--header-gap);
+  margin-block: var(--header-gap);
+}
+
+header[data-product="cloud"] > div:first-child {
+  @apply gap-3 px-0 lg:gap-6;
+}
+
+header[data-product="cloud"] :is(.nibie-panel, .nibie-sheet) {
+  @apply rounded-md border border-border bg-card;
+  top: var(--header-clearance);
+  max-height: calc(100dvh - var(--header-clearance) - var(--header-gap));
+}
+
+header[data-product="cloud"] .nibie-sheet {
+  inset-inline: var(--header-gap);
+}
+
 footer[data-product="cloud"] > div:first-child {
   @apply cloud-container;
 }

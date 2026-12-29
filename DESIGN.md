@@ -194,7 +194,7 @@ Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a
 - Use a neutral filled row for the current destination, an underline for instance routes and a segmented control for in-page tabs. Keep focus visible with a 2px foreground ring and 2px offset. Use 16px Lucide controls, 12px status icons and 24px empty-state icons. Keep touch targets at least 44px.
 - Use the page surface inside inputs, elevated headers for tables and tabular figures for amounts. Keep disabled controls visibly subdued. Hover raises the surface tone or strengthens the edge. Honor reduced motion.
 
-Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Keep a 44px touch target. The landing header is 52px tall. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
+Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Keep a 44px touch target. The 52px landing header stays 8px from the top while scrolling. Use the 1200px container, at least 8px on each side, the card surface, a hairline border and the 8px radius. Leave 8px below the bar before menus and scroll targets. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
 
 ### Landing hero (#217)
 
