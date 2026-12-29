@@ -58,3 +58,17 @@ test("the floating header keeps section links usable after scrolling", async ({ 
   expect(target!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height)
   await expect(page.locator("#fitur h2")).toBeInViewport()
 })
+
+test("feature grid and onboarding reflow without losing links or items", async ({ page }) => {
+  await page.goto("/#fitur")
+  const features = page.locator("#fitur")
+  const cells = features.getByRole("article")
+  await expect(cells).toHaveCount(6)
+  await expect(features.getByRole("link", { name: "Dokumentasi teknis" })).toHaveAttribute("href", "/docs")
+  await expect(page.locator("#cara-kerja li")).toHaveCount(3)
+  for (const [width, columns] of [[390, 1], [768, 2], [1280, 3], [1440, 3]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    const count = await cells.evaluateAll(els => new Set(els.map(el => el.getBoundingClientRect().x)).size)
+    expect(count).toBe(columns)
+  }
+})
