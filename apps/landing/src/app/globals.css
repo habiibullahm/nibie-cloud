@@ -111,3 +111,25 @@ main [data-slot="button"][data-variant="default"] {
   --primary-hover: color-mix(in srgb, var(--foreground) 90%, var(--background));
   --primary-active: color-mix(in srgb, var(--foreground) 80%, var(--background));
 }
+
+/* Keep the shared product directory and its native touch targets. */
+footer[data-product="cloud"] {
+  @apply py-8;
+}
+
+footer[data-product="cloud"] > div > div:first-child {
+  @apply gap-6 md:grid-cols-5;
+}
+
+footer[data-product="cloud"] :is(section, div:has(> [role="group"])) {
+  @apply mt-6 pt-4;
+}
+
+footer[data-product="cloud"] ul :is(a, span.flex) {
+  @apply min-h-8 pointer-coarse:min-h-11;
+  overflow-wrap: anywhere;
+}
+
+footer[data-product="cloud"] section > div {
+  @apply gap-6 md:grid-cols-3;
+}

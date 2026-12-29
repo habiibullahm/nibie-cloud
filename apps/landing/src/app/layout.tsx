@@ -1,4 +1,3 @@
-import { ThemeSwitch } from "@hermes-cloud/ui/theme-switch"
 import { THEME_SCRIPT } from "@hermes-cloud/ui/theme"
 import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
@@ -66,7 +65,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <SiteHeader />
         <TrialNotice />
         <main id="konten">{children}</main>
-        <div className="cloud-container flex justify-end py-3 lg:hidden"><ThemeSwitch /></div>
         <SiteFooter />
       </body>
     </html>

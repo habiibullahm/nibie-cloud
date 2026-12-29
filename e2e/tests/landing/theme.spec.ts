@@ -7,12 +7,16 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.emulateMedia({ colorScheme: "light" })
     await page.goto("/")
     const html = page.locator("html")
+    const footer = page.getByRole("contentinfo")
     await expect(html).toHaveAttribute("data-theme", "light")
     const hero = page.getByRole("region", { name: "Asisten AI pribadi. Selalu aktif." })
     for (const theme of ["light", "dark"]) {
-      if (theme === "dark") await page.getByRole("button", { name: "Gelap", exact: true }).click()
+      if (theme === "dark") await footer.getByRole("button", { name: "Gelap", exact: true }).click()
       await expect(html).toHaveAttribute("data-theme", theme)
-      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(async () => {
+        await document.fonts.ready
+        window.scrollTo({ top: 0, behavior: "instant" })
+      })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
       expect(await hero.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
       const demo = hero.getByRole("img", { name: /Demo dasbor/ })
@@ -25,7 +29,7 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     if (width === 768) await expectNoSeriousViolations(page)
-    await page.getByRole("button", { name: "Sistem", exact: true }).click()
+    await footer.getByRole("button", { name: "Sistem", exact: true }).click()
     await expect(html).toHaveAttribute("data-theme", "light")
     await page.emulateMedia({ colorScheme: "dark" })
     await expect(html).toHaveAttribute("data-theme", "dark")
