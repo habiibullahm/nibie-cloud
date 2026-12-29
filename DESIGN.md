@@ -35,6 +35,14 @@ typography:
     fontFamily: Onest
     fontSize: 0.875rem
     fontWeight: 400
+  section:
+    fontFamily: Bricolage Grotesque
+    fontSize: 1rem
+    fontWeight: 600
+  label:
+    fontFamily: Onest
+    fontSize: 0.8125rem
+    fontWeight: 600
   label-caps:
     fontFamily: Bricolage Grotesque
     fontSize: 0.75rem
@@ -56,10 +64,15 @@ spacing:
   xl3: 40px
   xl4: 48px
 components:
+  table-header:
+    backgroundColor: "{colors.elevated}"
+    textColor: "{colors.secondary}"
+    typography: "{typography.label}"
+    padding: "0 16px"
   button-primary:
     backgroundColor: "{colors.tertiary}"
     textColor: "{colors.on-tertiary}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: "10px 16px"
     typography: "{typography.body-md}"
   card:
@@ -69,7 +82,7 @@ components:
     padding: 16px
     typography: "{typography.body-md}"
   input:
-    backgroundColor: "{colors.elevated}"
+    backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
     rounded: "{rounded.sm}"
     padding: "10px 12px"
@@ -77,19 +90,19 @@ components:
   button-secondary:
     backgroundColor: "{colors.secondary-surface}"
     textColor: "{colors.primary}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: "10px 16px"
     typography: "{typography.body-md}"
   button-outline:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: "10px 16px"
     typography: "{typography.body-md}"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.on-tertiary}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: "10px 16px"
     typography: "{typography.body-md}"
   muted-text:
@@ -165,10 +178,21 @@ accent plane, so it adapts to light and dark themes without an ink tile.
 | `h2` | Bricolage Grotesque | 2rem (1.5rem on phones) | 700 |
 | `lead` | Onest | 1rem | 400 |
 | `body-md` | Onest | 0.875rem | 400 |
+| `section` | Bricolage Grotesque | 1rem | 600 |
+| `label` | Onest | 0.8125rem | 600 |
 | `label-caps` | Bricolage Grotesque | 0.75rem | 600 |
 | `mono` | ui-monospace, SFMono-Regular, Menlo, monospace | 0.8125rem | 400 |
 
-`display`, `h2` and `lead` are the marketing scale. Only the public landing page (`apps/landing`) uses them, for the hero headline, section headings and the hero lead paragraph. The dashboard and the docs stay on `h1`, `body-md`, `label-caps` and `mono`. Added 2026-11-14 with the approved landing preview (an explicit decision, not an invented value).
+Use display, h2 and lead for marketing. Use sentence case for section titles, labels and statuses in the dashboard and landing page. Keep label-caps for the docs. Reserve mono for IDs, code and technical values.
+
+## Shared UI (#217)
+
+Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a local file dependency. Keep the app import paths stable with direct re-exports. Refresh both installs after changing the package. The Updraft mark and primary action are the main brand signals. Aim for roughly 95% neutral surfaces and text.
+
+- Use a 224px desktop navigation rail, a 56px toolbar and a 1120px content measure. Below 1024px use the navigation sheet. Use 16px phone gutters, 24px on tablets and 32–48px on the desktop.
+- Group related controls 8–12px apart. Use 16px panel insets, 24–32px between tasks and 48px between marketing sections. Separate instance rows with space. Keep status next to the name and the management link aligned to the right on wide screens.
+- Use a neutral filled row for the current destination, an underline for instance routes and a segmented control for in-page tabs. Keep focus visible with a 2px foreground ring and 2px offset. Use 16px Lucide controls, 12px status icons and 24px empty-state icons. Keep touch targets at least 44px.
+- Use the page surface inside inputs, elevated headers for tables and tabular figures for amounts. Keep disabled controls visibly subdued. Hover raises the surface tone or strengthens the edge. Honor reduced motion.
 
 ## Layout
 
@@ -199,7 +223,7 @@ Corner radius scale:
 ### button-primary
 - backgroundColor: `{colors.tertiary}`
 - textColor: `{colors.on-tertiary}`
-- rounded: `{rounded.sm}`
+- rounded: `{rounded.md}`
 - padding: `10px 16px`
 - typography: `{typography.body-md}`
 
@@ -211,7 +235,7 @@ Corner radius scale:
 - typography: `{typography.body-md}`
 
 ### input
-- backgroundColor: `{colors.elevated}`
+- backgroundColor: `{colors.neutral}`
 - textColor: `{colors.primary}`
 - rounded: `{rounded.sm}`
 - padding: `10px 12px`
@@ -220,21 +244,21 @@ Corner radius scale:
 ### button-secondary
 - backgroundColor: `{colors.secondary-surface}`
 - textColor: `{colors.primary}`
-- rounded: `{rounded.sm}`
+- rounded: `{rounded.md}`
 - padding: `10px 16px`
 - typography: `{typography.body-md}`
 
 ### button-outline
 - backgroundColor: `{colors.neutral}`
 - textColor: `{colors.primary}`
-- rounded: `{rounded.sm}`
+- rounded: `{rounded.md}`
 - padding: `10px 16px`
 - typography: `{typography.body-md}`
 
 ### button-destructive
 - backgroundColor: `{colors.destructive}`
 - textColor: `{colors.on-tertiary}`
-- rounded: `{rounded.sm}`
+- rounded: `{rounded.md}`
 - padding: `10px 16px`
 - typography: `{typography.body-md}`
 
