@@ -41,7 +41,7 @@ export function Faq() {
   ]
 
   return (
-    <Section id="faq" label="FAQ" title="Pertanyaan yang sering muncul">
+    <Section split id="faq" label="FAQ" title="Pertanyaan yang sering muncul">
       <Accordion type="single" collapsible defaultValue="item-0" className="border-y">
         {items.map((item, index) => (
           <AccordionItem key={item.q} value={`item-${index}`}>

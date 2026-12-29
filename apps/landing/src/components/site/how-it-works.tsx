@@ -6,11 +6,11 @@ import { Section } from "./section"
 const STEPS = [
   {
     title: "Buat akun",
-    body: "Setujui ketentuan, lalu daftar dengan Google atau email. Jika memakai email, masukkan kode verifikasi yang kami kirim.",
+    body: "Setujui ketentuan dan daftar dengan Google atau email. Untuk email, masukkan kode verifikasi yang kami kirim.",
   },
   {
     title: "Buat agen dan hubungkan provider AI",
-    body: "Beri nama agen dan pilih paket. Bayar paket berbayar lewat saldo atau QRIS. NibieRouter terhubung otomatis. Kamu bisa memakai API key sendiri setelah agen aktif.",
+    body: "Beri nama agen dan pilih paket. Untuk paket berbayar, gunakan saldo atau QRIS. NibieRouter terhubung otomatis. Kamu bisa memakai API key sendiri setelah agen aktif.",
   },
   {
     title: "Mulai gunakan Hermes",
@@ -20,7 +20,7 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <Section id="cara-kerja" label="Cara kerja" title="Dari daftar sampai balasan pertama">
+    <Section className="bg-card" id="cara-kerja" label="Cara kerja" title="Dari daftar sampai balasan pertama">
       <ol className="grid gap-6 md:grid-cols-3">
         {STEPS.map(({ title, body }, index) => (
           <li key={title} className="grid content-start gap-2 border-t pt-4">

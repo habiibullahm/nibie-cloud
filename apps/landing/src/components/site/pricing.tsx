@@ -2,7 +2,8 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
 import { FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
-import { CONSOLE_IMPLEMENTATION_URL, ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
+import { ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
+import { UseCases } from "./use-cases"
 import { Section } from "./section"
 
 export function Pricing({ headingLevel = "section" }: { headingLevel?: "section" | "page" }) {
@@ -32,7 +33,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           )}
         </div>
       </Card>
-      <div id="paket-berbayar" className="mt-6 grid scroll-mt-6 gap-4">
+      <div id="paket-berbayar" className="mt-8 grid scroll-mt-6 gap-4">
         <div className="grid gap-1">
           <h3 className="type-section">Paket berbayar</h3>
           <p className="text-muted-foreground">
@@ -51,7 +52,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
         </div>
       </div>
       <p role="note" className="mt-4 text-sm text-muted-foreground">
-        <strong className="font-normal text-foreground">Biaya AI. </strong>
+        <strong className="font-medium text-foreground">Biaya AI. </strong>
         {credits ? <>Kredit NibieRouter {credits} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. </> : null}
         Di luar kredit itu, atau pada paket tanpa kredit, pemakaian AI ditagih terpisah oleh NibieRouter atau provider
         pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
@@ -61,19 +62,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
         {FIRST_MONTH_PLANS.length > 0 ? " Harga bulan pertama berlaku untuk bulan berbayar pertama setiap akun, bulan berikutnya memakai harga biasa." : ""} Lihat <a href="/kebijakan-refund" className="font-medium text-foreground hover:underline">Kebijakan Refund</a> dan{" "}
         <a href="/syarat-layanan" className="font-medium text-foreground hover:underline">Syarat Layanan</a>.
       </p>
-      <aside className="mt-6 grid items-center gap-3 border-t pt-4 sm:grid-cols-[1fr_auto]">
-        <div className="grid gap-1">
-          <h3 className="type-section">Butuh bantuan implementasi?</h3>
-          <p className="text-muted-foreground">
-            Bantuan setup dan implementasi lewat Nibie Console bersifat opsional. Biayanya terpisah dari pembayaran hosting.
-          </p>
-        </div>
-        <div>
-          <Button asChild variant="outline">
-            <a href={CONSOLE_IMPLEMENTATION_URL}>Buka Nibie Console</a>
-          </Button>
-        </div>
-      </aside>
+      <UseCases />
     </>
   )
   if (headingLevel === "page") return <div>{body}</div>

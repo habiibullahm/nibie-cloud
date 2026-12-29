@@ -1,55 +1,34 @@
-import { Briefcase, UserRound } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CONSOLE_IMPLEMENTATION_URL } from "@/lib/site"
-import { Section } from "./section"
 
 export function UseCases() {
   return (
-    <Section
+    <aside
       id="cocok-untuk"
-      label="Hosting dan implementasi"
-      title="Hosting AI agent di Nibie Cloud, implementasi dibantu di Nibie Console"
-      intro="Individu maupun bisnis memakai paket hosting Nibie Cloud yang sama. Untuk jasa setup dibantu dan proyek implementasi, gunakan Nibie Console."
+      aria-label="Hosting dan implementasi"
+      className="mt-6 grid gap-6 border-t pt-6 md:grid-cols-2 md:gap-12"
     >
-      <div className="grid gap-4 md:grid-cols-2">
-        <article className="flex flex-col gap-3 rounded-md border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="grid size-8 place-items-center rounded-sm border bg-background">
-              <UserRound aria-hidden className="size-4" />
-            </span>
-            <Badge variant="outline">Mandiri</Badge>
-          </div>
-          <h3 className="type-section">Hosting AI Agent Mandiri</h3>
-          <p className="text-muted-foreground">
-            Deploy sendiri dengan satu container dan volume terisolasi. Pilih model AI lewat NibieRouter atau kunci API
-            sendiri (BYOK), mulai Rp 10.000 di bulan pertama bagi akun yang memenuhi syarat lalu Rp 25.000 per bulan.
-          </p>
-          <div className="mt-auto">
-            <Button asChild variant="outline">
-              <a href="#paket-berbayar">Lihat paket hosting</a>
-            </Button>
-          </div>
-        </article>
-        <article className="flex flex-col gap-3 rounded-md border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="grid size-8 place-items-center rounded-sm border bg-background">
-              <Briefcase aria-hidden className="size-4" />
-            </span>
-            <Badge variant="outline">Nibie Console</Badge>
-          </div>
-          <h3 className="type-section">Butuh bantuan implementasi?</h3>
-          <p className="text-muted-foreground">
-            Konsultasi, perancangan ruang lingkup, setup dibantu, dan serah terima asisten AI bisnis ditangani oleh
-            Nibie Console, berjalan di atas langganan hosting Nibie Cloud.
-          </p>
-          <div className="mt-auto">
-            <Button asChild variant="outline">
-              <a href={CONSOLE_IMPLEMENTATION_URL}>Buka Nibie Console</a>
-            </Button>
-          </div>
-        </article>
+      <div className="grid justify-items-start gap-2">
+        <h3 className="type-section">Hosting AI Agent Mandiri</h3>
+        <p className="text-muted-foreground">
+          Individu dan bisnis memakai paket yang sama. Jalankan agen di container dan volume terisolasi
+          dengan NibieRouter atau kunci API sendiri (BYOK).
+        </p>
+        <Button asChild variant="link">
+          <a href="#paket-berbayar">Lihat paket hosting <ArrowRight aria-hidden /></a>
+        </Button>
       </div>
-    </Section>
+      <div className="grid justify-items-start gap-2">
+        <h3 className="type-section">Butuh bantuan implementasi?</h3>
+        <p className="text-muted-foreground">
+          Nibie Console membantu dari konsultasi dan penentuan ruang lingkup hingga penyiapan dan serah
+          terima asisten AI. Layanan ini opsional dan ditagih terpisah dari hosting.
+        </p>
+        <Button asChild variant="link">
+          <a href={CONSOLE_IMPLEMENTATION_URL}>Buka Nibie Console <ArrowRight aria-hidden /></a>
+        </Button>
+      </div>
+    </aside>
   )
 }
