@@ -1,10 +1,21 @@
 # Current State — Hermes Cloud
 
-## 2026-12-29 · First reply and recovery (#210, local candidate only)
+## 2026-12-29 · First reply and recovery released (#210, PR #213)
 
-- Main at inspection was `15e1762`. The earlier draft entry below predates the release update in #208. Do not infer the running SHA from it.
-- Landing `bf1960d` and dashboard `7a35114` clarify AI cost, chat setup and support triage. No deployment, pricing, authentication or backend change.
-- [Review, screenshots and release gates](product-review-2026-12-29.md). Local checks passed (95 landing, 348 web, 63 T0). Real inference, authenticated admin and payment settlement remain unverified in this pass.
+- **Live.** #213 (head `94dce23`) merged as `830a5ea`, identical tree. Cloudflare built landing (version `3a82d2dd`), web (`12fa25db`) and docs (`c1748699`) from
+  that commit. No change under `src`, `prisma` or `deploy`, so the backend was not redeployed. No migration, price or auth change.
+- **Production checks (read-only).** 9 routes x 3 widths x 2 themes: all 200, no page overflow. Axe at 390 and 768 px found no serious or critical violation after
+  the rollout. One early load of sign-in mixed old HTML with new assets (404 on CSS and JS); 24 of 24 repeats were clean. Unsigned webhook 400, operator routes 404,
+  customer and admin routes 401 without a token. The CSP console errors were there before (#211).
+- **T1 ran for real for the first time in this release, locally.** 12/12 on the merged tree with the Auth service from `compose.local.yaml`, PostgreSQL, Redis and stub
+  containers. **In CI the `t1` job shows success while its "Run T1" step is skipped**, because the `E2E_*` secrets are not set. Do not count it as a pass.
+- **T2: 3 passed, 1 skipped.** The signed-in check needs `PROD_SMOKE_EMAIL` and `PROD_SMOKE_PASSWORD`, also not set in CI.
+- **Payment, simulated only.** Browser checkout created the invoice; the local simulator then applied the webhook path: `PAID`, subscription and instance `ACTIVE`. A
+  second submit added nothing. The simulator's own "Bayar simulasi" button answers 415 in a browser (form content type), so it was submitted with curl. QA tool only.
+- **Still blocked.** Real AI reply on a founder-owned production agent, a real QRIS settlement in this pass, signed-in production, physical devices. The pilot stays
+  on hold until those and the capacity check from 2027-01-03 ([gates](handoff-console-operations.md)).
+- **Rollback.** Revert `830a5ea` through a PR, or promote the previous Worker versions: landing `02c51830`, web `04e46e8a`, docs `a7ba76ab`. No database step.
+- [Review and screenshots](product-review-2026-12-29.md).
 
 ## 2026-12-29 · Final product direction & 1 Jan 2027 launch readiness (draft PR stack, not deployed)
 
