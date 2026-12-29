@@ -127,7 +127,7 @@ Setup and rules: [setup.md](setup.md), "Free trial". The admin Instance page sho
   the fee added on top every payment becomes `amount_mismatch`.
 - Webhook URL, signing secret and token, and Redirect URLs are set separately for Sandbox and Live. After rolling a
   secret or the API key in SumoPod, update the backend env and recreate it in the same sitting.
-- Invoices are created with a one-hour expiry (`expires_in_hours: 1`), matching our own 60 minutes, so an old QR
+- Invoices expire after `INVOICE_EXPIRY_MINUTES` (default 360, 6 hours), sent to SumoPod as `expires_in_hours`, so an old QR
   cannot be paid after the customer opened a new invoice.
 
 ## Open questions for SumoPod
