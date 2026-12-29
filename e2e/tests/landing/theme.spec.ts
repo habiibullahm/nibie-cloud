@@ -8,7 +8,16 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.goto("/")
     const html = page.locator("html")
     await expect(html).toHaveAttribute("data-theme", "light")
-    await page.getByRole("button", { name: "Gelap", exact: true }).click()
+    const hero = page.getByRole("region", { name: "Asisten AI pribadi. Selalu aktif." })
+    for (const theme of ["light", "dark"]) {
+      if (theme === "dark") await page.getByRole("button", { name: "Gelap", exact: true }).click()
+      await expect(html).toHaveAttribute("data-theme", theme)
+      await page.evaluate(() => document.fonts.ready)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+      expect(await hero.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+      await expect(hero.getByRole("img", { name: /Demo dasbor/ })).toBeVisible()
+      await expectNoSeriousViolations(page)
+    }
     await page.goto("/harga")
     await expect(html).toHaveAttribute("data-theme", "dark")
     await page.evaluate(() => document.fonts.ready)
@@ -16,5 +25,7 @@ for (const width of [390, 768, 1280, 1440]) {
     if (width === 768) await expectNoSeriousViolations(page)
     await page.getByRole("button", { name: "Sistem", exact: true }).click()
     await expect(html).toHaveAttribute("data-theme", "light")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await expect(html).toHaveAttribute("data-theme", "dark")
   })
 }

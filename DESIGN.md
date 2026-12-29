@@ -196,6 +196,10 @@ Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a
 
 Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Keep a 44px touch target. The landing header is 52px tall. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
 
+### Landing hero (#217)
+
+Use the 1200px container with 48px top and 32px bottom padding. Center the display heading using the existing Bricolage Grotesque 600 face at the display scale and limit the lead to 35rem. Use large (40px) buttons with a neutral foreground fill for the primary action and an outline for pricing. Standalone supporting links underline on hover. Allow 32px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components.
+
 ## Layout
 
 Spacing scale (use the named scale; avoid arbitrary values):

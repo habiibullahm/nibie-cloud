@@ -184,10 +184,22 @@ describe("hero", () => {
     expect(html(14)).toContain("Coba gratis 14 hari")
   })
 
-  it("uses the Web and Mobile badge without a trial", () => {
+  it("shows Web and Mobile in the benefit strip without a redundant trial badge", () => {
     expect(html(0)).not.toContain("Coba gratis")
-    expect(html(0)).toContain("Webapp + Hermes Mobile")
+    expect(html(0)).toContain("Web &amp; Mobile")
+    expect(html(0)).not.toContain("Webapp + Hermes Mobile")
     expect(html(0)).not.toMatch(/beta/i)
+  })
+
+  it("uses the existing access request when self-service sign-up is closed", () => {
+    vi.stubEnv("NEXT_PUBLIC_SIGNUP_OPEN", "false")
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", undefined)
+    try {
+      expect(html(0)).toContain('href="/kontak"')
+      expect(html(0)).not.toContain(SITE.registerUrl)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it("has no outdated beta badge with or without a trial", () => {
@@ -200,11 +212,16 @@ describe("hero", () => {
     const useCasesHtml = renderToStaticMarkup(createElement(UseCases))
     const featuresHtml = renderToStaticMarkup(createElement(Features))
     const pricingHtml = renderToStaticMarkup(createElement(Pricing))
-    expect(heroHtml).toContain("Asisten AI pribadi yang aktif 24 jam.")
-    expect(heroHtml).toContain("Contoh draf balasan pelanggan")
+    expect(heroHtml).toContain("Managed Hermes Hosting")
+    expect(heroHtml.replace(/<[^>]*>/g, "")).toContain("Asisten AI pribadi. Selalu aktif.")
+    expect(heroHtml).toContain("Jalankan Hermes tanpa mengurus server. Akses dari web, aplikasi seluler, dan Telegram.")
+    expect(heroHtml).toContain("Hosting untuk akun yang memenuhi syarat")
+    expect(heroHtml).toContain("Pemakaian AI ditagih terpisah")
+    expect(heroHtml).toContain("Telegram opsional")
+    expect(heroHtml).toContain('href="/docs"')
     expect(heroHtml).toContain("Hosting tanpa kredit AI")
     expect(heroHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
-    expect(heroHtml).toContain("memerlukan akun Nous")
+    expect(heroHtml).toContain("Web dan aplikasi perlu akun Nous")
     expect(heroHtml).not.toContain("hermes status")
     expect(heroHtml).toContain("Buat AI Agent")
     expect(heroHtml).toContain("Butuh bantuan implementasi?")

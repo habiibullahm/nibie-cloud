@@ -34,6 +34,7 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
   await expect(page.getByRole("link", { name: "Mulai gratis" })).toHaveAttribute("href", "/dashboard/register")
 
   await page.goto("/")
+  await expect(page.getByRole("link", { name: "Lihat harga", exact: true })).toHaveAttribute("href", "/harga#paket-berbayar")
   await expect(page.getByRole("link", { name: "Buat AI Agent" })).toHaveAttribute("href", "/dashboard/register")
   await expect(page.getByRole("link", { name: "Butuh bantuan implementasi?" })).toHaveAttribute("href", "https://console.nibie.app/#mulai")
   const ctas = await page.getByRole("link", { name: "Mulai gratis" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))

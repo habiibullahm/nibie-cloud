@@ -16,11 +16,13 @@ import { useBetaSlots } from "@/lib/use-beta-slots"
 import { useTrialClosed } from "@/lib/use-trial-closed"
 import { waitlistUrl } from "@/lib/waitlist"
 
-/** Hero badge: adds the live Starter Free slot status once the public quote loads. */
+/** The benefit strip already lists Web & Mobile. Only show trial or capacity news here. */
 export function FreeTierBadge({ trialDays = freeTrialDays() }: { trialDays?: number }) {
   const slots = useBetaSlots()
   const closed = useTrialClosed()
-  return <>{freeTierBadgeText(trialLabel(trialDays), slots, closed)}</>
+  const trial = trialLabel(trialDays)
+  if (closed || (!trial && !slots)) return null
+  return <p>{freeTierBadgeText(trial, slots)}</p>
 }
 
 /**

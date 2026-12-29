@@ -1,4 +1,9 @@
 # Current State — Hermes Cloud
+## 2026-12-30 · Main landing hero (#217, pending founder review)
+
+- Centered the hero and replaced the conversation example with a labeled dashboard demo. The preview uses isolated examples and the shared Card, Button, ResourceName and ResourceStatus. The price link keeps the paid-plan anchor. Trial availability, account requirements, separate AI charges and the eligible first-month and renewal prices remain next to the actions.
+- Landing typecheck, lint, 96 unit tests and static build passed. E2E typecheck and all 30 landing Playwright tests passed, including keyboard, theme persistence and System mode. At 390, 768, 1280 and 1440px in both palettes, visual checks found no horizontal overflow and axe reported no serious or critical violations. Design lint and export passed.
+- Local review only. No changes to other landing sections, dashboard behavior or production.
 
 ## 2026-12-29 · Precision UI refinement (#217, pending founder review)
 
