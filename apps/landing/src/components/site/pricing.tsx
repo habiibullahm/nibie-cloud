@@ -52,7 +52,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
       </div>
       <p role="note" className="mt-4 text-sm text-muted-foreground">
         <strong className="font-normal text-foreground">Biaya AI. </strong>
-        {credits ? <>Kredit {credits} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. </> : null}
+        {credits ? <>Kredit NibieRouter {credits} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. </> : null}
         Di luar kredit itu, atau pada paket tanpa kredit, pemakaian AI ditagih terpisah oleh NibieRouter atau provider
         pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
       </p>

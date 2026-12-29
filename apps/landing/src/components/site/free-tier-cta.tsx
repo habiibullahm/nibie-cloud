@@ -43,14 +43,14 @@ export function FreeTierCta({
   const href = closed ? "/harga#paket-berbayar" : freeTierCtaHref(slots, SITE.registerUrl, waitlistHref)
   const note = closed
     ? `Pendaftaran uji coba gratis ditutup ${FREE_TRIAL_DEADLINE}.`
-    : [freeTierNote(slots), `Mulai paling lambat ${FREE_TRIAL_DEADLINE}.`].filter(Boolean).join(" ")
+    : freeTierNote(slots)
   return (
     <>
       <Button asChild size="lg">
         <a href={href}>{label}</a>
       </Button>
       {children}
-      <p className="basis-full text-[0.8125rem] text-muted-foreground" aria-live="polite">
+      <p className="type-label basis-full font-normal text-muted-foreground empty:hidden" aria-live="polite">
         {note}
       </p>
     </>
