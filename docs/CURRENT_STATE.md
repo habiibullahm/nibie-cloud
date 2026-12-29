@@ -1,5 +1,11 @@
 # Current State — Hermes Cloud
 
+## 2026-12-29 · UI correction (#217, pending founder review)
+
+- Supersedes the earlier visual pass. Shared System, Light and Dark controls, neutral surfaces, compact dashboard rows and revised landing layout. Theme selection persists across both apps on the same origin.
+- Local production builds, typechecks, lint and unit tests passed (348 dashboard, 95 landing). Playwright T0 passed 72/72 after correcting footer contrast and header overflow. Both themes checked across 29 routes at 390, 768, 1280 and 1440px, plus 40 dashboard axe checks.
+- No isolated T1 stack configured for this checkout. No production or release actions. Founder visual approval remains required.
+
 ## 2026-12-29 · Customer UI and landing refresh (#217)
 
 - Local review branch only. Dashboard and landing use the theme and six shadcn primitives from `apps/cloud-ui`. Reinstall both packages after changing the local dependency. No API, deployment, pricing or authentication changes.
