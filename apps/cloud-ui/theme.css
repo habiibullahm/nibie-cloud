@@ -2,7 +2,7 @@
  * Nibie Cloud theme. Every literal value below is transcribed from the root DESIGN.md
  * (colors, typography, rounded, spacing). Interaction tones are derived from those tokens
  * with color-mix(), using the same formulas as the approved design-preview.html.
- * Dark-neutral by default; the light palette (DESIGN.md "Light theme", approved 2026-11-19) only redefines the
+ * System preference is resolved before paint; the light palette (DESIGN.md "Light theme", approved 2026-11-19) only redefines the
  * --hc-* tokens under [data-theme="light"], so every component follows without a second set of classes.
  * --hc-ink is the dark neutral in both themes: hover/active shading and the dialog scrim mix toward it, and the
  * on-dark brand mark sits on it.
@@ -19,18 +19,18 @@
  * switch-on track.
  */
 :root {
-  --hc-primary: #f3f4f6;
-  --hc-secondary: #9ca3aa;
+  --hc-primary: #ededed;
+  --hc-secondary: #a3a3a3;
   --hc-tertiary: #ad5b3c;
-  --hc-neutral: #0b0d0f;
+  --hc-neutral: #0a0a0a;
   --hc-on-tertiary: #ffffff;
-  --hc-border: #2a2f34;
+  --hc-border: #303030;
   --hc-border-strong: #6b747c;
-  --hc-card-bg: #14171a;
-  --hc-elevated: #1b1f23;
-  --hc-secondary-surface: #24292e;
+  --hc-card-bg: #111111;
+  --hc-elevated: #181818;
+  --hc-secondary-surface: #242424;
   --hc-destructive: #b84a4a;
-  --hc-ink: #0b0d0f;
+  --hc-ink: #0a0a0a;
   --hc-identity-cloud: #4ca5de;
 
   --background: var(--hc-neutral);
@@ -67,16 +67,16 @@
   color-scheme: dark;
 }
 
-/* DESIGN.md "Light theme". Contrast: secondary text 5.57:1 on the darkest light surface, border-strong 3.44:1. */
+/* DESIGN.md "Light theme". */
 :root[data-theme="light"] {
-  --hc-primary: #111417;
-  --hc-secondary: #545c64;
-  --hc-neutral: #f6f7f8;
-  --hc-border: #dadee2;
+  --hc-primary: #171717;
+  --hc-secondary: #525252;
+  --hc-neutral: #fafafa;
+  --hc-border: #e5e5e5;
   --hc-border-strong: #7a838b;
   --hc-card-bg: #ffffff;
-  --hc-elevated: #f0f2f4;
-  --hc-secondary-surface: #e6e9ec;
+  --hc-elevated: #f5f5f5;
+  --hc-secondary-surface: #ebebeb;
   --hc-identity-cloud: #19679b;
   --backdrop: color-mix(in srgb, var(--hc-ink) 40%, transparent);
 
@@ -139,7 +139,7 @@
     @apply bg-background text-foreground font-sans antialiased;
     font-size: 0.875rem; /* typography.body-md */
     font-weight: 400;
-    line-height: 1.55;
+    line-height: 1.45;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -206,9 +206,9 @@
 @layer components {
   /* typography.h1 */
   .type-h1 {
-    font-family: var(--font-heading);
-    font-size: 1.75rem;
-    font-weight: 700;
+    font-family: var(--font-sans);
+    font-size: 1.5rem;
+    font-weight: 600;
     line-height: 1.15;
     letter-spacing: -0.015em;
   }
@@ -220,8 +220,8 @@
     line-height: 1.4;
   }
   .type-section {
-    font-family: var(--font-heading);
-    font-size: 1rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.4;
     letter-spacing: -0.015em;
@@ -231,7 +231,7 @@
     font-family: var(--font-sans);
     font-size: 0.875rem;
     font-weight: 400;
-    line-height: 1.55;
+    line-height: 1.45;
   }
   /* typography.mono */
   .type-mono {
@@ -250,4 +250,12 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@utility cloud-container {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (min-width: 640px) { padding-inline: 24px; }
 }

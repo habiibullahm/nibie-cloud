@@ -79,7 +79,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
   if (error) {
     const notFound = error instanceof ApiError && error.status === 404
     return (
-      <div className="grid gap-6">
+      <div className="grid gap-4">
         <BackLink t={t} />
         <Alert variant={notFound ? "default" : "destructive"}>
           <AlertTitle>{notFound ? t("Instance not found") : t("Could not load this instance")}</AlertTitle>
@@ -95,7 +95,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-4">
       <BackLink t={t} />
       <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
@@ -142,7 +142,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "hit-area relative -mb-px inline-flex rounded-t-sm border-b-2 border-transparent px-3 py-3 whitespace-nowrap text-muted-foreground no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "hit-area relative -mb-px inline-flex rounded-t-sm border-b-2 border-transparent px-3 py-2 whitespace-nowrap text-muted-foreground no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     active && "border-foreground font-medium text-foreground"
                   )}
                 >

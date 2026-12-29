@@ -124,21 +124,21 @@ export function DeployForm() {
   // Not while an order is running or just made its instance: the form then still shows the payment or opens that instance.
   if (!busy && !create.isSuccess && !checkout.isSuccess && plans.data?.some((p) => p.availability === "account_limit")) {
     return (
-      <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 gap-4">
         <PageHeader title={t("Deploy a Hermes instance")} className="pb-3" />
         <AccountLimit instances={instances.data} />
       </div>
     )
   }
   return (
-    <form onSubmit={submit} noValidate className="grid min-w-0 gap-6">
+    <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
       <PageHeader
         actions={showRegion ? <PreviewNote what="Plans, regions and pricing" /> : null}
         title={t("Deploy a Hermes instance")}
         className="pb-3"
       />
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid min-w-0 gap-6">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-4">
           <section className="grid gap-2">
             <div className="grid max-w-md gap-2">
               <Label htmlFor="instance-name">{t("Instance name")}</Label>
@@ -264,7 +264,7 @@ export function DeployForm() {
             </details>
           </div>
         </div>
-        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-4 lg:sticky lg:top-24" aria-labelledby="sum-title">
+        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-3 lg:sticky lg:top-24" aria-labelledby="sum-title">
           <h2 id="sum-title" className="sr-only">
             {t("Summary")}
           </h2>
@@ -343,7 +343,7 @@ function OptionCard({
     <Label
       htmlFor={id}
       className={cn(
-        "flex items-start gap-3 rounded-md border bg-card p-4 transition-colors",
+        "flex items-start gap-3 rounded-md border bg-card p-3 transition-colors",
         disabled ? "cursor-not-allowed" : "cursor-pointer hover:border-muted-foreground",
         selected && "border-foreground bg-elevated ring-1 ring-foreground"
       )}

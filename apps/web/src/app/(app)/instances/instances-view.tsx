@@ -68,7 +68,7 @@ export function InstancesView() {
   const shown = data ? arrangeInstances(data, group, sort) : []
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       <PageHeader
         title={t("Instances")}
         description={t("Each instance is a dedicated Hermes runtime with its own persistent storage.")}
@@ -151,7 +151,7 @@ export function InstancesView() {
               </Button>
             </div>
           ) : (
-            <ul className="grid gap-3" aria-labelledby="instances-title">
+            <ul className="grid divide-y overflow-hidden rounded-md border bg-card" aria-labelledby="instances-title">
               {shown.map((i) => (
                 <li key={i.id}>
                   <InstanceCard instance={i} />
@@ -239,12 +239,12 @@ function InstanceCard({ instance }: { instance: Instance }) {
   const reason = instance.statusReason ?? (p.tone === "ok" ? null : p.defaultReason)
 
   return (
-    <article className="relative grid min-w-0 gap-3 rounded-md border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6 sm:gap-y-2 transition-colors focus-within:border-muted-foreground hover:border-muted-foreground">
+    <article className="relative grid min-w-0 gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 transition-colors focus-within:bg-row-hover hover:bg-row-hover">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <h3 className="type-section min-w-0 break-words text-foreground">
           <Link
             href={`/instances/${instance.id}`}
-            className="rounded-sm text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+            className="rounded-sm text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-inset focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
           >
             {instance.name}
           </Link>
