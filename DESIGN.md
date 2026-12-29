@@ -137,7 +137,10 @@ components:
 
 ## Overview
 
-Nibie Cloud hosts Hermes agents. The public site explains the product and guides signup. The dashboard prioritizes status, decisions and routine tasks. Both use one component library, one semantic palette and one theme preference.
+Nibie Cloud uses **one shared design system** (canonical components in `apps/cloud-ui`, semantic palette, typography, motion tokens, and adaptive themes) with **two contextual art directions**:
+
+- **Landing (`apps/landing`) — Technical Editorial Minimalism:** monochrome-first, editorial typography, alternating section compositions, authentic product previews, flowing Updraft contours, and calm purposeful motion.
+- **Dashboard (`apps/web`) — Refined Operational Minimalism:** flat semantic surfaces, precise alignment, compact controls, tonal separation, clear active states, semantic status indicators, and subtle functional micro-interactions without marketing decoration or entrance animations.
 
 ## Colors
 
@@ -193,20 +196,38 @@ Use Onest 400 for copy and field values, 500 for button labels and 600 for inter
 
 Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a local file dependency. Keep the app import paths stable with direct re-exports. Refresh both installs after changing the package. Reuse ecosystem navigation and branding from `@nibie/ui`. Treat 95% neutral and 5% brand as a heuristic. Keep component states and sizes in the library and control layout at the point of use.
 
-### Dashboard composition
+### Dashboard composition — Refined Operational Minimalism
 
-Keep operational pages compact and predictable.
+Benchmarked against Vercel Geist, Linear, Railway, and NibieRouter operational consoles. Keep operational pages flat, compact, and predictable. Establish hierarchy through tonal surface separation (`neutral`, `card-bg`, `elevated`), typography, crisp active states, and semantic status indicators rather than drop shadows or nested cards. Avoid decorative backgrounds, marketing reveal animations, and unnecessary visual depth.
 
 - Use a 208px desktop navigation rail, a 48px toolbar and a 1200px content measure. Below 1024px use the navigation sheet. Use 16px phone gutters, 24px on larger screens.
 - Group related controls 8–12px apart. Use 16px panel and dialog insets, 24–32px between tasks and 48px vertical padding for landing sections. Use 8px vertical padding and a hairline divider between instance rows. Keep status next to the name and the management link aligned to the right on wide screens.
 - Use a neutral filled row for the current destination, an underline for instance routes and a segmented control for in-page tabs. Keep focus visible with a 2px foreground ring and 2px offset. Use 16px Lucide controls, 12px status icons and 24px empty-state icons. Keep touch targets at least 44px.
-- Use the page surface inside inputs, elevated headers for tables and tabular figures for amounts. Keep disabled controls visibly subdued. Hover raises the surface tone or strengthens the edge. Honor reduced motion.
+- Use the page surface inside inputs, elevated headers for tables and tabular figures for amounts. Keep disabled controls visibly subdued. Hover raises the surface tone or strengthens the edge using `--motion-micro` (`150ms`) and `--motion-ease`. Honor reduced motion.
 
 Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Large buttons use control-lg, a 40px minimum height and the same radius. Allow long labels to wrap. Keep a 44px touch target. The 52px landing header stays 8px from the top while scrolling. Use the 1200px container, at least 8px on each side, the card surface, a hairline border and the 8px radius. Leave 8px below the bar before menus and scroll targets. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
 
 ### Landing sections (#217)
 
-Use the same 1200px measure and responsive gutters. Lead with the product, demonstrate the real interface with isolated sample data, then explain features, onboarding, costs and limitations before the final action. Use deliberate whitespace, asymmetric layouts, tonal surfaces, technical illustrations or restrained depth when they explain the product or group a decision. Benchmark similar journeys against NibieRouter and Vercel Geist. Use the shared section and container with a 24px cell inset for the feature grid. Keep the steps unboxed. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and use hover feedback for standalone links.
+Art direction: **Technical Editorial Minimalism** (benchmarked against Linear for visual taste and motion, Vercel for precision, Railway for product storytelling, Resend for restraint, and NibieRouter for ecosystem consistency).
+
+Use the same 1200px measure and responsive gutters. Lead with the product, frame the hero with an abstract Updraft-inspired contour backdrop that stays quiet behind the headline and guides the eye into the real dashboard preview, then alternate editorial compositions across features (hairline matrix), onboarding (unboxed numbered strip), pricing (structured cards + compact footnote and Console bar), FAQ (asymmetric 1:2 split accordion), and closing CTA (bordered horizontal tonal panel). Avoid repetitive card grids, decorative clutter, or excessive prose. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and hover/focus underline feedback for standalone links.
+
+## Motion
+
+All interactive and marketing motion shares one token scale in `apps/cloud-ui/theme.css`. Motion stays calm, composite-only (`opacity`, `transform`, color/border), and honors `prefers-reduced-motion: reduce`.
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `--motion-micro` | `150ms` | Button hover/active, link states, icon transitions |
+| `--motion-standard` | `200ms` | Navigation scroll chrome, accordion expansion, surface transitions |
+| `--motion-reveal` | `460ms` | Hero entrance and one-shot section reveals |
+| `--motion-stagger` | `60ms` | Hero element entrance stagger |
+| `--motion-distance` | `10px` | Vertical reveal translation offset |
+| `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | Primary easing curve across UI and marketing |
+| `--motion-ambient` | `30s` | Ultra-slow hero contour cycle |
+
+Keep content immediately available in SSR HTML without layout shift or hydration mismatch. Section reveals run once on entry and never replay on scroll up. Never use scroll hijacking, bounce curves, typewriter effects, or aggressive parallax.
 
 ### Landing hero (#217)
 
@@ -321,4 +342,4 @@ Corner radius scale:
 - Don't use color alone to convey instance state; pair badges with text (active, degraded, stopped, failed).
 - Exception (approved 2026-11-17): the "Continue with Google" button carries Google's own four-color "G" mark, because Google's sign-in branding requires it. It is the only third-party logo and the only non-Lucide icon; it sits inside an outline button that otherwise follows these tokens, and its colors are not tokens for any other use.
 - Exception (approved 2026-12-14, updated for Brand System v2 on 2026-12-27): the landing page header and footer come from the shared Nibie package `@nibie/ui` (`^0.3.0`; lockup, Products panel, phone menu, footer with a "Produk Nibie lainnya" row), the chrome planned for every Nibie product. It is native HTML, not a second component library: it reads this file's tokens through the mapping in `apps/cloud-ui/theme.css` (ivory to {colors.neutral}, ink to {colors.primary}, line to {colors.border}, brand to the neutral action), so it adds no UI color. Its lockup sets the joined `NibieCloud` wordmark in Bricolage Grotesque 600 ("Nibie" in neutral foreground, "Cloud" in identity blue `#4CA5DE` dark / `#19679B` light).
-- Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs only to the mark and wordmark suffix; never use it for buttons, links, or surfaces.
+- Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs to the mark, wordmark suffix, and restrained low-opacity hero contour accents inspired by the Updraft mark; never use it for buttons, links, or interactive surfaces.

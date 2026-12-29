@@ -96,3 +96,16 @@ test("closing CTA aligns horizontally on desktop and stacks cleanly on mobile", 
   expect(sMobile.y).toBeGreaterThanOrEqual(pMobile.y + pMobile.height)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 })
+
+test("hero backdrop, header scroll state, and section reveals work and respect reduced motion", async ({ page }) => {
+  await page.goto("/")
+  await expect(page.locator(".hero-contours")).toHaveAttribute("aria-hidden", "true")
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }))
+  await expect(page.locator('header[data-product="cloud"]')).toHaveAttribute("data-scrolled", "true")
+  await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0)
+
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/")
+  await expect(page.locator('[data-reveal="pending"]')).toHaveCount(0)
+  expect(await page.locator(".hero-contour-a").evaluate((el) => getComputedStyle(el).animationName)).toBe("none")
+})

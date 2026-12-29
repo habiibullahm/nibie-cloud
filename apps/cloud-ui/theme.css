@@ -46,6 +46,15 @@
   --disabled-foreground: color-mix(in srgb, var(--hc-secondary) 46%, var(--hc-neutral));
   --backdrop: color-mix(in srgb, var(--hc-ink) 78%, transparent);
 
+  /* Shared motion tokens (DESIGN.md). */
+  --motion-micro: 150ms;
+  --motion-standard: 200ms;
+  --motion-reveal: 460ms;
+  --motion-stagger: 60ms;
+  --motion-distance: 10px;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ambient: 30s;
+
   color-scheme: dark;
 }
 

@@ -1,5 +1,13 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Hero contours, landing motion, pricing trim & art directions (#217)
+
+- Added Updraft-inspired flowing SVG/CSS hero contours (`apps/landing/src/components/site/hero-contours.tsx`): monochrome-first with restrained identity-blue accents, quiet-center mask behind the headline/disclosure, soft edge fade toward the product preview, Light/Dark/System support, and ~30s ambient drift frozen under `prefers-reduced-motion`.
+- Added shared motion tokens (`--motion-micro` 150ms, `--motion-standard` 200ms, `--motion-reveal` 460ms, `--motion-stagger` 60ms, `--motion-distance` 10px, `--motion-ease` `cubic-bezier(0.22, 1, 0.36, 1)`, `--motion-ambient` 30s) in `apps/cloud-ui/theme.css` and `apps/cloud-ui/button.tsx` (verified hardlinked/identical in `apps/landing` and `apps/web`). Added staggered CSS hero entrance, one-shot `SectionMotion` scroll reveals, scroll-aware header chrome, and smooth FAQ accordion transitions.
+- Documented both contextual art directions in `DESIGN.md` under one shared design system: **Technical Editorial Minimalism** (landing) and **Refined Operational Minimalism** (dashboard).
+- Trimmed redundant Pricing footnote prose and collapsed `UseCases` into a single compact Nibie Console row while keeping all commercial/legal disclosures intact.
+- Verified `apps/landing` typecheck, lint, unit tests (`100/100`), static build; `apps/web` typecheck, lint, unit tests (`348/348`); `e2e` typecheck and Playwright landing suite (`39/39`, desktop + mobile, including motion & reduced-motion checks). Ready for release PR; no merge or deployment.
+
 ## 2026-12-30 · Closing CTA panel (#217, pending founder review)
 
 - Refactored `ClosingCta` (`apps/landing/src/components/site/closing-cta.tsx`) into a compact, hairline-bordered `Card` (`bg-elevated`) aligned to `.cloud-container`: horizontal desktop split, stacked mobile layout, neutral primary CTA (`Buat AI Agent` via `FreeTierCta`) and outlined secondary CTA (`Hubungi kami` -> `/kontak`), without hardcoding free availability or touching the footer or other sections.

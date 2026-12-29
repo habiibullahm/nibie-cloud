@@ -11,15 +11,27 @@ import { NAV_LINKS, SITE } from "@/lib/site"
  * Colors come from this app's DESIGN.md tokens through the mapping in globals.css.
  */
 export function SiteHeader() {
-  // A same-page anchor scrolls without dismissing its native popover.
+  // Dismiss native phone menu on same-page anchor clicks and mark header scrolled state.
   useEffect(() => {
     const menu = document.getElementById("nibie-menu")
-    if (!menu) return
     function dismiss(event: MouseEvent) {
       if (event.target instanceof Element && event.target.closest("a[href]")) menu?.hidePopover()
     }
-    menu.addEventListener("click", dismiss)
-    return () => menu.removeEventListener("click", dismiss)
+    menu?.addEventListener("click", dismiss)
+
+    const header = document.querySelector<HTMLElement>('header[data-product="cloud"]')
+    function syncScroll() {
+      if (!header) return
+      if (window.scrollY > 12) header.dataset.scrolled = "true"
+      else delete header.dataset.scrolled
+    }
+    syncScroll()
+    window.addEventListener("scroll", syncScroll, { passive: true })
+
+    return () => {
+      menu?.removeEventListener("click", dismiss)
+      window.removeEventListener("scroll", syncScroll)
+    }
   }, [])
 
   return (

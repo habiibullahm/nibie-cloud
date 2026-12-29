@@ -17,7 +17,7 @@ export function HeroPreview() {
     <Card
       role="img"
       aria-label="Demo dasbor Nibie Cloud. Agen saya menampilkan dua agen aktif dan satu agen berhenti."
-      className="pointer-events-none mx-auto mt-6 max-w-248 gap-0 py-0 select-none"
+      className="hero-preview-enter pointer-events-none mx-auto mt-6 max-w-248 gap-0 py-0 select-none"
     >
       <div className="flex h-12 items-center gap-2 border-b px-4">
         <ProductMark product="cloud" size={22} />
