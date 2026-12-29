@@ -4,7 +4,7 @@ import { cn } from "./utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "hit-area relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-foreground aria-disabled:pointer-events-none aria-disabled:bg-disabled aria-disabled:text-disabled-foreground aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "hit-area relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control border border-transparent text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-foreground aria-disabled:pointer-events-none aria-disabled:bg-disabled aria-disabled:text-disabled-foreground aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -16,13 +16,13 @@ const buttonVariants = cva(
         link: "h-auto border-0 px-0 text-foreground underline decoration-input underline-offset-4 hover:decoration-foreground",
       },
       size: {
-        default: "h-9 px-3 py-2",
+        default: "h-8 px-3 py-1",
         xs: "h-8 gap-1 px-2 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 px-3 py-1",
+        sm: "h-8 px-2 py-1",
         lg: "h-10 px-4",
-        icon: "size-9",
+        icon: "size-8",
         "icon-xs": "size-8 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-9",
+        "icon-sm": "size-8",
         "icon-lg": "size-12",
       },
     },
