@@ -11,7 +11,8 @@
   containers. **In CI the `t1` job shows success while its "Run T1" step is skipped**, because the `E2E_*` secrets are not set. Do not count it as a pass.
 - **T2: 3 passed, 1 skipped.** The signed-in check needs `PROD_SMOKE_EMAIL` and `PROD_SMOKE_PASSWORD`, also not set in CI.
 - **Payment, simulated only.** Browser checkout created the invoice; the local simulator then applied the webhook path: `PAID`, subscription and instance `ACTIVE`. A
-  second submit added nothing. The simulator's own "Bayar simulasi" button answers 415 in a browser (form content type), so it was submitted with curl. QA tool only.
+  second submit added nothing. The simulator's "Bayar simulasi" button answered 415 in a browser; fixed after the release (branch `fix/local-payment-form`, local
+  route only). With the fix, a hosting checkout and a wallet top-up both complete in the browser.
 - **Still blocked.** Real AI reply on a founder-owned production agent, a real QRIS settlement in this pass, signed-in production, physical devices. The pilot stays
   on hold until those and the capacity check from 2027-01-03 ([gates](handoff-console-operations.md)).
 - **Rollback.** Revert `830a5ea` through a PR, or promote the previous Worker versions: landing `02c51830`, web `04e46e8a`, docs `a7ba76ab`. No database step.

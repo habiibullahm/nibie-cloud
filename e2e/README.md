@@ -48,7 +48,11 @@ One-time setup for the shared project (Supabase dashboard, project `nibie-cloud-
    (for example `yourname+e2e-lifecycle@gmail.com`).
 3. Put these in `e2e/.env.e2e` locally, or as GitHub repository secrets (**Settings** → **Secrets and variables** → **Actions**):
    `E2E_SUPABASE_URL`, `E2E_SUPABASE_PUBLISHABLE_KEY`, `E2E_USER_PASSWORD`, `E2E_EMAIL_TEMPLATE`.
-   Until the first three exist the T1 job skips itself with a notice.
+   Until the first three exist the T1 job skips itself with a notice. **The job still shows green**: read the "Run T1" step, not the job result.
+
+Without any secret, T1 also runs against the local Auth service in `compose.local.yaml` (last run 2026-12-29, 12/12). Set `E2E_SUPABASE_URL=http://127.0.0.1:55321`,
+any publishable key, a random password, a `service_role` JWT signed with the local key as `E2E_SUPABASE_SECRET_KEY`, and the 55433 / 56380 database and Redis
+URLs. With Colima, start the Compose files directly (`pnpm dev:local` accepts only the default Docker socket) and set `DOCKER_SOCKET_PATH`.
 
 Then: Docker must be running (Docker Desktop is fine), and `pnpm install` must have been run in the repository root and in `apps/web`.
 - `pnpm stack:prep` brings up Postgres and Redis (`compose.yaml`), creates and migrates the `hermes_e2e` database,

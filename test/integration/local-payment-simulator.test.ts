@@ -70,7 +70,11 @@ describe('local payment simulator', () => {
     expect(page.statusCode).toBe(200);
     expect(page.body).toContain('Bayar simulasi');
 
-    const paid = await app.inject({ method: 'POST', url: `/api/v1/local-payments/${orderId}/pay` });
+    // A browser submits the form with this content type and an empty body.
+    const paid = await app.inject({
+      method: 'POST', url: `/api/v1/local-payments/${orderId}/pay`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
     expect(paid.statusCode, paid.body).toBe(303);
     expect(paid.headers.location).toMatch(/\/dashboard\/instances\/[0-9a-f-]+\/billing\?payment=/);
     const paymentRow = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
