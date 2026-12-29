@@ -31,7 +31,7 @@
     font-family: var(--font-sans);
     font-size: 1rem;
     font-weight: 400;
-    line-height: 1.6;
+    line-height: 1.45;
   }
 }
 
@@ -69,4 +69,13 @@
 /* The shared footer uses Cloud's adaptive card surface in both palettes. */
 :root[data-theme="light"] .on-graphite {
   --color-identity-cloud: var(--hc-identity-cloud);
+}
+
+header[data-product="cloud"] {
+  --header-height: 52px;
+}
+
+header[data-product="cloud"] > div:first-child,
+footer[data-product="cloud"] > div:first-child {
+  @apply cloud-container;
 }

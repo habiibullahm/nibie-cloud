@@ -16,9 +16,9 @@ export function Section({
   className?: string
 }) {
   return (
-    <section id={id} className={cn("scroll-mt-4 border-t border-border py-8", className)}>
+    <section id={id} className={cn("scroll-mt-4 border-t border-border py-6", className)}>
       <div className="cloud-container">
-        <header className="mb-6 grid max-w-[66ch] gap-2">
+        <header className="mb-4 grid max-w-[66ch] gap-2">
           <span className="type-label text-muted-foreground">{label}</span>
           <h2 className="type-h2">{title}</h2>
           {intro ? <p className="text-muted-foreground">{intro}</p> : null}
