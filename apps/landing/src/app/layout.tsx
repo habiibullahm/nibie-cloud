@@ -1,4 +1,4 @@
-import { THEME_SCRIPT } from "@hermes-cloud/ui/theme"
+import { CLOUD_VIEWPORT, THEME_SCRIPT } from "@hermes-cloud/ui/theme"
 import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
 import { SiteHeader } from "@/components/site/site-header"
@@ -46,10 +46,7 @@ export const metadata: Metadata = {
   },
 }
 
-export const viewport: Viewport = {
-  themeColor: "#0B0D0F", // colors.neutral
-  colorScheme: "dark",
-}
+export const viewport: Viewport = CLOUD_VIEWPORT
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

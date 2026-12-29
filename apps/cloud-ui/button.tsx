@@ -13,7 +13,7 @@ const buttonVariants = cva(
         outline: "border-input bg-background text-foreground hover:border-muted-foreground hover:bg-card",
         secondary: "border-input bg-secondary text-secondary-foreground hover:bg-surface-hover",
         ghost: "bg-transparent text-foreground hover:bg-secondary",
-        link: "h-auto border-0 px-0 text-foreground underline-offset-4 hover:underline focus-visible:underline",
+        link: "ui-link border-0",
       },
       size: {
         default: "h-8 px-3 py-1",
@@ -26,6 +26,9 @@ const buttonVariants = cva(
         "icon-lg": "size-12",
       },
     },
+    compoundVariants: [
+      { variant: "link", size: ["default", "sm", "xs"], className: "h-auto px-0 py-0" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

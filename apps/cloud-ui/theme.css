@@ -94,9 +94,26 @@
   --color-disabled: var(--disabled);
   --color-disabled-foreground: var(--disabled-foreground);
   --color-backdrop: var(--backdrop);
-  --color-ink: var(--hc-ink);
+
+  /* @nibie/ui names for the same Cloud roles. */
+  --color-ivory: var(--hc-neutral);
+  --color-ivory-raised: var(--hc-elevated);
+  --color-sand: var(--hc-secondary-surface);
+  --color-line: var(--hc-border);
+  --color-ink: var(--hc-primary);
+  --color-ink-2: var(--hc-secondary);
+  --color-ink-3: var(--hc-secondary);
+  --color-graphite: var(--hc-card-bg);
+  --color-graphite-raised: var(--hc-elevated);
+  --color-graphite-line: var(--hc-border);
+  --color-paper: var(--hc-primary);
+  --color-paper-2: var(--hc-secondary);
+  --color-focus: var(--hc-primary);
+  --color-focus-graphite: var(--hc-primary);
+  --color-identity-cloud: var(--hc-identity-cloud);
 
   /* Typography: shared DESIGN.md styles. */
+  --text-label: 0.8125rem;
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -109,6 +126,13 @@
   --radius-lg: 8px;
   --radius-xl: 8px;
   --radius-2xl: 8px;
+}
+
+/* Cloud uses adaptive surfaces even in the ecosystem footer. */
+[data-product="cloud"] {
+  --color-brand: var(--primary);
+  --color-brand-hover: var(--primary-hover);
+  --color-identity-cloud: var(--hc-identity-cloud);
 }
 
 @layer base {
@@ -212,6 +236,9 @@
     font-weight: 400;
     line-height: 1.45;
   }
+  .ui-link {
+    @apply font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline;
+  }
   /* typography.h1 */
   .type-h1 {
     font-family: var(--font-sans);
@@ -223,7 +250,7 @@
   /* typography.label */
   .type-label {
     font-family: var(--font-sans);
-    font-size: 0.8125rem;
+    font-size: var(--text-label);
     font-weight: 600;
     line-height: 1.4;
   }

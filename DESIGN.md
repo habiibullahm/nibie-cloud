@@ -30,6 +30,14 @@ typography:
     fontFamily: Onest
     fontSize: 1rem
     fontWeight: 400
+  control:
+    fontFamily: Onest
+    fontSize: 0.875rem
+    fontWeight: 500
+  control-lg:
+    fontFamily: Onest
+    fontSize: 1rem
+    fontWeight: 500
   body-md:
     fontFamily: Onest
     fontSize: 0.875rem
@@ -74,7 +82,7 @@ components:
     textColor: "{colors.neutral}"
     rounded: "{rounded.control}"
     padding: "4px 12px"
-    typography: "{typography.body-md}"
+    typography: "{typography.control}"
   card:
     backgroundColor: "{colors.card-bg}"
     textColor: "{colors.primary}"
@@ -92,19 +100,19 @@ components:
     textColor: "{colors.primary}"
     rounded: "{rounded.control}"
     padding: "4px 12px"
-    typography: "{typography.body-md}"
+    typography: "{typography.control}"
   button-outline:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.primary}"
     rounded: "{rounded.control}"
     padding: "4px 12px"
-    typography: "{typography.body-md}"
+    typography: "{typography.control}"
   button-destructive:
     backgroundColor: "{colors.destructive}"
     textColor: "{colors.on-destructive}"
     rounded: "{rounded.control}"
     padding: "4px 12px"
-    typography: "{typography.body-md}"
+    typography: "{typography.control}"
   muted-text:
     backgroundColor: "{colors.neutral}"
     textColor: "{colors.secondary}"
@@ -171,13 +179,15 @@ The primary fill uses foreground and its text uses background. Checked boxes and
 | `display` | Bricolage Grotesque | `clamp(2.15rem, 5.2vw + 0.6rem, 4.75rem)` | 600 |
 | `h2` | Onest | 1.75rem (1.5rem on phones) | 600 |
 | `lead` | Onest | 1rem | 400 |
+| `control` | Onest | 0.875rem | 500 |
+| `control-lg` | Onest | 1rem | 500 |
 | `body-md` | Onest | 0.875rem | 400 |
 | `section` | Onest | 0.875rem | 600 |
 | `label` | Onest | 0.8125rem | 600 |
 | `label-caps` | Bricolage Grotesque | 0.75rem | 600 |
 | `mono` | ui-monospace, SFMono-Regular, Menlo, monospace | 0.75rem | 400 |
 
-Use Onest 400 for copy, 500 for controls and 600 for interface headings. Use h1 for dashboard page titles. Marketing uses display for the hero, h2 for sections and lead for supporting copy. Heading levels follow document structure independently of visual size. Use sentence case for section titles, labels and statuses in the dashboard and landing page. Keep label-caps for the docs. Reserve mono for IDs, code and technical values.
+Use Onest 400 for copy and field values, 500 for button labels and 600 for interface headings. Use h1 for dashboard page titles. The product introduction beside the sign-in form uses h2 and lead. Marketing uses display for the hero, h2 for sections and lead for supporting copy. Heading levels follow document structure independently of visual size. Use sentence case for section titles, labels and statuses in the dashboard and landing page. Keep label-caps for the docs. Reserve mono for IDs, code and technical values.
 
 ## Shared UI (#217)
 
@@ -192,7 +202,7 @@ Keep operational pages compact and predictable.
 - Use a neutral filled row for the current destination, an underline for instance routes and a segmented control for in-page tabs. Keep focus visible with a 2px foreground ring and 2px offset. Use 16px Lucide controls, 12px status icons and 24px empty-state icons. Keep touch targets at least 44px.
 - Use the page surface inside inputs, elevated headers for tables and tabular figures for amounts. Keep disabled controls visibly subdued. Hover raises the surface tone or strengthens the edge. Honor reduced motion.
 
-Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Keep a 44px touch target. The 52px landing header stays 8px from the top while scrolling. Use the 1200px container, at least 8px on each side, the card surface, a hairline border and the 8px radius. Leave 8px below the bar before menus and scroll targets. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
+Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Large buttons use control-lg, a 40px minimum height and the same radius. Allow long labels to wrap. Keep a 44px touch target. The 52px landing header stays 8px from the top while scrolling. Use the 1200px container, at least 8px on each side, the card surface, a hairline border and the 8px radius. Leave 8px below the bar before menus and scroll targets. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
 
 ### Landing sections (#217)
 
@@ -202,7 +212,7 @@ Use the same 1200px measure and responsive gutters. Lead with the product, demon
 
 Use the 1200px container with 40px top and 24px bottom padding. Center the display heading with unit line height and -0.045em tracking. Limit the lead to 38rem, with 16px text on phones and 18px from 640px. Keep 12px between text blocks and 20px before the actions.
 
-Use large (40px) buttons with 16px labels, a neutral foreground fill for the primary action and an outline for pricing. Keep 24px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components. Place help links below the demo, alongside benefits on desktop and underneath them on smaller screens. Underline links on hover.
+Use large buttons with a neutral primary action and an outline for pricing. Keep 24px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components. Place help links below the demo, alongside benefits on desktop and underneath them on smaller screens. Underline links on hover.
 
 ## Layout
 
@@ -236,7 +246,7 @@ Corner radius scale:
 - textColor: `{colors.neutral}`
 - rounded: `{rounded.control}`
 - padding: `4px 12px`
-- typography: `{typography.body-md}`
+- typography: `{typography.control}`
 
 ### card
 - backgroundColor: `{colors.card-bg}`
@@ -257,21 +267,21 @@ Corner radius scale:
 - textColor: `{colors.primary}`
 - rounded: `{rounded.control}`
 - padding: `4px 12px`
-- typography: `{typography.body-md}`
+- typography: `{typography.control}`
 
 ### button-outline
 - backgroundColor: `{colors.neutral}`
 - textColor: `{colors.primary}`
 - rounded: `{rounded.control}`
 - padding: `4px 12px`
-- typography: `{typography.body-md}`
+- typography: `{typography.control}`
 
 ### button-destructive
 - backgroundColor: `{colors.destructive}`
 - textColor: `{colors.on-destructive}`
 - rounded: `{rounded.control}`
 - padding: `4px 12px`
-- typography: `{typography.body-md}`
+- typography: `{typography.control}`
 
 ### muted-text
 - backgroundColor: `{colors.neutral}`
@@ -297,7 +307,7 @@ Corner radius scale:
 ## Do's and Don'ts
 
 - Do read DESIGN.md before any UI work and use shadcn/ui primitives composed with these tokens.
-- Use the shared neutral Button for primary actions. Standalone UI links can underline on hover or keyboard focus.
+- Use the shared neutral Button for primary actions. Use `ui-link` for standalone text controls with an underline on hover or keyboard focus. Keep links in running text distinguishable at rest.
 - Do use Bricolage Grotesque for the wordmark and marketing display, Onest for body/UI, and ui-monospace for code, IDs and technical values.
 - Do use the named spacing scale (4,8,12,16,24,32,40,48px) and rounded.sm, control or md only.
 - Do keep WCAG AA contrast (4.5:1) for all text and expose a visible focus ring on every interactive element.
@@ -310,5 +320,5 @@ Corner radius scale:
 - Don't invent hex values outside the semantic token set; extend tokens instead of hard-coding.
 - Don't use color alone to convey instance state; pair badges with text (active, degraded, stopped, failed).
 - Exception (approved 2026-11-17): the "Continue with Google" button carries Google's own four-color "G" mark, because Google's sign-in branding requires it. It is the only third-party logo and the only non-Lucide icon; it sits inside an outline button that otherwise follows these tokens, and its colors are not tokens for any other use.
-- Exception (approved 2026-12-14, updated for Brand System v2 on 2026-12-27): the landing page header and footer come from the shared Nibie package `@nibie/ui` (`^0.3.0`; lockup, Products panel, phone menu, footer with a "Produk Nibie lainnya" row), the chrome planned for every Nibie product. It is native HTML, not a second component library: it reads this file's tokens through the mapping at the end of `apps/landing/src/app/globals.css` (ivory to {colors.neutral}, ink to {colors.primary}, line to {colors.border}, brand to the neutral action), so it adds no UI color. Its lockup sets the joined `NibieCloud` wordmark in Bricolage Grotesque 600 ("Nibie" in neutral foreground, "Cloud" in identity blue `#4CA5DE` dark / `#19679B` light).
+- Exception (approved 2026-12-14, updated for Brand System v2 on 2026-12-27): the landing page header and footer come from the shared Nibie package `@nibie/ui` (`^0.3.0`; lockup, Products panel, phone menu, footer with a "Produk Nibie lainnya" row), the chrome planned for every Nibie product. It is native HTML, not a second component library: it reads this file's tokens through the mapping in `apps/cloud-ui/theme.css` (ivory to {colors.neutral}, ink to {colors.primary}, line to {colors.border}, brand to the neutral action), so it adds no UI color. Its lockup sets the joined `NibieCloud` wordmark in Bricolage Grotesque 600 ("Nibie" in neutral foreground, "Cloud" in identity blue `#4CA5DE` dark / `#19679B` light).
 - Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs only to the mark and wordmark suffix; never use it for buttons, links, or surfaces.

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./theme.css": "./theme.css",
+    "./utils": "./utils.ts",
     "./*": "./*.tsx"
   },
   "peerDependencies": {

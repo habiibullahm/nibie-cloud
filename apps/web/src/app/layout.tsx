@@ -1,3 +1,4 @@
+import { CLOUD_VIEWPORT } from "@hermes-cloud/ui/theme"
 import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
 import { DEFAULT_LANG, DEFAULT_THEME, PREFS_SCRIPT } from "@/lib/prefs-core"
@@ -49,10 +50,7 @@ export const metadata: Metadata = {
   },
 }
 
-export const viewport: Viewport = {
-  themeColor: "#0B0D0F", // colors.neutral
-  colorScheme: "dark",
-}
+export const viewport: Viewport = CLOUD_VIEWPORT
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* Shared Nibie header and footer (@nibie/ui). Only tokens and the chrome rules; the theme mapping is at the end. */
+/* Shared Nibie header and footer (@nibie/ui). Cloud maps ecosystem colors in the shared theme. */
 @import "@nibie/ui/css/tokens.css";
 @import "@nibie/ui/css/components.css";
 @import "@hermes-cloud/ui/theme.css";
@@ -9,38 +9,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-}
-
-/*
- * Shared Nibie chrome, read in this app's palette. @nibie/ui names its colors after the Nibie parent theme (ivory, ink,
- * graphite); here each one points at the DESIGN.md token with the same job, so the header and footer stay
- * aligned with the shared Cloud theme.
- */
-@theme inline {
-  --color-ivory: var(--hc-neutral);
-  --color-ivory-raised: var(--hc-elevated);
-  --color-sand: var(--hc-secondary-surface);
-  --color-line: var(--hc-border);
-  --color-ink: var(--hc-primary);
-  --color-ink-2: var(--hc-secondary);
-  --color-ink-3: var(--hc-secondary);
-  --color-graphite: var(--hc-card-bg);
-  --color-graphite-raised: var(--hc-elevated);
-  --color-graphite-line: var(--hc-border);
-  --color-paper: var(--hc-primary);
-  --color-paper-2: var(--hc-secondary);
-  --color-focus: var(--hc-primary);
-  --color-focus-graphite: var(--hc-primary);
-}
-
-[data-product="cloud"] {
-  --color-brand: var(--primary);
-  --color-brand-hover: var(--primary-hover);
-}
-
-/* The shared footer uses Cloud's adaptive card surface in both palettes. */
-:root[data-theme="light"] .on-graphite {
-  --color-identity-cloud: var(--hc-identity-cloud);
 }
 
 /* Share the sticky bar's clearance with fragment navigation and the native menus. */
