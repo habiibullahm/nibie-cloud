@@ -42,7 +42,6 @@ export function Features() {
       label="Fitur"
       title="Fokus pada AI, bukan server."
       intro="Semua yang kamu perlukan untuk menjalankan Hermes."
-      className="py-12"
     >
       <div className="grid gap-px overflow-hidden rounded-md border bg-border md:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(({ icon: Icon, title, body }) => (

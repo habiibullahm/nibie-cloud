@@ -103,3 +103,11 @@ header[data-product="cloud"] .nibie-sheet {
 footer[data-product="cloud"] > div:first-child {
   @apply cloud-container;
 }
+
+/* Neutral marketing actions retain the shared Button states and focus ring. */
+main [data-slot="button"][data-variant="default"] {
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --primary-hover: color-mix(in srgb, var(--foreground) 90%, var(--background));
+  --primary-active: color-mix(in srgb, var(--foreground) 80%, var(--background));
+}

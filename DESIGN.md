@@ -190,11 +190,15 @@ Use display, h2 and lead for marketing. Use sentence case for section titles, la
 Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a local file dependency. Keep the app import paths stable with direct re-exports. Refresh both installs after changing the package. The Updraft mark and primary action are the main brand signals. Aim for roughly 95% neutral surfaces and text.
 
 - Use a 208px desktop navigation rail, a 48px toolbar and a 1200px content measure. Below 1024px use the navigation sheet. Use 16px phone gutters, 24px on larger screens.
-- Group related controls 8–12px apart. Use 16px panel and dialog insets, 24–32px between tasks and 24px marketing section padding. Use 8px vertical padding and a hairline divider between instance rows. Keep status next to the name and the management link aligned to the right on wide screens.
+- Group related controls 8–12px apart. Use 16px panel and dialog insets, 24–32px between tasks and 48px vertical padding for landing sections. Use 8px vertical padding and a hairline divider between instance rows. Keep status next to the name and the management link aligned to the right on wide screens.
 - Use a neutral filled row for the current destination, an underline for instance routes and a segmented control for in-page tabs. Keep focus visible with a 2px foreground ring and 2px offset. Use 16px Lucide controls, 12px status icons and 24px empty-state icons. Keep touch targets at least 44px.
 - Use the page surface inside inputs, elevated headers for tables and tabular figures for amounts. Keep disabled controls visibly subdued. Hover raises the surface tone or strengthens the edge. Honor reduced motion.
 
 Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius. Keep a 44px touch target. The 52px landing header stays 8px from the top while scrolling. Use the 1200px container, at least 8px on each side, the card surface, a hairline border and the 8px radius. Leave 8px below the bar before menus and scroll targets. Use the shared ResourceName and ResourceStatus in agent lists and marketing examples. Status icons use light and dark pairs: active #087443 / #47C98C, warning #806000 / #E5C454, error #B42332 / #FF818B. Neutral and busy states use muted and regular text respectively. Every icon has a visible label.
+
+### Landing sections (#217)
+
+Use the shared section and container with a 24px cell inset for the feature grid. Keep the steps unboxed. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and use hover feedback for standalone links.
 
 ### Landing hero (#217)
 
