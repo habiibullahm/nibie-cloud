@@ -31,7 +31,7 @@ export function HowItWorks() {
         ))}
       </ol>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Button asChild size="lg" className="text-base">
+        <Button asChild size="lg">
           <a href={ctaHref("Buat AI Agent")}>Buat AI Agent <ArrowRight aria-hidden /></a>
         </Button>
         <p className="text-sm text-muted-foreground">

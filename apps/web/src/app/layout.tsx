@@ -4,7 +4,7 @@ import { DEFAULT_LANG, DEFAULT_THEME, PREFS_SCRIPT } from "@/lib/prefs-core"
 import { Providers } from "./providers"
 import "./globals.css"
 
-// typography.h1 / typography.label-caps
+// Official wordmark and display type
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
@@ -12,11 +12,11 @@ const bricolage = Bricolage_Grotesque({
   display: "swap",
 })
 
-// typography.body-md
+// Body, controls and interface headings
 const onest = Onest({
   variable: "--font-onest",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500", "600"],
   display: "swap",
 })
 

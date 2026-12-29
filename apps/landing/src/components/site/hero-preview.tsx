@@ -40,7 +40,7 @@ export function HeroPreview() {
         <div className="min-w-0 flex-1 p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="type-h1">Agen saya</h2>
-            <Button asChild className="bg-foreground text-background">
+            <Button asChild>
               <span><Plus />Buat agen</span>
             </Button>
           </div>

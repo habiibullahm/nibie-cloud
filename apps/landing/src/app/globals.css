@@ -7,34 +7,6 @@
 @source "../../node_modules/@hermes-cloud/ui";
 @source "../../node_modules/@nibie/ui/dist";
 
-@layer components {
-  /* typography.display (marketing scale, DESIGN.md) */
-  .type-display {
-    font-family: var(--font-heading);
-    font-size: clamp(2.15rem, 5.2vw + 0.6rem, 4.75rem);
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: -0.045em;
-    text-wrap: balance;
-  }
-  /* typography.h2 (marketing scale) */
-  .type-h2 {
-    font-family: var(--font-sans);
-    font-size: clamp(1.5rem, 2.5vw, 1.75rem);
-    font-weight: 600;
-    line-height: 1.15;
-    letter-spacing: -0.015em;
-    text-wrap: balance;
-  }
-  /* typography.lead (marketing scale) */
-  .type-lead {
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    font-weight: 400;
-    line-height: 1.45;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
@@ -42,7 +14,7 @@
 /*
  * Shared Nibie chrome, read in this app's palette. @nibie/ui names its colors after the Nibie parent theme (ivory, ink,
  * graphite); here each one points at the DESIGN.md token with the same job, so the header and footer stay
- * dark-neutral and add no color of their own. brand stays terracotta (colors.tertiary), as on the rest of the page.
+ * aligned with the shared Cloud theme.
  */
 @theme inline {
   --color-ivory: var(--hc-neutral);
@@ -62,7 +34,7 @@
 }
 
 [data-product="cloud"] {
-  --color-brand: var(--hc-tertiary);
+  --color-brand: var(--primary);
   --color-brand-hover: var(--primary-hover);
 }
 
@@ -102,14 +74,6 @@ header[data-product="cloud"] .nibie-sheet {
 
 footer[data-product="cloud"] > div:first-child {
   @apply cloud-container;
-}
-
-/* Neutral marketing actions retain the shared Button states and focus ring. */
-main [data-slot="button"][data-variant="default"] {
-  --primary: var(--foreground);
-  --primary-foreground: var(--background);
-  --primary-hover: color-mix(in srgb, var(--foreground) 90%, var(--background));
-  --primary-active: color-mix(in srgb, var(--foreground) 80%, var(--background));
 }
 
 /* Keep the shared product directory and its native touch targets. */

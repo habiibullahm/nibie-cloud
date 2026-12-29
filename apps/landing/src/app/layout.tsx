@@ -8,7 +8,7 @@ import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE } from "@/lib/metadata"
 import { SITE } from "@/lib/site"
 import "./globals.css"
 
-// typography.h1 / display / h2 / label-caps; weight 600 is also used by the shared @nibie/ui wordmark
+// Official wordmark and display type
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
@@ -16,11 +16,11 @@ const bricolage = Bricolage_Grotesque({
   display: "swap",
 })
 
-// typography.body-md / lead
+// Body, controls and interface headings
 const onest = Onest({
   variable: "--font-onest",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500", "600"],
   display: "swap",
 })
 

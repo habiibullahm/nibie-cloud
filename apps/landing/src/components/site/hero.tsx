@@ -25,10 +25,10 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
           Jalankan Hermes tanpa mengurus server. Akses dari web, aplikasi seluler, dan Telegram.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg" className="text-base">
+          <Button asChild size="lg">
             <a href={ctaHref("Buat AI Agent")}>Buat AI Agent <ArrowRight aria-hidden /></a>
           </Button>
-          <Button asChild size="lg" variant="outline" className="text-base">
+          <Button asChild size="lg" variant="outline">
             <a href="/harga#paket-berbayar">Lihat harga</a>
           </Button>
         </div>

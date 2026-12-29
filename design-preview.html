@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nibie Cloud — Design System</title>
-<meta name="description" content="Component and token reference for Nibie Cloud. Generated from the root DESIGN.md; visual reference only, not an application.">
+<meta name="description" content="Component and token reference for Nibie Cloud. Dark theme examples from the root DESIGN.md.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Onest:wght@300..700&display=swap" rel="stylesheet">
@@ -14,22 +14,22 @@
    (colors, typography, rounded, spacing). Nothing else defines a
    hex, size, weight, radius or spacing step. Interaction states
    are derived from those tokens with color-mix(); no new literal.
-   Typography: exactly four styles — h1, body-md, label-caps, mono.
+   Selected dashboard styles — h1, body-md, label, mono.
    ───────────────────────────────────────────────────────────── */
 :root{
-  --color-primary:#F3F4F6;
-  --color-secondary:#9CA3AA;
-  --color-tertiary:#AD5B3C;
-  --color-neutral:#0B0D0F;
-  --color-on-tertiary:#FFFFFF;
-  --color-border:#2A2F34;
+  --color-primary:#EDEDED;
+  --color-secondary:#A3A3A3;
+  --color-neutral:#0A0A0A;
+  --color-on-destructive:#FFFFFF;
+  --color-border:#303030;
   --color-border-strong:#6B747C;
-  --color-card-bg:#14171A;
-  --color-elevated:#1B1F23;
-  --color-secondary-surface:#24292E;
+  --color-card-bg:#111111;
+  --color-elevated:#181818;
+  --color-secondary-surface:#242424;
   --color-destructive:#B84A4A;
 
   --radius-sm:4px;
+  --radius-control:6px;
   --radius-md:8px;
 
   --spacing-xs:4px;
@@ -41,24 +41,24 @@
   --spacing-xl3:40px;
   --spacing-xl4:48px;
 
-  --font-h1:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --font-h1:"Onest",ui-sans-serif,system-ui,sans-serif;
   --font-body-md:"Onest",ui-sans-serif,system-ui,sans-serif;
-  --font-label-caps:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --font-label:"Onest",ui-sans-serif,system-ui,sans-serif;
   --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
 
-  --text-h1:1.75rem;
+  --text-h1:1.375rem;
   --text-body-md:0.875rem;
-  --text-label-caps:0.75rem;
-  --text-mono:0.8125rem;
+  --text-label:0.8125rem;
+  --text-mono:0.75rem;
 
-  --weight-h1:700;
+  --weight-h1:600;
   --weight-body-md:400;
-  --weight-label-caps:600;
+  --weight-label:600;
   --weight-mono:400;
 
   /* Token-derived interaction values (CSS math on DESIGN.md tokens) */
-  --tertiary-hover:color-mix(in srgb,var(--color-tertiary) 86%,var(--color-neutral));
-  --tertiary-active:color-mix(in srgb,var(--color-tertiary) 74%,var(--color-neutral));
+  --primary-hover:color-mix(in srgb,var(--color-primary) 90%,var(--color-neutral));
+  --primary-active:color-mix(in srgb,var(--color-primary) 80%,var(--color-neutral));
   --destructive-hover:color-mix(in srgb,var(--color-destructive) 86%,var(--color-neutral));
   --surface-hover:color-mix(in srgb,var(--color-secondary-surface) 88%,var(--color-primary));
   --row-hover:color-mix(in srgb,var(--color-secondary-surface) 46%,var(--color-card-bg));
@@ -85,8 +85,8 @@ h1,h2{
   line-height:1.15;letter-spacing:-0.015em;margin:0;
 }
 h3,.label,th,.eyebrow,.nav__label,.brand__meta,.meta dt,.state-row--head span,.pass,.badge--status{
-  font-family:var(--font-label-caps);font-size:var(--text-label-caps);font-weight:var(--weight-label-caps);
-  letter-spacing:.085em;text-transform:uppercase;line-height:1.4;margin:0;
+  font-family:var(--font-label);font-size:var(--text-label);font-weight:var(--weight-label);
+  letter-spacing:normal;line-height:1.4;margin:0;
 }
 h4{
   font-family:var(--font-body-md);font-size:var(--text-body-md);font-weight:var(--weight-body-md);
@@ -123,7 +123,7 @@ button,input,select,textarea{font-family:var(--font-body-md);font-size:var(--tex
 .brand{display:flex;flex-direction:column;gap:var(--spacing-xs)}
 .brand__mark{display:flex;align-items:center;gap:var(--spacing-sm)}
 .brand__glyph{width:24px;height:24px;flex:0 0 24px;color:var(--color-primary)}
-.brand__name{font-family:var(--font-label-caps);font-size:var(--text-label-caps);font-weight:var(--weight-label-caps);letter-spacing:.085em;text-transform:uppercase}
+.brand__name{font-family:var(--font-label);font-size:var(--text-label);font-weight:var(--weight-label);letter-spacing:normal}
 .brand__meta{color:var(--color-secondary)}
 .nav{display:flex;flex-direction:column;gap:var(--spacing-xs)}
 .nav__label{color:var(--color-secondary);padding:0 var(--spacing-sm) var(--spacing-sm)}
@@ -196,7 +196,7 @@ button,input,select,textarea{font-family:var(--font-body-md);font-size:var(--tex
 .type-tag{color:var(--color-secondary)}
 .type-h1{font-family:var(--font-h1);font-size:var(--text-h1);font-weight:var(--weight-h1);letter-spacing:-0.015em;line-height:1.15}
 .type-bodymd{font-family:var(--font-body-md);font-size:var(--text-body-md);font-weight:var(--weight-body-md)}
-.type-label{font-family:var(--font-label-caps);font-size:var(--text-label-caps);font-weight:var(--weight-label-caps);letter-spacing:.085em;text-transform:uppercase;color:var(--color-secondary)}
+.type-label{font-family:var(--font-label);font-size:var(--text-label);font-weight:var(--weight-label);letter-spacing:normal;color:var(--color-secondary)}
 .type-mono{font-family:var(--font-mono);font-size:var(--text-mono);font-weight:var(--weight-mono)}
 .measure{max-width:64ch;color:var(--color-secondary)}
 .h-map{display:grid;gap:0}
@@ -250,22 +250,22 @@ td .chip{width:12px;height:12px;border-radius:var(--radius-sm);border:1px solid 
 .btn{
   -webkit-appearance:none;appearance:none;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;gap:var(--spacing-sm);
-  padding:10px 16px;border-radius:var(--radius-sm);border:1px solid transparent;
+  min-height:32px;padding:4px 12px;border-radius:var(--radius-control);border:1px solid transparent;font-weight:500;
   transition:background-color .12s ease,border-color .12s ease,color .12s ease;
   text-decoration:none;
 }
 .btn:focus-visible{box-shadow:var(--focus-ring);outline:none}
 .btn[disabled],.btn[aria-disabled="true"]{cursor:not-allowed;background:var(--disabled-bg);color:var(--disabled-fg);border-color:transparent;pointer-events:none}
-.btn--primary{background:var(--color-tertiary);color:var(--color-on-tertiary)}
-.btn--primary:hover,.btn--primary.is-hover{background:var(--tertiary-hover)}
-.btn--primary:active{background:var(--tertiary-active)}
+.btn--primary{background:var(--color-primary);color:var(--color-neutral)}
+.btn--primary:hover,.btn--primary.is-hover{background:var(--primary-hover)}
+.btn--primary:active{background:var(--primary-active)}
 .btn--secondary{background:var(--color-secondary-surface);color:var(--color-primary);border-color:var(--color-border-strong)}
 .btn--secondary:hover,.btn--secondary.is-hover{background:var(--surface-hover)}
 .btn--outline{background:var(--color-neutral);color:var(--color-primary);border-color:var(--color-border-strong)}
 .btn--outline:hover,.btn--outline.is-hover{background:var(--color-card-bg);border-color:var(--color-secondary)}
 .btn--ghost{background:transparent;color:var(--color-primary)}
 .btn--ghost:hover{background:var(--color-secondary-surface)}
-.btn--destructive{background:var(--color-destructive);color:var(--color-on-tertiary)}
+.btn--destructive{background:var(--color-destructive);color:var(--color-on-destructive)}
 .btn--destructive:hover{background:var(--destructive-hover)}
 .btn--sm{padding:var(--spacing-sm) var(--spacing-md)}
 .btn--icon{padding:0;width:var(--spacing-xl3);height:var(--spacing-xl3)}
@@ -308,10 +308,10 @@ td .chip{width:12px;height:12px;border-radius:var(--radius-sm);border:1px solid 
   transition:background-color .12s ease,border-color .12s ease;
 }
 .check input:hover::before{border-color:var(--color-secondary)}
-.check input:checked::before{background:var(--color-tertiary);border-color:var(--color-tertiary)}
+.check input:checked::before{background:var(--color-primary);border-color:var(--color-primary)}
 .check input:checked::after{
   content:"";position:absolute;inset:var(--spacing-xs);
-  background:var(--color-on-tertiary);
+  background:var(--color-neutral);
   -webkit-mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat;
   mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/12px no-repeat;
 }
@@ -338,10 +338,10 @@ td .chip{width:12px;height:12px;border-radius:var(--radius-sm);border:1px solid 
   background:var(--color-secondary);
   transition:left .14s ease,background-color .14s ease;
 }
-.switch__track[aria-checked="true"]{background:var(--color-tertiary);border-color:var(--color-tertiary)}
-.switch__track[aria-checked="true"]::after{left:calc(100% - var(--thumb) - var(--spacing-xs));background:var(--color-on-tertiary)}
+.switch__track[aria-checked="true"]{background:var(--color-primary);border-color:var(--color-primary)}
+.switch__track[aria-checked="true"]::after{left:calc(100% - var(--thumb) - var(--spacing-xs));background:var(--color-neutral)}
 .switch__track:hover{border-color:var(--color-secondary)}
-.switch__track[aria-checked="true"]:hover{border-color:var(--color-tertiary);background:var(--tertiary-hover)}
+.switch__track[aria-checked="true"]:hover{border-color:var(--color-primary);background:var(--primary-hover)}
 .switch__track:focus-visible{box-shadow:var(--focus-ring);outline:none;border-radius:var(--radius-md)}
 .switch__track[disabled]{background:var(--disabled-bg);border-color:var(--color-border);cursor:not-allowed}
 .switch__track[disabled]::after{background:var(--disabled-fg)}
@@ -558,8 +558,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
         <h1>Nibie Cloud design system</h1>
         <p class="lede">
           The visual contract for Nibie Cloud — a managed hosting control plane for Hermes agents.
-          A quiet, dense operations console: near-black surfaces, neutral type, and terracotta held
-          back for the primary action. This page is a specimen sheet for review, not a product screen.
+          This dark theme specimen shows the neutral controls defined in DESIGN.md.
         </p>
         <dl class="meta-row">
           <div class="meta"><dt>Source of truth</dt><dd>DESIGN.md</dd></div>
@@ -577,9 +576,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
           <h2 id="h-direction">Brand &amp; design direction</h2>
         </div>
         <p class="section__desc">
-          Depth is tonal, not optical. Surfaces step up from the page floor in three restrained
-          moves and are separated by a single hairline border. Terracotta marks the primary action
-          and the checked or on state of a control — nothing else.
+          Hairline borders separate tonal surfaces. Primary actions and selected controls use neutral foreground fills.
         </p>
 
         <div class="spec">
@@ -591,22 +588,22 @@ dialog.dlg::backdrop{background:var(--backdrop)}
             <div class="elev-stack">
               <div class="elev" style="background:var(--color-neutral)">
                 <span class="elev__label">Neutral</span>
-                <span class="elev__hex">#0B0D0F</span>
+                <span class="elev__hex">#0A0A0A</span>
                 <span class="elev__role">Page floor · app background</span>
               </div>
               <div class="elev" style="background:var(--color-card-bg)">
                 <span class="elev__label">Card</span>
-                <span class="elev__hex">#14171A</span>
+                <span class="elev__hex">#111111</span>
                 <span class="elev__role">Default panel · table body</span>
               </div>
               <div class="elev" style="background:var(--color-elevated)">
                 <span class="elev__label">Elevated</span>
-                <span class="elev__hex">#1B1F23</span>
+                <span class="elev__hex">#181818</span>
                 <span class="elev__role">Inputs · popovers · dialogs</span>
               </div>
               <div class="elev" style="background:var(--color-secondary-surface)">
                 <span class="elev__label">Secondary</span>
-                <span class="elev__hex">#24292E</span>
+                <span class="elev__hex">#242424</span>
                 <span class="elev__role">Secondary buttons · inset wells</span>
               </div>
             </div>
@@ -619,17 +616,16 @@ dialog.dlg::backdrop{background:var(--backdrop)}
             <p class="spec__note">Eleven semantic tokens. Components reference the role, never the hex.</p>
           </div>
           <div class="swatches">
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-neutral)"></div><div class="swatch__body"><span class="swatch__name">neutral</span><span class="swatch__hex">#0B0D0F</span><span class="swatch__role">Background</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-card-bg)"></div><div class="swatch__body"><span class="swatch__name">card-bg</span><span class="swatch__hex">#14171A</span><span class="swatch__role">Surface</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-elevated)"></div><div class="swatch__body"><span class="swatch__name">elevated</span><span class="swatch__hex">#1B1F23</span><span class="swatch__role">Elevated surface</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-secondary-surface)"></div><div class="swatch__body"><span class="swatch__name">secondary-surface</span><span class="swatch__hex">#24292E</span><span class="swatch__role">Secondary surface</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-border)"></div><div class="swatch__body"><span class="swatch__name">border</span><span class="swatch__hex">#2A2F34</span><span class="swatch__role">Decorative &amp; structural lines</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-neutral)"></div><div class="swatch__body"><span class="swatch__name">neutral</span><span class="swatch__hex">#0A0A0A</span><span class="swatch__role">Background</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-card-bg)"></div><div class="swatch__body"><span class="swatch__name">card-bg</span><span class="swatch__hex">#111111</span><span class="swatch__role">Surface</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-elevated)"></div><div class="swatch__body"><span class="swatch__name">elevated</span><span class="swatch__hex">#181818</span><span class="swatch__role">Elevated surface</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-secondary-surface)"></div><div class="swatch__body"><span class="swatch__name">secondary-surface</span><span class="swatch__hex">#242424</span><span class="swatch__role">Secondary surface</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-border)"></div><div class="swatch__body"><span class="swatch__name">border</span><span class="swatch__hex">#303030</span><span class="swatch__role">Decorative &amp; structural lines</span></div></div>
             <div class="swatch"><div class="swatch__chip" style="background:var(--color-border-strong)"></div><div class="swatch__body"><span class="swatch__name">border-strong</span><span class="swatch__hex">#6B747C</span><span class="swatch__role">Form-control boundaries only</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-primary)"></div><div class="swatch__body"><span class="swatch__name">primary</span><span class="swatch__hex">#F3F4F6</span><span class="swatch__role">Foreground · focus ring</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-secondary)"></div><div class="swatch__body"><span class="swatch__name">secondary</span><span class="swatch__hex">#9CA3AA</span><span class="swatch__role">Muted foreground</span></div></div>
-            <div class="swatch"><div class="swatch__chip" style="background:var(--color-tertiary)"></div><div class="swatch__body"><span class="swatch__name">tertiary</span><span class="swatch__hex">#AD5B3C</span><span class="swatch__role">Primary action fill · checked · switch on</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-primary)"></div><div class="swatch__body"><span class="swatch__name">primary</span><span class="swatch__hex">#EDEDED</span><span class="swatch__role">Foreground · focus ring · primary fill</span></div></div>
+            <div class="swatch"><div class="swatch__chip" style="background:var(--color-secondary)"></div><div class="swatch__body"><span class="swatch__name">secondary</span><span class="swatch__hex">#A3A3A3</span><span class="swatch__role">Muted foreground</span></div></div>
             <div class="swatch"><div class="swatch__chip" style="background:var(--color-destructive)"></div><div class="swatch__body"><span class="swatch__name">destructive</span><span class="swatch__hex">#B84A4A</span><span class="swatch__role">Destructive action · error</span></div></div>
-            <div class="swatch swatch--wide"><div class="swatch__chip" style="background:var(--color-on-tertiary)"></div><div class="swatch__body"><span class="swatch__name">on-tertiary</span><span class="swatch__hex">#FFFFFF</span><span class="swatch__role">Text on accent and destructive fills</span></div></div>
+            <div class="swatch swatch--wide"><div class="swatch__chip" style="background:var(--color-on-destructive)"></div><div class="swatch__body"><span class="swatch__name">on-destructive</span><span class="swatch__hex">#FFFFFF</span><span class="swatch__role">Text on destructive fills</span></div></div>
           </div>
         </div>
       </section>
@@ -641,7 +637,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
           <h2 id="h-typography">Typography</h2>
         </div>
         <p class="section__desc">
-          Bricolage Grotesque carries structure; Onest carries reading. Monospace is reserved for
+          Onest carries interface headings, controls and copy. Monospace is reserved for
           identifiers, versions, and technical values — never for prose.
         </p>
 
@@ -654,7 +650,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
             <div class="h-map">
               <div><span class="type-tag">h1</span><span class="type-h1">Instance provisioning</span><span class="map type-mono">token h1</span></div>
               <div><span class="type-tag">h2</span><span class="type-h1">Runtime configuration</span><span class="map type-mono">token h1</span></div>
-              <div><span class="type-tag">h3</span><span class="type-label" style="color:var(--color-primary)">Storage and quota</span><span class="map type-mono">token label-caps</span></div>
+              <div><span class="type-tag">h3</span><span class="type-label" style="color:var(--color-primary)">Storage and quota</span><span class="map type-mono">token label</span></div>
               <div><span class="type-tag">h4</span><span class="type-bodymd">Network policy</span><span class="map type-mono">token body-md</span></div>
             </div>
           </div>
@@ -663,7 +659,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
         <div class="spec">
           <div class="spec__head">
             <h3 class="spec__title">Token specimens</h3>
-            <p class="spec__note">Exactly the four styles defined in DESIGN.md.</p>
+            <p class="spec__note">Selected dashboard styles from DESIGN.md.</p>
           </div>
           <div class="canvas canvas--flush">
             <div class="type-pad">
@@ -676,7 +672,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
                 <span class="type-bodymd measure">Body copy sits at 14px with a generous line height. Paragraphs are kept to a comfortable measure so dense operational text stays readable without opening up the layout.</span>
               </div>
               <div class="type-row">
-                <span class="type-tag">label-caps</span>
+                <span class="type-tag">label</span>
                 <span class="type-label">Container status</span>
               </div>
               <div class="type-row">
@@ -725,19 +721,19 @@ dialog.dlg::backdrop{background:var(--backdrop)}
                 <tr><th scope="col">Token</th><th scope="col">Hex</th><th scope="col">Role</th><th scope="col">Pairs with</th><th scope="col">Ratio</th><th scope="col">Status</th></tr>
               </thead>
               <tbody>
-                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#F3F4F6</td><td>Foreground text</td><td class="mono">neutral</td><td class="num">17.69</td><td>AAA text</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#F3F4F6</td><td>Text on lightest surface</td><td class="mono">secondary-surface</td><td class="num">13.33</td><td>AAA text</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-secondary)"></span>secondary</td><td class="mono">#9CA3AA</td><td>Muted foreground</td><td class="mono">neutral</td><td class="num">7.63</td><td>AAA text</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-secondary)"></span>secondary</td><td class="mono">#9CA3AA</td><td>Muted on panel</td><td class="mono">secondary-surface</td><td class="num">5.75</td><td>AA text</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-on-tertiary)"></span>on-tertiary</td><td class="mono">#FFFFFF</td><td>Text on primary action</td><td class="mono">tertiary</td><td class="num">4.84</td><td>AA text</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-on-tertiary)"></span>on-tertiary</td><td class="mono">#FFFFFF</td><td>Text on danger</td><td class="mono">destructive</td><td class="num">5.10</td><td>AA text</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-border-strong)"></span>border-strong</td><td class="mono">#6B747C</td><td>Control boundary</td><td class="mono">neutral</td><td class="num">4.09</td><td>Non-text ≥ 3:1</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-border-strong)"></span>border-strong</td><td class="mono">#6B747C</td><td>Control boundary</td><td class="mono">card-bg</td><td class="num">3.78</td><td>Non-text ≥ 3:1</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-border-strong)"></span>border-strong</td><td class="mono">#6B747C</td><td>Control boundary</td><td class="mono">elevated</td><td class="num">3.48</td><td>Non-text ≥ 3:1</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#F3F4F6</td><td>Focus ring (lowest surface)</td><td class="mono">secondary-surface</td><td class="num">13.33</td><td>Non-text ≥ 3:1</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-tertiary)"></span>tertiary</td><td class="mono">#AD5B3C</td><td>Checked box · switch on</td><td class="mono">card-bg</td><td class="num">3.72</td><td>Non-text ≥ 3:1</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-destructive)"></span>destructive</td><td class="mono">#B84A4A</td><td>Invalid-field border</td><td class="mono">elevated</td><td class="num">3.25</td><td>Non-text ≥ 3:1</td></tr>
-                <tr><td><span class="chip" style="background:var(--color-border)"></span>border</td><td class="mono">#2A2F34</td><td>Decorative &amp; structural</td><td class="mono">neutral</td><td class="num">1.44</td><td>Exempt · decorative</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#EDEDED</td><td>Foreground text</td><td class="mono">neutral</td><td class="num">16.91</td><td>AAA text</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#EDEDED</td><td>Text on lightest surface</td><td class="mono">secondary-surface</td><td class="num">13.26</td><td>AAA text</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-secondary)"></span>secondary</td><td class="mono">#A3A3A3</td><td>Muted foreground</td><td class="mono">neutral</td><td class="num">7.85</td><td>AAA text</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-secondary)"></span>secondary</td><td class="mono">#A3A3A3</td><td>Muted on panel</td><td class="mono">secondary-surface</td><td class="num">6.15</td><td>AA text</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-neutral)"></span>neutral</td><td class="mono">#0A0A0A</td><td>Text on primary action</td><td class="mono">primary</td><td class="num">16.91</td><td>AA text</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-on-destructive)"></span>on-destructive</td><td class="mono">#FFFFFF</td><td>Text on danger</td><td class="mono">destructive</td><td class="num">5.10</td><td>AA text</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-border-strong)"></span>border-strong</td><td class="mono">#6B747C</td><td>Control boundary</td><td class="mono">neutral</td><td class="num">4.16</td><td>Non-text ≥ 3:1</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-border-strong)"></span>border-strong</td><td class="mono">#6B747C</td><td>Control boundary</td><td class="mono">card-bg</td><td class="num">3.97</td><td>Non-text ≥ 3:1</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-border-strong)"></span>border-strong</td><td class="mono">#6B747C</td><td>Control boundary</td><td class="mono">elevated</td><td class="num">3.73</td><td>Non-text ≥ 3:1</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#EDEDED</td><td>Focus ring (lowest surface)</td><td class="mono">secondary-surface</td><td class="num">13.26</td><td>Non-text ≥ 3:1</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-primary)"></span>primary</td><td class="mono">#EDEDED</td><td>Checked box · switch on</td><td class="mono">card-bg</td><td class="num">16.13</td><td>Non-text ≥ 3:1</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-destructive)"></span>destructive</td><td class="mono">#B84A4A</td><td>Invalid-field border</td><td class="mono">elevated</td><td class="num">3.48</td><td>Non-text ≥ 3:1</td></tr>
+                <tr><td><span class="chip" style="background:var(--color-border)"></span>border</td><td class="mono">#303030</td><td>Decorative &amp; structural</td><td class="mono">neutral</td><td class="num">1.50</td><td>Exempt · decorative</td></tr>
               </tbody>
             </table>
           </div>
@@ -826,7 +822,7 @@ dialog.dlg::backdrop{background:var(--backdrop)}
         <div class="spec">
           <div class="spec__head">
             <h3 class="spec__title">Buttons</h3>
-            <p class="spec__note">One terracotta button per view. Secondary and outline carry the rest.</p>
+            <p class="spec__note">Emphasize the main action. Secondary and outline carry the rest.</p>
           </div>
           <div class="canvas">
             <div class="row">
@@ -1190,11 +1186,10 @@ dialog.dlg::backdrop{background:var(--backdrop)}
           <div class="finding">
             <div class="finding__head"><span class="pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Pass</span><h3>1.4.3 Text contrast</h3></div>
             <p>
-              Primary foreground reaches <span class="ratio">17.69:1</span> on the page floor and
-              <span class="ratio">13.33:1</span> on the lightest surface. Muted foreground stays at or above
-              <span class="ratio">5.75:1</span> everywhere it may appear. White on terracotta is
-              <span class="ratio">4.84:1</span>; white on destructive is <span class="ratio">5.10:1</span>.
-              Terracotta is never used as a text color.
+              Primary foreground reaches <span class="ratio">16.91:1</span> on the page floor and
+              <span class="ratio">13.26:1</span> on the lightest surface. Muted foreground stays at or above
+              <span class="ratio">6.15:1</span> everywhere it may appear. Neutral on primary reaches
+              <span class="ratio">16.91:1</span>; white on destructive is <span class="ratio">5.10:1</span>.
             </p>
           </div>
 
@@ -1202,11 +1197,11 @@ dialog.dlg::backdrop{background:var(--backdrop)}
             <div class="finding__head"><span class="pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Pass</span><h3>1.4.11 Non-text contrast</h3></div>
             <p>
               Boundaries that identify a control use <code>border-strong #6B747C</code>:
-              <span class="ratio">4.09:1</span> on the page floor, <span class="ratio">3.78:1</span> on
-              <code>card-bg</code> and <span class="ratio">3.48:1</span> on <code>elevated</code> — input, textarea,
+              <span class="ratio">4.16:1</span> on the page floor, <span class="ratio">3.97:1</span> on
+              <code>card-bg</code> and <span class="ratio">3.73:1</span> on <code>elevated</code> — input, textarea,
               select, unchecked checkbox and the off-state switch track. The checked box and switch-on track
-              (<code>tertiary</code>) reach <span class="ratio">3.72:1</span> on <code>card-bg</code>; the invalid
-              border (<code>destructive</code>) reaches <span class="ratio">3.25:1</span> on <code>elevated</code>.
+              (<code>primary</code>) reach <span class="ratio">16.13:1</span> on <code>card-bg</code>; the invalid
+              border (<code>destructive</code>) reaches <span class="ratio">3.48:1</span> on <code>elevated</code>.
               The focus ring is <span class="ratio">≥ 13.33:1</span> on every surface.
             </p>
           </div>
@@ -1250,8 +1245,8 @@ dialog.dlg::backdrop{background:var(--backdrop)}
           <div class="finding">
             <div class="finding__head"><span class="pass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17v.01"/></svg>Exceptions</span><h3>Remaining exceptions</h3></div>
             <p>
-              <code>border #2A2F34</code> measures <span class="ratio">1.44:1</span> on the page floor and
-              <span class="ratio">1.33:1</span> on <code>card-bg</code>. It is used only for structural and decorative
+              <code>border #303030</code> measures <span class="ratio">1.50:1</span> on the page floor and
+              <span class="ratio">1.43:1</span> on <code>card-bg</code>. It is used only for structural and decorative
               lines — cards, dividers, table rows, alerts, badges — where text or a label already identifies the
               element, so SC 1.4.11 does not require 3:1. Disabled controls are exempt and measure
               <span class="ratio">2.26:1</span>. Secondary, outline and ghost buttons are identified by their text

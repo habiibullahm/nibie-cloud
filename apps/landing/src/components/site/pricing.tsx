@@ -112,7 +112,7 @@ function PlanCard({ plan }: { plan: Plan }) {
           </div>
         ))}
       </dl>
-      <Button asChild size="lg" className="mt-auto h-auto min-h-10 px-2 whitespace-normal text-center">
+      <Button asChild size="lg" className="mt-auto">
         <a href={href.endsWith("/register") ? `${href}?package=${encodeURIComponent(plan.name)}` : href}>Pilih {plan.name}</a>
       </Button>
     </Card>

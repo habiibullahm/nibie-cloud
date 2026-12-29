@@ -1,13 +1,12 @@
 ---
 version: alpha
 name: Nibie Cloud
-description: "Minimal, intelligent, professional SaaS. System appearance by default: near-black and charcoal surfaces, neutral white/gray typography, restrained terracotta primary action. Compact, deliberate information hierarchy."
+description: "Shared neutral controls, typography and adaptive themes for Nibie Cloud hosting and its dashboard."
 colors:
   primary: "#EDEDED"
   secondary: "#A3A3A3"
-  tertiary: "#AD5B3C"
   neutral: "#0A0A0A"
-  on-tertiary: "#FFFFFF"
+  on-destructive: "#FFFFFF"
   border: "#303030"
   border-strong: "#6B747C"
   card-bg: "#111111"
@@ -71,8 +70,8 @@ components:
     typography: "{typography.label}"
     padding: "0 16px"
   button-primary:
-    backgroundColor: "{colors.tertiary}"
-    textColor: "{colors.on-tertiary}"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.neutral}"
     rounded: "{rounded.control}"
     padding: "4px 12px"
     typography: "{typography.body-md}"
@@ -102,7 +101,7 @@ components:
     typography: "{typography.body-md}"
   button-destructive:
     backgroundColor: "{colors.destructive}"
-    textColor: "{colors.on-tertiary}"
+    textColor: "{colors.on-destructive}"
     rounded: "{rounded.control}"
     padding: "4px 12px"
     typography: "{typography.body-md}"
@@ -114,13 +113,13 @@ components:
     typography: "{typography.body-md}"
   border-demo:
     backgroundColor: "{colors.border}"
-    textColor: "{colors.on-tertiary}"
+    textColor: "{colors.on-destructive}"
     rounded: "{rounded.sm}"
     padding: 1px
     typography: "{typography.body-md}"
   border-strong-demo:
     backgroundColor: "{colors.border-strong}"
-    textColor: "{colors.on-tertiary}"
+    textColor: "{colors.on-destructive}"
     rounded: "{rounded.sm}"
     padding: 1px
     typography: "{typography.body-md}"
@@ -130,7 +129,7 @@ components:
 
 ## Overview
 
-Nibie Cloud is a managed hosting control plane for Hermes AI agents: one dedicated, isolated container per customer. The interface is a quiet, dense operations console. Near-black (#0A0A0A) and charcoal (#111111, #181818) surfaces carry neutral white/gray text. Terracotta (#AD5B3C) marks the single highest-emphasis action on a screen; everything else stays neutral. Compact 4px-based spacing, hairline borders, no decorative gradients, glassmorphism or heavy shadows.
+Nibie Cloud hosts Hermes agents. The public site explains the product and guides signup. The dashboard prioritizes status, decisions and routine tasks. Both use one component library, one semantic palette and one theme preference.
 
 ## Colors
 
@@ -138,9 +137,8 @@ The palette is rooted in semantic tokens. Use the role (e.g. `{colors.primary}`)
 
 - **primary (#EDEDED)**
 - **secondary (#A3A3A3)**
-- **tertiary (#AD5B3C)**
 - **neutral (#0A0A0A)**
-- **on-tertiary (#FFFFFF)**
+- **on-destructive (#FFFFFF)**
 - **border (#303030)**
 - **border-strong (#6B747C)**
 - **card-bg (#111111)**
@@ -150,8 +148,7 @@ The palette is rooted in semantic tokens. Use the role (e.g. `{colors.primary}`)
 
 ### Light theme (approved 2026-11-19)
 
-Both apps default to System. The shared switch saves Light, Dark or System under `nibie.theme`. The head script resolves the palette before paint and tracks OS changes only in System mode. The light theme redefines only these tokens and
-keeps every other one (tertiary, on-tertiary, destructive), so terracotta and the destructive red are the same in both.
+Both apps default to System. The shared switch saves Light, Dark or System under `nibie.theme`. The head script resolves the palette before paint and tracks OS changes only in System mode. The light theme changes the following roles. Destructive actions retain their red fill and white label.
 
 | Token | Dark | Light |
 | --- | --- | --- |
@@ -164,10 +161,7 @@ keeps every other one (tertiary, on-tertiary, destructive), so terracotta and th
 | border | #303030 | #E5E5E5 |
 | border-strong | #6B747C | #7A838B |
 
-**ink** (#0A0A0A, the dark neutral) stays the
-same in both themes: hover and active shades of filled buttons and the dialog scrim mix toward it. Since Brand System
-v2 (2026-12-27), the dashboard brand mark is inline SVG using `currentColor` for the body and identity blue for the
-accent plane, so it adapts to light and dark themes without an ink tile.
+The primary fill uses foreground and its text uses background. Checked boxes and enabled switches use this pair too. Hover and pressed states mix 90% and 80% foreground respectively with background. Ink (#0A0A0A) anchors destructive hover and the dialog scrim. Identity blue belongs to the official Cloud lockup.
 
 ## Typography
 
@@ -183,11 +177,15 @@ accent plane, so it adapts to light and dark themes without an ink tile.
 | `label-caps` | Bricolage Grotesque | 0.75rem | 600 |
 | `mono` | ui-monospace, SFMono-Regular, Menlo, monospace | 0.75rem | 400 |
 
-Use display, h2 and lead for marketing. Use sentence case for section titles, labels and statuses in the dashboard and landing page. Keep label-caps for the docs. Reserve mono for IDs, code and technical values.
+Use Onest 400 for copy, 500 for controls and 600 for interface headings. Use h1 for dashboard page titles. Marketing uses display for the hero, h2 for sections and lead for supporting copy. Heading levels follow document structure independently of visual size. Use sentence case for section titles, labels and statuses in the dashboard and landing page. Keep label-caps for the docs. Reserve mono for IDs, code and technical values.
 
 ## Shared UI (#217)
 
-Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a local file dependency. Keep the app import paths stable with direct re-exports. Refresh both installs after changing the package. The Updraft mark and primary action are the main brand signals. Aim for roughly 95% neutral surfaces and text.
+Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a local file dependency. Keep the app import paths stable with direct re-exports. Refresh both installs after changing the package. Reuse ecosystem navigation and branding from `@nibie/ui`. Treat 95% neutral and 5% brand as a heuristic. Keep component states and sizes in the library and control layout at the point of use.
+
+### Dashboard composition
+
+Keep operational pages compact and predictable.
 
 - Use a 208px desktop navigation rail, a 48px toolbar and a 1200px content measure. Below 1024px use the navigation sheet. Use 16px phone gutters, 24px on larger screens.
 - Group related controls 8–12px apart. Use 16px panel and dialog insets, 24–32px between tasks and 48px vertical padding for landing sections. Use 8px vertical padding and a hairline divider between instance rows. Keep status next to the name and the management link aligned to the right on wide screens.
@@ -198,7 +196,7 @@ Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius.
 
 ### Landing sections (#217)
 
-Use the shared section and container with a 24px cell inset for the feature grid. Keep the steps unboxed. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and use hover feedback for standalone links.
+Use the same 1200px measure and responsive gutters. Lead with the product, demonstrate the real interface with isolated sample data, then explain features, onboarding, costs and limitations before the final action. Use deliberate whitespace, asymmetric layouts, tonal surfaces, technical illustrations or restrained depth when they explain the product or group a decision. Benchmark similar journeys against NibieRouter and Vercel Geist. Use the shared section and container with a 24px cell inset for the feature grid. Keep the steps unboxed. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and use hover feedback for standalone links.
 
 ### Landing hero (#217)
 
@@ -221,7 +219,7 @@ Spacing scale (use the named scale; avoid arbitrary values):
 
 ## Elevation & Depth
 
-Depth comes from tonal layering and hairline borders, not drop shadows. Background #0A0A0A sits lowest, card surfaces #111111 above it, elevated surfaces #181818 on top. Use border #303030 at 1px for all containment. Never rely on shadow or glow to signal interactivity.
+Layer page, card and elevated surfaces with 1px structural borders. Use additional depth sparingly to clarify hierarchy. Always provide visible interaction cues.
 
 ## Shapes
 
@@ -234,8 +232,8 @@ Corner radius scale:
 ## Components
 
 ### button-primary
-- backgroundColor: `{colors.tertiary}`
-- textColor: `{colors.on-tertiary}`
+- backgroundColor: `{colors.primary}`
+- textColor: `{colors.neutral}`
 - rounded: `{rounded.control}`
 - padding: `4px 12px`
 - typography: `{typography.body-md}`
@@ -270,7 +268,7 @@ Corner radius scale:
 
 ### button-destructive
 - backgroundColor: `{colors.destructive}`
-- textColor: `{colors.on-tertiary}`
+- textColor: `{colors.on-destructive}`
 - rounded: `{rounded.control}`
 - padding: `4px 12px`
 - typography: `{typography.body-md}`
@@ -284,14 +282,14 @@ Corner radius scale:
 
 ### border-demo
 - backgroundColor: `{colors.border}`
-- textColor: `{colors.on-tertiary}`
+- textColor: `{colors.on-destructive}`
 - rounded: `{rounded.sm}`
 - padding: `1px`
 - typography: `{typography.body-md}`
 
 ### border-strong-demo
 - backgroundColor: `{colors.border-strong}`
-- textColor: `{colors.on-tertiary}`
+- textColor: `{colors.on-destructive}`
 - rounded: `{rounded.sm}`
 - padding: `1px`
 - typography: `{typography.body-md}`
@@ -299,18 +297,18 @@ Corner radius scale:
 ## Do's and Don'ts
 
 - Do read DESIGN.md before any UI work and use shadcn/ui primitives composed with these tokens.
-- Do use {colors.tertiary} only for the primary action on a screen; never for decorative accents.
-- Do use Bricolage Grotesque for the wordmark, Onest for body/UI, and ui-monospace for code, IDs and technical values.
+- Use the shared neutral Button for primary actions. Standalone UI links can underline on hover or keyboard focus.
+- Do use Bricolage Grotesque for the wordmark and marketing display, Onest for body/UI, and ui-monospace for code, IDs and technical values.
 - Do use the named spacing scale (4,8,12,16,24,32,40,48px) and rounded.sm, control or md only.
 - Do keep WCAG AA contrast (4.5:1) for all text and expose a visible focus ring on every interactive element.
 - Do communicate status with an icon or text label in addition to color.
 - Do respect prefers-reduced-motion and keep every control reachable by keyboard.
 - Don't introduce another component library (Ant Design, MUI, Chakra, Mantine, DaisyUI) or a parallel design system.
-- Don't use pill-shaped buttons, glassmorphism, gradient fills, or heavy shadows.
+- Keep decoration purposeful and subordinate to product content.
 - Do use {colors.border-strong} only for the boundary of input, textarea, select, the unchecked checkbox, the off-state switch track, and the outline and secondary buttons (3:1 or better on neutral, card-bg and elevated, as WCAG 1.4.11 asks of component boundaries); keep {colors.border} for decorative and structural lines.
-- Don't use the terracotta or destructive colors for body text, links or backgrounds of large surfaces.
+- Don't use destructive colors for body text, links or backgrounds of large surfaces.
 - Don't invent hex values outside the semantic token set; extend tokens instead of hard-coding.
 - Don't use color alone to convey instance state; pair badges with text (active, degraded, stopped, failed).
 - Exception (approved 2026-11-17): the "Continue with Google" button carries Google's own four-color "G" mark, because Google's sign-in branding requires it. It is the only third-party logo and the only non-Lucide icon; it sits inside an outline button that otherwise follows these tokens, and its colors are not tokens for any other use.
-- Exception (approved 2026-12-14, updated for Brand System v2 on 2026-12-27): the landing page header and footer come from the shared Nibie package `@nibie/ui` (`^0.3.0`; lockup, Products panel, phone menu, footer with a "Produk Nibie lainnya" row), the chrome planned for every Nibie product. It is native HTML, not a second component library: it reads this file's tokens through the mapping at the end of `apps/landing/src/app/globals.css` (ivory to {colors.neutral}, ink to {colors.primary}, line to {colors.border}, brand to {colors.tertiary}), so it adds no UI color. Its lockup sets the joined `NibieCloud` wordmark in Bricolage Grotesque 600 ("Nibie" in neutral foreground, "Cloud" in identity blue `#4CA5DE` dark / `#19679B` light).
-- Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs only to the mark and wordmark suffix; never use it for buttons, links, or surfaces. Terracotta (`#AD5B3C`) remains the primary button accent.
+- Exception (approved 2026-12-14, updated for Brand System v2 on 2026-12-27): the landing page header and footer come from the shared Nibie package `@nibie/ui` (`^0.3.0`; lockup, Products panel, phone menu, footer with a "Produk Nibie lainnya" row), the chrome planned for every Nibie product. It is native HTML, not a second component library: it reads this file's tokens through the mapping at the end of `apps/landing/src/app/globals.css` (ivory to {colors.neutral}, ink to {colors.primary}, line to {colors.border}, brand to the neutral action), so it adds no UI color. Its lockup sets the joined `NibieCloud` wordmark in Bricolage Grotesque 600 ("Nibie" in neutral foreground, "Cloud" in identity blue `#4CA5DE` dark / `#19679B` light).
+- Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs only to the mark and wordmark suffix; never use it for buttons, links, or surfaces.
