@@ -1,5 +1,11 @@
 # Current State — Hermes Cloud
 
+## 2026-12-29 · Customer UI and landing refresh (#217)
+
+- Local review branch only. Dashboard and landing use the theme and six shadcn primitives from `apps/cloud-ui`. Reinstall both packages after changing the local dependency. No API, deployment, pricing or authentication changes.
+- Both apps passed typecheck, lint, tests (348 web, 95 landing) and production builds. E2E typecheck and T0 passed (67/67, baseline 63/63). Added mock coverage for preview sign-in and mobile navigation, model and Telegram controls, account preferences and keyboard access to billing tables.
+- Local Chromium checks covered 390, 768, 1280 and 1440px. Web and Mobile used a separate feature-enabled mock build. T1, real identity providers, external integrations and production checks remain unverified for this branch.
+
 ## 2026-12-29 · First reply and recovery released (#210, PR #213)
 
 - **Live.** #213 (head `94dce23`) merged as `830a5ea`, identical tree. Cloudflare built landing (version `3a82d2dd`), web (`12fa25db`) and docs (`c1748699`) from
