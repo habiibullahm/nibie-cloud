@@ -22,18 +22,21 @@ export function telegramStep(telegram: TelegramConfig): "connect" | "restart" | 
   return telegram.restartRequired ? "restart" : "open"
 }
 
-/** Which onboarding steps are done. Telegram is the recommended channel; Web & Mobile counts just as well. */
+export function webAccessReady(access?: MobileAccess): boolean {
+  return access?.status === "READY" && !!access.url && access.instanceRunning && !access.unavailableReason
+}
+
+/** Access and applied configuration do not prove the model answered. */
 export function quickstartDone(
   instance: Instance | null,
   provider: ProviderConfig | undefined,
   telegram: TelegramConfig | undefined,
   mobileAccess?: MobileAccess | undefined
 ): QuickstartDone {
-  const telegramDone = instance !== null && telegram?.configured === true && telegram.verified
+  const telegramDone = instance !== null && telegram?.verified === true && telegramStep(telegram) === "open"
   const running = instance?.status === "ACTIVE" && !trialEnded(instance)
   const configured = running && provider?.configured === true && !provider.restartRequired && provider.status !== "error"
-  const webMobileDone = configured && mobileAccess?.status === "READY" && !!mobileAccess.url &&
-    mobileAccess.instanceRunning && !mobileAccess.unavailableReason
+  const webMobileDone = configured && webAccessReady(mobileAccess)
   return {
     deploy: running,
     provider: configured,

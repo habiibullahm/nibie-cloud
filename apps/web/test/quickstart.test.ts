@@ -26,7 +26,7 @@ describe("quickstartInstance", () => {
 
 describe("quickstartDone", () => {
   const provider = { configured: true } as ProviderConfig
-  const tg = (configured: boolean, verified: boolean) => ({ configured, verified }) as TelegramConfig
+  const tg = (configured: boolean, verified: boolean) => ({ configured, verified, botUsername: "example_bot", restartRequired: false }) as TelegramConfig
   const ready = { status: "READY", instanceRunning: true, url: "https://agent-preview.nibie.app" } as MobileAccess
   const pending = { status: "AUTH_REQUIRED", url: null } as MobileAccess
 
@@ -40,6 +40,15 @@ describe("quickstartDone", () => {
     expect(quickstartDone(active, { ...provider, restartRequired: true }, undefined, ready).channel).toBe(false)
     expect(quickstartDone(active, provider, undefined, { ...ready, instanceRunning: false }).channel).toBe(false)
     expect(quickstartDone(active, { ...provider, kind: "byok", status: "connected" }, undefined, ready).channel).toBe(true)
+  })
+
+  it("does not open stale or missing Telegram destinations, but keeps an independent working Webapp", () => {
+    const active = inst("a", "ACTIVE")
+    for (const bot of [{ ...tg(true, true), restartRequired: true }, { ...tg(true, true), botUsername: null }]) {
+      expect(quickstartDone(active, provider, bot, pending).channel).toBe(false)
+      expect(quickstartDone(active, provider, bot, ready)).toMatchObject({ channel: true, telegram: false })
+    }
+    expect(quickstartDone(active, provider, undefined, { ...ready, unavailableReason: "node_unsupported" }).channel).toBe(false)
   })
 
   it("marks nothing done without an instance", () => {

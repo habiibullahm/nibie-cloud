@@ -28,8 +28,8 @@ import { BACKEND_STATUSES, type BackendStatus } from "@/lib/api/types"
 const ALL = "semua"
 const MIN_REASON = 3
 
-export function AdminInstancesView() {
-  const [status, setStatus] = useState<string>(ALL)
+export function AdminInstancesView({ initialStatus }: { initialStatus?: string }) {
+  const [status, setStatus] = useState<string>(() => BACKEND_STATUSES.find(s => s === initialStatus) ?? ALL)
   const instances = useAdminInstances(status === ALL ? "" : status)
   const batch = useBatchUpgradeImages()
   const [selected, setSelected] = useState<Set<string>>(new Set())

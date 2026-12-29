@@ -304,7 +304,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           </Button>
           <p className="text-center text-muted-foreground">
             {register ? t("Already have an account?") : t("New to Nibie Cloud?")}{" "}
-            <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground">
+            <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground underline underline-offset-4">
               {register ? t("Sign in") : t("Create an account")}
             </Link>
           </p>

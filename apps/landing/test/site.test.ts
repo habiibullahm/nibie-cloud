@@ -1,6 +1,6 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { Pricing } from "@/components/site/pricing"
@@ -153,16 +153,22 @@ describe("free tier capacity CTA", () => {
     expect(freeTierNote(full)).toMatch(/admin akan mengirim undangan/i)
     expect(freeTierNote(full)).toMatch(/ketersediaan paket berbayar juga mengikuti kapasitas server/i)
     expect(freeTierNote(full)).not.toMatch(/paket berbayar tetap bisa dipilih/i)
-    expect(freeTierBadgeText("Coba gratis 14 hari", full)).toBe("Coba gratis 14 hari · Starter Free penuh")
+    expect(freeTierBadgeText("Coba gratis 14 hari", full)).toBe("Starter Free sedang penuh")
     expect(freeTierBadgeText("Coba gratis 14 hari", { total: 3, remaining: 3 })).toBe("Coba gratis 14 hari · sisa 3 slot")
   })
 })
 
 describe("free trial label", () => {
   it("reads the length from the build variable, and is off for anything else", () => {
+    vi.stubEnv("NEXT_PUBLIC_FREE_TRIAL_DAYS", undefined)
+    try {
+      expect(freeTrialDays()).toBe(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
     expect(freeTrialDays("14")).toBe(14)
     expect(freeTrialDays(" 7 ")).toBe(7)
-    for (const v of [undefined, "", "0", "abc", "-1", "1.5", "14 hari", "1000"]) expect(freeTrialDays(v)).toBe(0)
+    for (const v of ["", "0", "abc", "-1", "1.5", "14 hari", "1000"]) expect(freeTrialDays(v)).toBe(0)
   })
 
   it("says Coba gratis 14 hari only when there is a trial", () => {
@@ -195,8 +201,11 @@ describe("hero", () => {
     const featuresHtml = renderToStaticMarkup(createElement(Features))
     const pricingHtml = renderToStaticMarkup(createElement(Pricing))
     expect(heroHtml).toContain("Asisten AI pribadi yang aktif 24 jam.")
-    expect(heroHtml).toContain("Jalankan AI agent tanpa perlu mengurus server sendiri. Pilih model AI, hubungkan perangkat, dan mulai bekerja.")
-    expect(heroHtml).toContain("Kamu istirahat. Hermes tetap bekerja.")
+    expect(heroHtml).toContain("Contoh draf balasan pelanggan")
+    expect(heroHtml).toContain("Hosting tanpa kredit AI")
+    expect(heroHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    expect(heroHtml).toContain("memerlukan akun Nous")
+    expect(heroHtml).not.toContain("hermes status")
     expect(heroHtml).toContain("Buat AI Agent")
     expect(heroHtml).toContain("Butuh bantuan implementasi?")
     expect(heroHtml).toContain('href="https://console.nibie.app/#mulai"')

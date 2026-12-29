@@ -133,7 +133,7 @@ export function freeTierBadgeText(trial: string | null, slots: BetaSlots | null,
   if (closed) return "Webapp + Hermes Mobile"
   const base = trial ?? "Webapp + Hermes Mobile"
   if (!slots) return base
-  return slots.remaining === 0 ? `${base} · Starter Free penuh` : `${base} · sisa ${slots.remaining} slot`
+  return slots.remaining === 0 ? "Starter Free sedang penuh" : `${base} · sisa ${slots.remaining} slot`
 }
 
 /** Pre-filled email body for an access or onboarding question. */

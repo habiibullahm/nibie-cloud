@@ -1,5 +1,6 @@
 "use client"
 
+import { ReplyExample } from "@/components/app/reply-example"
 import Link from "next/link"
 import { Circle, CircleCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,7 @@ import type { MobileAccess } from "@/lib/api"
 import type { Instance, ProviderConfig, TelegramConfig } from "@/lib/api/types"
 import { useT } from "@/lib/i18n"
 import { trialEnded } from "@/lib/trial"
-import { quickstartDone, quickstartInstance, telegramStep } from "@/lib/quickstart"
+import { quickstartDone, quickstartInstance, telegramStep, webAccessReady } from "@/lib/quickstart"
 
 export function QuickstartView() {
   const t = useT()
@@ -23,7 +24,7 @@ export function QuickstartView() {
     <div className="mx-auto grid w-full max-w-[720px] gap-6">
       <PageHeader
         title={name.data ? t("Welcome, {name}", { name: name.data }) : t("Welcome")}
-        description={t("Get your Hermes agent answering on Telegram in a few minutes.")}
+        description={t("Set up your agent, open a chat and check its first reply.")}
       />
       <InstanceChecklist instances={instances} />
     </div>
@@ -41,9 +42,10 @@ function WithIntegrations({ instance }: { instance: Instance }) {
   const provider = useProvider(instance.id)
   const telegram = useTelegram(instance.id)
   const mobile = useMobileAccess(instance.id)
-  const mobileEnabled = process.env.NEXT_PUBLIC_MOBILE_ACCESS_ENABLED === "true"
+  const workingChannel = webAccessReady(mobile.data) || (telegram.data?.verified && telegramStep(telegram.data) === "open")
   // Unknown is not "not done": wait (or offer a retry) rather than ask for a setup that may already be finished.
-  if (!provider.data || !telegram.data || (mobileEnabled && !mobile.data)) {
+  const missingChannel = !telegram.data || (mobile.isEnabled && !mobile.data)
+  if (!provider.data || (missingChannel && !workingChannel) || telegram.isLoading || mobile.isLoading) {
     return <QueryFallback what="setup status" queries={[provider, telegram, mobile]} className="h-64" />
   }
   return <Checklist instance={instance} provider={provider.data} telegram={telegram.data} mobile={mobile.data} />
@@ -68,31 +70,36 @@ function Checklist({
   const ended = instance && trialEnded(instance)
   const { deploy: running, provider: ai, channel: connected, telegram: onTelegram } = quickstartDone(instance, provider, telegram, mobile)
   const tgStep = telegram ? telegramStep(telegram) : "connect"
-  const webReady = mobile?.status === "READY" && !!mobile.url
+  const webReady = webAccessReady(mobile)
+  const offerWeb = !!mobile && !mobile.unavailableReason && !telegram?.configured
+  const preferWeb = webReady || offerWeb
   const steps = [
     {
-      id: "deploy", done: running, title: "Agen aktif",
-      body: !instance ? "Pilih paket untuk membuat agen. Starter Free 14 hari bisa dimulai sampai 31 Desember 2026, jika tersedia."
-        : ended ? "Uji coba berakhir. Pilih paket sebelum data dihapus."
-        : running ? instance.name : instance.status === "STOPPED" ? "Agen berhenti. Periksa paket dan jalankan kembali."
-        : ["FAILED", "DEGRADED"].includes(instance.status) ? "Periksa status agen dan langkah pemulihan." : "Agen sedang disiapkan. Kamu bisa kembali nanti.",
-      action: !instance ? { href: "/deploy", label: "Buat agen" } : { href: ended ? `${overview}/billing` : overview!, label: ended ? "Lihat paket" : "Periksa agen" },
+      id: "deploy", done: running, title: t("Agent running"),
+      body: !instance ? t("Choose an available plan and name your agent.")
+        : ended ? t("Your trial ended. Check your plan and data retention date.")
+        : running ? instance.name : instance.status === "STOPPED" ? t("Your agent is stopped. Check your plan before starting it again.")
+        : ["FAILED", "DEGRADED", "SUSPENDED"].includes(instance.status) ? t("Check agent status and recovery options.") : t("Setup is in progress. You can come back later."),
+      action: !instance ? { href: "/deploy", label: t("Create agent") } : { href: ended ? `${overview}/billing` : overview!, label: ended ? t("View plans") : t("Check agent") },
     },
     {
-      id: "provider", done: ai, title: "AI terpasang",
-      body: provider?.status === "error" ? "Koneksi AI gagal. Periksa model, saldo atau kunci penyedia."
-        : provider?.restartRequired ? "Mulai ulang agen untuk menerapkan perubahan."
-        : ai ? (provider?.kind === "nibierouter" ? "NibieRouter terpasang. Biaya model berbayar terpisah dari hosting." : "Agen menggunakan kunci penyedia milikmu.")
-        : "NibieRouter dipasang otomatis setelah agen aktif. Jika belum terpasang, periksa konfigurasi AI.",
-      action: config ? { href: provider?.restartRequired ? overview! : `${config}?tab=provider`, label: provider?.restartRequired ? "Kelola agen" : "Periksa AI" } : null,
+      id: "provider", done: ai, title: t("AI setup"),
+      body: provider?.restartRequired ? t("Restart the agent to apply your changes.")
+        : provider?.status === "error" ? t("AI connection failed. Check the model, balance or provider key.")
+        : ai ? (provider?.kind === "nibierouter" ? t("NibieRouter is configured. Paid model usage is separate from hosting.") : t("Your provider bills your own key directly."))
+        : t("NibieRouter is configured automatically once the agent is running."),
+      action: config ? { href: provider?.restartRequired ? overview! : `${config}?tab=provider`, label: provider?.restartRequired ? t("Manage agent") : t("Check AI settings") } : null,
     },
     {
-      id: "channel", done: connected, title: "Hubungkan Telegram",
-      body: onTelegram ? `Bot @${telegram?.botUsername} terhubung.` : connected ? "Akses Web & Mobile terverifikasi."
-        : tgStep === "restart" ? "Bot tersimpan. Mulai ulang agen supaya bot mulai menjawab."
-        : tgStep === "open" ? "Bot tersimpan. Kirim pesan uji untuk memastikan bot menjawab."
-        : "Buat bot di Telegram, tempel token-nya, lalu kirim pesan pertamamu.",
-      action: config ? { href: `${config}?tab=telegram`, label: tgStep === "connect" ? "Hubungkan Telegram" : tgStep === "restart" ? "Mulai ulang" : "Kirim pesan uji" } : null,
+      id: "channel", done: connected, title: t("Chat access"),
+      body: webReady ? t("Web and mobile access is verified.")
+        : onTelegram ? t("Telegram bot @{bot} is connected.", { bot: telegram?.botUsername ?? "" })
+        : offerWeb ? t("Connect your personal Nous account for web and mobile access.")
+        : tgStep === "restart" ? t("Restart the agent to apply your changes.")
+        : tgStep === "open" ? t("Send a test message from Telegram settings.")
+        : t("Create a Telegram bot and enter its token in settings."),
+      action: config ? preferWeb ? { href: `${overview}#web-mobile`, label: t("Set up web access") }
+        : { href: `${config}?tab=telegram`, label: tgStep === "connect" ? t("Connect Telegram") : t("Telegram settings") } : null,
     },
   ]
   const next = steps.find(step => !step.done)?.id
@@ -104,13 +111,26 @@ function Checklist({
         <CardContent className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium">
-              {connected ? "Akses siap · coba kirim pesan" : t("{done} of {total} steps done", { done: count, total: 3 })}
+              {connected ? t("Access configured. Test a reply in chat.") : t("{done} of {total} steps done", { done: count, total: 3 })}
             </p>
             {sample && instance ? <PreviewNote what="Provider, Web & Mobile and Telegram status" /> : null}
           </div>
-          <Progress value={(count / 3) * 100} aria-label={t("Setup progress")} />
+          {!connected && <Progress value={(count / 3) * 100} aria-label={t("Setup progress")} />}
         </CardContent>
       </Card>
+
+      {connected && instance ? (
+        <div className="grid min-w-0 gap-3">
+          <Button asChild className="justify-self-start">
+            {webReady ? (
+              <a href={mobile?.url ?? undefined} target="_blank" rel="noreferrer">{t("Open Hermes Webapp")}</a>
+            ) : (
+              <a href={`https://t.me/${telegram?.botUsername}`} target="_blank" rel="noreferrer">{t("Open the bot in Telegram")}</a>
+            )}
+          </Button>
+          <ReplyExample id={instance.id} />
+        </div>
+      ) : null}
 
       <ol className="grid">
         {steps.map((s, i) => (
@@ -124,10 +144,10 @@ function Checklist({
                 <h2 className="font-medium text-foreground">
                   {i + 1}. {s.title}
                 </h2>
-                <p className="text-muted-foreground">{s.body}</p>
+                <p className="text-muted-foreground [overflow-wrap:anywhere]">{s.body}</p>
               </div>
               {s.action && s.id === next ? (
-                <Button asChild size="sm" variant={next === s.id ? "default" : "outline"} className="shrink-0 self-start">
+                <Button asChild size="sm" className="h-auto max-w-full self-start whitespace-normal py-2">
                   <Link href={s.action.href}>{s.action.label}</Link>
                 </Button>
               ) : null}
@@ -136,25 +156,17 @@ function Checklist({
         ))}
       </ol>
 
-      {connected ? (
-        <div className="grid gap-3">
-          <p>Kirim “Halo” dan pastikan kamu menerima balasan dari model.</p>
-          <Button asChild className="justify-self-start">
-            {onTelegram ? (
-              <a href={`https://t.me/${telegram?.botUsername}`} target="_blank" rel="noreferrer">{t("Open the bot in Telegram")}</a>
-            ) : (
-              <a href={mobile?.url ?? undefined} target="_blank" rel="noreferrer">Buka Hermes Webapp</a>
-            )}
-          </Button>
+      {overview && ai ? (
+        <div className="flex flex-wrap gap-4 text-sm">
+          {webReady || (!offerWeb && mobile && !mobile.unavailableReason) ? (
+            <Link className="underline underline-offset-4" href={`${overview}#web-mobile`}>{t("Web and mobile access")}</Link>
+          ) : null}
+          {webReady && onTelegram ? (
+            <a className="underline underline-offset-4" href={`https://t.me/${telegram?.botUsername}`} target="_blank" rel="noreferrer">{t("Open the bot in Telegram")}</a>
+          ) : preferWeb ? (
+            <Link className="underline underline-offset-4" href={`${config}?tab=telegram`}>{t("Telegram settings")}</Link>
+          ) : null}
         </div>
-      ) : null}
-      {overview && mobile && !mobile.unavailableReason ? (
-        <p className="text-sm text-muted-foreground">
-          {webReady ? "Web & Mobile terhubung." : "Lebih suka browser atau aplikasi?"}{" "}
-          <Link className="underline underline-offset-4" href={`${overview}#web-mobile`}>
-            {webReady ? "Kelola Web & Mobile" : "Siapkan Web & Mobile"}
-          </Link>
-        </p>
       ) : null}
     </>
   )

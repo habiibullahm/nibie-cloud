@@ -43,7 +43,7 @@ const P: Record<InstanceStatus, StatusPresentation> = {
     tone: "warn",
     defaultReason: "Hermes is running but failed recent health checks.",
     nextAction:
-      "Automatic recovery is retrying. If it persists, restart the instance or check the logs.",
+      "Check recent activity. If the problem persists, contact support before restarting.",
   },
   STOPPING: {
     label: "Stopping",
@@ -74,8 +74,7 @@ const P: Record<InstanceStatus, StatusPresentation> = {
     label: "Failed",
     tone: "danger",
     defaultReason: "The last operation did not complete.",
-    // A failed instance only allows delete (allowedActions below); there is no retry and no support channel yet.
-    nextAction: "Delete this instance and deploy a new one.",
+    nextAction: "Keep the agent and its data. Tell support what you were doing and when it failed.",
   },
   DELETING: {
     label: "Deleting",
