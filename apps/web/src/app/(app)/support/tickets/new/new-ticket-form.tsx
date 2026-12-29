@@ -19,7 +19,7 @@ import { CATEGORY } from "@/lib/ticket-labels"
 
 const NONE = "none"
 
-export function NewTicketForm() {
+export function NewTicketForm({ suggestedAgent }: { suggestedAgent?: string }) {
   const t = useT()
   const confirm = useActionConfirmation()
   const router = useRouter()
@@ -27,7 +27,9 @@ export function NewTicketForm() {
   const instances = useInstances()
   const [subject, setSubject] = useState("")
   const [category, setCategory] = useState<TicketCategory>("TECHNICAL")
-  const [instanceId, setInstanceId] = useState(NONE)
+  const [selection, setSelection] = useState<string>()
+  // Only attach an agent visible to this customer. An explicit opt-out survives refetches.
+  const instanceId = instances.data?.find(i => i.id === (selection ?? suggestedAgent))?.id ?? NONE
   const [message, setMessage] = useState("")
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -81,7 +83,7 @@ export function NewTicketForm() {
         </div>
         <div className="grid gap-2">
           <Label htmlFor="ticket-instance">{t("Instance (optional)")}</Label>
-          <Select value={instanceId} onValueChange={setInstanceId}>
+          <Select value={instanceId} onValueChange={setSelection}>
             <SelectTrigger id="ticket-instance" className="w-full">
               <SelectValue />
             </SelectTrigger>

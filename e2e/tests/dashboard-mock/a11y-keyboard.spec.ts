@@ -2,14 +2,10 @@ import { expect, test } from "@playwright/test"
 import { expectNoSeriousViolations } from "../../support/a11y"
 import { BASE } from "./helpers"
 
-const KNOWN: Record<string, Record<string, string>> = {
-  "/sign-in": { "link-in-text-block": "'Create an account' differs from the text only by color (2.31:1, needs 3:1) or an underline." },
-}
-
-for (const path of ["/sign-in", "/instances", "/deploy"]) {
+for (const path of ["/sign-in", "/register", "/quickstart", "/instances", "/deploy", "/support/tickets/new"]) {
   test(`${path} has no new serious accessibility violations`, async ({ page }) => {
     await page.goto(`${BASE}${path}`)
-    await expectNoSeriousViolations(page, KNOWN[path])
+    await expectNoSeriousViolations(page)
   })
 }
 

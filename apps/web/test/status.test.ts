@@ -15,6 +15,14 @@ const PRD_LABELS = new Set([
 ])
 
 describe("status presentation", () => {
+  it("routes failures to help without prescribing deletion or promising a retry", () => {
+    for (const status of ["FAILED", "DEGRADED"] as const) {
+      const action = presentStatus(status).nextAction
+      expect(action).toContain("support")
+      expect(action).not.toMatch(/delete|retrying/i)
+    }
+  })
+
   it("maps every backend status to a PRD §4.4 label, or Stopping/Stopped from the ADR", () => {
     for (const s of BACKEND_STATUSES) {
       const label = presentStatus(s).label

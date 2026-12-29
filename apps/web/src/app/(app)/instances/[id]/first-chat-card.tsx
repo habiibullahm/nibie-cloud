@@ -4,27 +4,27 @@ import Link from "next/link"
 import { Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { useMobileAccess, useTelegram } from "@/hooks/use-hermes"
+import { useMobileAccess, useProvider, useTelegram } from "@/hooks/use-hermes"
 import type { Instance } from "@/lib/api/types"
 import { useT } from "@/lib/i18n"
-import { telegramStep } from "@/lib/quickstart"
-import { trialEnded } from "@/lib/trial"
+import { quickstartDone, telegramStep, webAccessReady } from "@/lib/quickstart"
 
 /** The one next step towards a first reply. Hidden once the customer already chats through Web & Mobile only. */
 export function FirstChatCard({ instance }: { instance: Instance }) {
   const t = useT()
+  const provider = useProvider(instance.id)
   const telegram = useTelegram(instance.id)
   const mobile = useMobileAccess(instance.id)
-  if (instance.status !== "ACTIVE" || trialEnded(instance) || !telegram.data) return null
+  if (!quickstartDone(instance, provider.data, telegram.data).provider || !telegram.data) return null
   const step = telegramStep(telegram.data)
-  if (step === "connect" && (mobile.isLoading || mobile.data?.status === "READY")) return null
+  if (step === "connect" && (mobile.isLoading || (mobile.data && !mobile.data.unavailableReason))) return null
   const settings = `/instances/${instance.id}/configuration?tab=telegram`
 
   return (
     <Card className="lg:col-span-2">
       <CardHeader>
         <CardTitle>
-          {step === "connect" ? t("Start chatting on Telegram") : step === "restart" ? t("One step left: restart Hermes") : t("Hermes is on Telegram")}
+          {step === "connect" ? t("Start chatting on Telegram") : step === "restart" ? t("One step left: restart Hermes") : telegram.data.verified ? t("Hermes is on Telegram") : t("Test your Telegram bot")}
         </CardTitle>
         <CardDescription>
           {step === "connect"
@@ -36,14 +36,14 @@ export function FirstChatCard({ instance }: { instance: Instance }) {
       </CardHeader>
       <CardContent>
         {step === "open" ? (
-          <Button asChild>
+          <Button asChild variant={webAccessReady(mobile.data) ? "outline" : "default"}>
             <a href={`https://t.me/${telegram.data.botUsername}`} target="_blank" rel="noreferrer">
               <Send aria-hidden="true" />
               {t("Open the bot in Telegram")}
             </a>
           </Button>
         ) : (
-          <Button asChild>
+          <Button asChild variant={webAccessReady(mobile.data) ? "outline" : "default"}>
             <Link href={settings}>
               <Send aria-hidden="true" />
               {step === "connect" ? t("Connect Telegram") : t("Restart to finish")}

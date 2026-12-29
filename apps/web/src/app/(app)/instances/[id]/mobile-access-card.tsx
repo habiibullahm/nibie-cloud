@@ -1,10 +1,11 @@
 "use client"
 
+import { ReplyExample } from "@/components/app/reply-example"
 import { useT } from "@/lib/i18n"
 import { BookOpen } from "lucide-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { getApi, type MobileAction } from "@/lib/api"
 import { copyWithToast } from "@/lib/copy"
@@ -49,15 +50,15 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
     <Card id="web-mobile" className="min-w-0 scroll-mt-24 lg:col-span-2">
       <CardHeader>
         <CardTitle>{t("Web and mobile access")}</CardTitle>
-        <CardDescription>{t("Use the same agent in Hermes Webapp and the official Hermes Mobile app (iOS or Android).")}</CardDescription>
-        <CardAction>
+        <CardDescription className="sm:col-start-1">{t("Use the same agent in Hermes Webapp and the official Hermes Mobile app (iOS or Android).")}</CardDescription>
+        <div className="mt-2 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:justify-self-end">
           <Button asChild variant="outline" size="sm">
             <a href="/docs/web-mobile" target="_blank" rel="noreferrer">
               <BookOpen aria-hidden="true" />
               {t("Setup guide")}
             </a>
           </Button>
-        </CardAction>
+        </div>
       </CardHeader>
       <CardContent className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere]" aria-live="polite">
         {blocked ? (
@@ -119,16 +120,17 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
           </form>
         ) : data.status === "READY" && data.url ? (
           <div className="grid min-w-0 gap-4">
-            <p>{t("Ownership verified. Open Hermes and send “Hello” to test an AI reply.")}</p>
+            <p>{t("Ownership verified. Open the Webapp to test an AI reply.")}</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild>
                 <a href={data.url} target="_blank" rel="noreferrer">{t("Open Hermes Webapp")}</a>
               </Button>
               <Button variant="outline" onClick={() => void copyWithToast(data.url!, "URL", t)}>{t("Copy URL")}</Button>
             </div>
-            <code className="type-mono break-all rounded-md border bg-elevated p-3 text-sm">{data.url}</code>
-            <div className="grid min-w-0 gap-2 rounded-md border bg-elevated p-3 text-sm">
-              <p className="font-medium text-foreground">{t("Connect Hermes Mobile")}</p>
+            <ReplyExample id={id} />
+            <details className="min-w-0 border-t text-sm">
+              <summary className="cursor-pointer py-3 font-medium">{t("Connect Hermes Mobile")}</summary>
+              <code className="type-mono mb-3 block break-all rounded-md border bg-elevated p-3">{data.url}</code>
               <ol className="grid min-w-0 list-decimal gap-1 pl-5 text-muted-foreground">
                 <li>
                   {t("Install the official Hermes Agent app from")}{" "}
@@ -140,7 +142,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
                 <li>{t("Paste the HTTPS URL without a trailing slash, fragment or query parameters.")}</li>
                 <li>{t("Keep Method set to Browser. Tap Connect and sign in with the owner's Nous account.")}</li>
               </ol>
-            </div>
+            </details>
           </div>
         ) : null}
         {!blocked ? (
@@ -153,7 +155,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
               <li>{t("Connected but no reply? Check your AI provider and remaining credit.")}</li>
             </ul>
             <p className="mt-2">
-              <a className="text-foreground underline underline-offset-4" href="/docs/web-mobile" target="_blank" rel="noreferrer">Buka {t("Setup guide")} lengkap</a>
+              <a className="text-foreground underline underline-offset-4" href="/docs/web-mobile" target="_blank" rel="noreferrer">{t("Setup guide")}</a>
             </p>
           </details>
         ) : null}

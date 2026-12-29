@@ -36,6 +36,7 @@ export default function OverviewPage() {
 
   // Right after an upgrade is paid the trial end is still set until the instance restarted.
   const paid = subscriptionOfInstance(subs.data, id) !== null
+  const needsHelp = instance.status === "FAILED" || instance.status === "DEGRADED"
   const provisioning = provisionStepIndex(instance.status) >= 0 && instance.status !== "ACTIVE" && instance.status !== "DEGRADED"
 
   return (
@@ -52,11 +53,12 @@ export default function OverviewPage() {
         </Card>
       ) : null}
       {paid ? null : <TrialBanner instance={instance} plans={plans.data} className="lg:col-span-2" />}
+      {needsHelp && <StatusCard instance={instance} paid={paid} />}
       <MobileAccessCard id={id} running={instance.status === "ACTIVE" && !trialEnded(instance)} />
       <FirstChatCard instance={instance} />
       {!trialEnded(instance) && instance.status !== "DELETED" && instance.status !== "DELETING" ? <FreeUpsell instanceId={instance.id} planId={instance.planId} plans={plans.data} credit={credit} className="lg:col-span-2" /> : null}
       <ImageVersionCard info={instance.imageInfo} />
-      <StatusCard instance={instance} paid={paid} />
+      {!needsHelp && <StatusCard instance={instance} paid={paid} />}
       <HealthCard instance={instance} />
       <EventsCard instance={instance} />
     </div>
@@ -76,7 +78,7 @@ function StatusCard({ instance, paid }: { instance: Instance; paid: boolean }) {
   const reason = ended ? trialText(ended, t, lang) : t(instance.statusReason ?? p.defaultReason ?? "Hermes is running and passing health checks.")
   const nextAction = retentionPassed(ended) ? null : ended ? "Choose a paid plan to start the instance again." : p.nextAction
   return (
-    <Card>
+    <Card className={instance.status === "FAILED" || instance.status === "DEGRADED" ? "lg:col-span-2" : undefined}>
       <CardHeader>
         <CardTitle>{t("Hermes status")}</CardTitle>
         <CardDescription>{t(p.label)}</CardDescription>
@@ -87,6 +89,11 @@ function StatusCard({ instance, paid }: { instance: Instance; paid: boolean }) {
           <div className="grid gap-1 border-t pt-4">
             <span className="type-label text-muted-foreground">{t("Next step")}</span>
             <p>{t(nextAction)}</p>
+            {!ended && (instance.status === "FAILED" || instance.status === "DEGRADED") ? (
+              <Button asChild variant="outline" className="mt-2 justify-self-start">
+                <Link href={`/support/tickets/new?agent=${encodeURIComponent(instance.id)}`}>{t("Open a ticket")}</Link>
+              </Button>
+            ) : null}
           </div>
         ) : null}
         {showUrl ? (
@@ -123,7 +130,7 @@ function HealthRow({ label, state, text }: { label: string; state: Health; text:
   return (
     <li className="flex items-center justify-between gap-3 border-t py-2 first:border-t-0 first:pt-0">
       <span className="text-muted-foreground">{label}</span>
-      <span className="inline-flex items-center gap-2 text-right">
+      <span className="inline-flex min-w-0 items-center gap-2 text-right [overflow-wrap:anywhere]">
         <Icon className={state === "fail" ? "size-4 text-destructive" : "size-4"} aria-hidden="true" />
         {text}
       </span>
@@ -165,11 +172,13 @@ function HealthCard({ instance }: { instance: Instance }) {
     ? ["none", "Loading"]
     : !provider.data.configured
       ? ["none", "Not set up yet"]
-      : provider.data.status === "connected"
-      ? ["ok", provider.data.kind === "nibierouter" ? "NibieRouter connected" : "Own key connected"]
-      : provider.data.status === "error"
-        ? ["fail", "Connection error"]
-        : ["warn", "Not tested"]
+      : provider.data.restartRequired
+        ? ["warn", "Restart required"]
+        : provider.data.status === "connected"
+          ? ["ok", provider.data.kind === "nibierouter" ? "NibieRouter connected" : "Own key connected"]
+          : provider.data.status === "error"
+            ? ["fail", "Connection error"]
+            : ["warn", "Not tested"]
   const modelRow: [Health, string] = provider.error
     ? ["warn", t("Could not check")]
     : !provider.data
@@ -189,17 +198,19 @@ function HealthCard({ instance }: { instance: Instance }) {
             : !aiAccount.data.hasAccount
               ? ["none", t("Not available")]
               : aiAccount.data.balanceIdr !== null
-                ? ["ok", formatPriceIdr(aiAccount.data.balanceIdr, lang)]
-                : ["ok", `US$${formatUsdAmount(aiAccount.data.balanceUsd, lang)}`]
+                ? [aiAccount.data.balanceUsd > 0 ? "ok" : "none", formatPriceIdr(aiAccount.data.balanceIdr, lang)]
+                : [aiAccount.data.balanceUsd > 0 ? "ok" : "none", `US$${formatUsdAmount(aiAccount.data.balanceUsd, lang)}`]
   const tg: [Health, string] = telegram.error
     ? ["warn", "Could not check"]
     : !telegram.data
     ? ["none", "Loading"]
     : !telegram.data.configured
       ? ["none", "Not set up"]
-      : telegram.data.verified
-        ? ["ok", `@${telegram.data.botUsername}`]
-        : ["warn", "Not verified"]
+      : telegram.data.restartRequired
+        ? ["warn", "Restart required"]
+        : telegram.data.verified && telegram.data.botUsername
+          ? ["ok", `@${telegram.data.botUsername}`]
+          : ["warn", "Not verified"]
 
   return (
     <Card>
