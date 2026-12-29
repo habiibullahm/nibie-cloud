@@ -1,19 +1,35 @@
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
 import { ctaHref, signupOpen } from "@/lib/site"
 
 export function ClosingCta() {
   return (
-    <section className="border-t bg-elevated py-12">
-      <div className="cloud-container grid justify-items-center gap-4 text-center">
-        <h2 className="type-h2">Mulai gunakan Hermes</h2>
-        {signupOpen() ? (
-          <FreeTierCta />
-        ) : (
-          <Button asChild size="lg">
-            <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
-          </Button>
-        )}
+    <section aria-labelledby="closing-cta-title" className="border-t border-border py-12">
+      <div className="cloud-container">
+        <Card className="grid gap-6 bg-elevated p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8 lg:px-10">
+          <div className="grid gap-2">
+            <h2 id="closing-cta-title" className="type-h2">
+              Siap menjalankan AI agent-mu?
+            </h2>
+            <p className="type-lead max-w-[46ch] text-pretty text-muted-foreground">
+              Fokus pada pekerjaanmu. Kami yang mengurus server Hermes.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:max-w-md lg:justify-end lg:text-right">
+            {signupOpen() ? (
+              <FreeTierCta availableLabel="Buat AI Agent">
+                <Button asChild size="lg" variant="outline">
+                  <a href="/kontak">Hubungi kami</a>
+                </Button>
+              </FreeTierCta>
+            ) : (
+              <Button asChild size="lg">
+                <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
+              </Button>
+            )}
+          </div>
+        </Card>
       </div>
     </section>
   )

@@ -72,3 +72,27 @@ test("feature grid and onboarding reflow without losing links or items", async (
     expect(count).toBe(columns)
   }
 })
+
+test("closing CTA aligns horizontally on desktop and stacks cleanly on mobile", async ({ page }) => {
+  await page.goto("/")
+  const section = page.getByRole("region", { name: "Siap menjalankan AI agent-mu?" })
+  const heading = section.getByRole("heading", { level: 2 })
+  const primary = section.getByRole("link", { name: "Buat AI Agent" })
+  const secondary = section.getByRole("link", { name: "Hubungi kami" })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const hDesktop = (await heading.boundingBox())!
+  const pDesktop = (await primary.boundingBox())!
+  const sDesktop = (await secondary.boundingBox())!
+  expect(pDesktop.x).toBeGreaterThan(hDesktop.x + hDesktop.width)
+  expect(sDesktop.x).toBeGreaterThan(pDesktop.x)
+  expect(Math.abs(pDesktop.y - sDesktop.y)).toBeLessThanOrEqual(2)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const hMobile = (await heading.boundingBox())!
+  const pMobile = (await primary.boundingBox())!
+  const sMobile = (await secondary.boundingBox())!
+  expect(pMobile.y).toBeGreaterThan(hMobile.y + hMobile.height)
+  expect(sMobile.y).toBeGreaterThanOrEqual(pMobile.y + pMobile.height)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+})

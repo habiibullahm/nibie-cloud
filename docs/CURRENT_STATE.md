@@ -1,5 +1,12 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Closing CTA panel (#217, pending founder review)
+
+- Refactored `ClosingCta` (`apps/landing/src/components/site/closing-cta.tsx`) into a compact, hairline-bordered `Card` (`bg-elevated`) aligned to `.cloud-container`: horizontal desktop split, stacked mobile layout, neutral primary CTA (`Buat AI Agent` via `FreeTierCta`) and outlined secondary CTA (`Hubungi kami` -> `/kontak`), without hardcoding free availability or touching the footer or other sections.
+- Preserved `signupOpen()`, live beta-slot capacity, post-deadline switching (`Lihat paket berbayar` -> `/harga#paket-berbayar`), and closed-signup contact behavior.
+- Verified `apps/landing` typecheck, lint, unit tests (`100/100`), static build, and Playwright landing E2E (`37/37` across desktop and mobile, including Light/Dark/System themes, axe, overflow, and horizontal/stacked CTA layout). Inspected rendered desktop Light/Dark, tablet, mobile Light/Dark, and post-deadline screenshots.
+- Local commit on `feat/unified-ui-redesign` only. No push, merge, or deployment.
+
 ## 2026-12-30 · Landing and shared UI review (#217)
 
 - Refined the floating header, product features, three onboarding steps, pricing, FAQ, closing action and footer. Setup options now sit beside the pricing disclosures. Registration, waitlist and paid plan destinations retain their existing eligibility rules.

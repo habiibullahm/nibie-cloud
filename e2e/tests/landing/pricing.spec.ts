@@ -35,9 +35,15 @@ test("the plan buttons and the main call-to-actions go to the dashboard registra
 
   await page.goto("/")
   await expect(page.getByRole("link", { name: "Lihat harga", exact: true })).toHaveAttribute("href", "/harga#paket-berbayar")
-  for (const section of ["section[aria-labelledby=hero-title]", "#cara-kerja"]) {
+  for (const section of ["section[aria-labelledby=hero-title]", "#cara-kerja", "section[aria-labelledby=closing-cta-title]"]) {
     await expect(page.locator(section).getByRole("link", { name: "Buat AI Agent" })).toHaveAttribute("href", "/dashboard/register")
   }
+  const closingCta = page.getByRole("region", { name: "Siap menjalankan AI agent-mu?" })
+  const closingPrimary = closingCta.getByRole("link", { name: "Buat AI Agent" })
+  const closingSecondary = closingCta.getByRole("link", { name: "Hubungi kami" })
+  await expect(closingSecondary).toHaveAttribute("href", "/kontak")
+  await expect(closingPrimary).toHaveCSS("text-decoration-line", "none")
+  await expect(closingSecondary).toHaveCSS("text-decoration-line", "none")
   await expect(page.getByRole("link", { name: "Butuh bantuan implementasi?" })).toHaveAttribute("href", "https://console.nibie.app/#mulai")
   const ctas = await page.getByRole("link", { name: "Mulai gratis" }).evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""))
   expect(ctas.length).toBeGreaterThan(0)
@@ -53,5 +59,10 @@ test("after the free trial deadline the free buttons lead to the paid plans", as
     await expect(page.getByText("Pendaftaran uji coba gratis sudah ditutup.")).toBeVisible()
     await expect(page.getByRole("link", { name: "Mulai gratis" })).toHaveCount(0)
     await expect(page.locator("main").getByRole("link", { name: "Lihat paket berbayar" }).first()).toHaveAttribute("href", "/harga#paket-berbayar")
+    if (path === "/") {
+      const closingCta = page.getByRole("region", { name: "Siap menjalankan AI agent-mu?" })
+      await expect(closingCta.getByRole("link", { name: "Lihat paket berbayar" })).toHaveAttribute("href", "/harga#paket-berbayar")
+      await expect(closingCta.getByRole("link", { name: "Hubungi kami" })).toHaveAttribute("href", "/kontak")
+    }
   }
 })

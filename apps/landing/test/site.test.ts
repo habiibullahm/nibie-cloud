@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
+import { ClosingCta } from "@/components/site/closing-cta"
 import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { Pricing } from "@/components/site/pricing"
@@ -259,5 +260,32 @@ describe("product features", () => {
     expect(html.match(/<article/g)).toHaveLength(6)
     expect(html.indexOf("Domain sendiri belum tersedia")).toBeGreaterThan(html.lastIndexOf("</article>"))
     expect(html).toContain(`href="${SITE.docsUrl}"`)
+  })
+})
+
+describe("closing cta", () => {
+  it("renders the bordered CTA copy, actions, and destinations without hardcoding free availability", () => {
+    const html = renderToStaticMarkup(createElement(ClosingCta))
+    expect(html).toContain("Siap menjalankan AI agent-mu?")
+    expect(html).toContain("Fokus pada pekerjaanmu. Kami yang mengurus server Hermes.")
+    expect(html).toContain('data-slot="card"')
+    expect(html).toContain("Buat AI Agent")
+    expect(html).toContain(`href="${SITE.registerUrl}"`)
+    expect(html).toContain("Hubungi kami")
+    expect(html).toContain('href="/kontak"')
+    expect(html).not.toMatch(/Mulai gratis|[–—]/)
+  })
+
+  it("keeps the closed sign-up contact destination when self-service sign-up is off", () => {
+    vi.stubEnv("NEXT_PUBLIC_SIGNUP_OPEN", "false")
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", undefined)
+    try {
+      const html = renderToStaticMarkup(createElement(ClosingCta))
+      expect(html).toContain("Hubungi kami")
+      expect(html).toContain('href="/kontak"')
+      expect(html).not.toContain(SITE.registerUrl)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
