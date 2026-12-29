@@ -1,5 +1,13 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Landing and shared UI review (#217)
+
+- Refined the floating header, product features, three onboarding steps, pricing, FAQ, closing action and footer. Setup options now sit beside the pricing disclosures. Registration, waitlist and paid plan destinations retain their existing eligibility rules.
+- Reconciled DESIGN.md and AGENTS.md. Both apps use the neutral primary pair, typography, theme preference and utility exports from `@hermes-cloud/ui`. Landing uses the official `@nibie/ui` navigation and lockup. Dashboard Updraft paths match the ecosystem artwork.
+- Both packages passed typecheck, lint, tests (98 landing and 348 dashboard) and builds. Design lint and export passed with zero warnings. E2E typecheck and all 81 T0 Playwright tests passed, including the computed-style comparison in both themes.
+- Inspected the full landing page, mock dashboard and registration at 390, 768, 1280 and 1440px in Light and Dark. No horizontal overflow. System preference, keyboard navigation, FAQ interaction and pricing paths passed. The compact action and heading matched in all eight comparisons.
+- Awaiting founder review. Local static preview only. No production authentication, payments, merge or deployment.
+
 ## 2026-12-30 · Hero polish (#217, pending founder review)
 
 - Reduced the main vertical gaps by 21% in total. The existing notice shows both prices. Eligibility, AI charges and access requirements stay by the actions. Documentation and implementation links follow the demo. No routing or business logic changes.
