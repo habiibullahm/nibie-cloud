@@ -51,16 +51,12 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           ))}
         </div>
       </div>
-      <p role="note" className="mt-4 text-sm text-muted-foreground">
-        <strong className="font-medium text-foreground">Biaya AI. </strong>
-        {credits ? <>Kredit NibieRouter {credits} diberikan setiap periode yang dibayar. Kredit yang tidak terpakai tetap di saldo AI. </> : null}
-        Di luar kredit itu, atau pada paket tanpa kredit, pemakaian AI ditagih terpisah oleh NibieRouter atau provider
-        pilihanmu. Tidak ada janji pemakaian AI tanpa batas.
-      </p>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Seluruh harga dalam Rupiah (IDR) per bulan, berlaku untuk individu maupun bisnis tanpa kontrak tahunan.
-        {FIRST_MONTH_PLANS.length > 0 ? " Harga bulan pertama berlaku untuk bulan berbayar pertama setiap akun, bulan berikutnya memakai harga biasa." : ""} Lihat <a href="/kebijakan-refund" className="font-medium text-foreground hover:underline">Kebijakan Refund</a> dan{" "}
-        <a href="/syarat-layanan" className="font-medium text-foreground hover:underline">Syarat Layanan</a>.
+      <p role="note" className="mt-4 max-w-4xl text-sm text-muted-foreground">
+        Harga per bulan dalam IDR tanpa kontrak tahunan.{" "}
+        {credits ? "Pemakaian AI di luar kredit paket ditagih terpisah, tidak tanpa batas; sisa kredit tetap di saldo. " : "Pemakaian AI ditagih terpisah, tidak tanpa batas. "}
+        {FIRST_MONTH_PLANS.length > 0 ? "Promo bulan pertama berlaku satu kali per akun. " : ""}
+        Lihat <a href="/kebijakan-refund" className="ui-link">Kebijakan Refund</a> dan{" "}
+        <a href="/syarat-layanan" className="ui-link">Syarat Layanan</a>.
       </p>
       <UseCases />
     </>
