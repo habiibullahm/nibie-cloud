@@ -1,3 +1,4 @@
+import formbody from '@fastify/formbody';
 import type { FastifyInstance } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import type { Config } from '../config/env.js';
@@ -95,6 +96,8 @@ export function registerLocalPaymentRoutes(
   }
 
   app.register(async (scope) => {
+    // Browsers send the pay form as application/x-www-form-urlencoded, which Fastify refuses with 415 by default.
+    await scope.register(formbody);
     scope.addHook('onSend', async (_req, reply, payload) => {
       reply.header('cache-control', 'no-store');
       return payload;
