@@ -1,43 +1,37 @@
-import { Database, Globe, KeyRound, Smartphone, SquareTerminal, type LucideIcon } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { ArrowRight, Box, DatabaseBackup, KeyRound, Server, Smartphone, SquareTerminal } from "lucide-react"
+import { SITE } from "@/lib/site"
 import { Section } from "./section"
-import { cn } from "@/lib/utils"
 
-/** `planned`: not built yet. The card says so in its badge and in its text, and promises nothing about plans. */
-type Feature = { icon: LucideIcon; title: string; body: string; planned?: boolean; span: string }
-
-const FEATURES: Feature[] = [
+const FEATURES = [
   {
-    icon: SquareTerminal,
-    title: "Satu container dan volume terisolasi dengan shell penuh",
-    body: "Setiap pelanggan mendapat satu container terisolasi dan satu volume penyimpanan sendiri. Di dalam container tersedia shell penuh dan semua fitur Hermes. Tidak ada akses ke server host, dan jaringan antar pelanggan dipisahkan.",
-    span: "lg:col-span-3",
+    icon: Server,
+    title: "Managed hosting",
+    body: "Jalankan Hermes tanpa menyiapkan server. Pantau status dan mulai ulang agen dari dashboard.",
   },
   {
     icon: Smartphone,
-    title: "Web & Mobile sekarang, Telegram opsional",
-    body: "Buka agen Hermes-mu di Webapp resmi atau aplikasi Hermes Mobile untuk iOS dan Android, dengan login Nous milikmu sendiri. Bot Telegram tetap didukung sebagai integrasi opsional dan tokennya disimpan terenkripsi. Platform lain tidak dibuatkan formulir khusus di dashboard.",
-    span: "lg:col-span-3",
+    title: "Web & Mobile",
+    body: "Buka Hermes di web, iOS, atau Android dengan akun Nous pribadimu. Telegram opsional.",
   },
   {
     icon: KeyRound,
-    title: "NibieRouter atau kunci sendiri",
-    body: "Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.",
-    span: "lg:col-span-2",
+    title: "Pilihan model AI",
+    body: "Pilih model lewat NibieRouter atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.",
   },
   {
-    icon: Database,
-    title: "Backup dan pemulihan",
-    body: "Periksa catatan backup di halaman agen. Untuk meminta pemulihan, hubungi tim bantuan dengan nama agen dan tanggal yang kamu perlukan.",
-    planned: false,
-    span: "lg:col-span-2",
+    icon: Box,
+    title: "Lingkungan terisolasi",
+    body: "Setiap pelanggan mendapat container dan volume penyimpanan sendiri. Jaringan antarpelanggan terpisah.",
   },
   {
-    icon: Globe,
-    title: "Domain sendiri",
-    body: "Rencananya kamu bisa mengarahkan domainmu sendiri ke instance, dengan verifikasi DNS.",
-    planned: true,
-    span: "lg:col-span-2",
+    icon: SquareTerminal,
+    title: "Akses terminal",
+    body: "Hermes bisa menjalankan perintah shell di dalam container agenmu tanpa akses ke server host. Web Console belum tersedia.",
+  },
+  {
+    icon: DatabaseBackup,
+    title: "Backup & pemulihan",
+    body: "Cek catatan backup di halaman agen. Untuk pemulihan, buat tiket Bantuan dengan nama agen dan tanggal backup.",
   },
 ]
 
@@ -46,22 +40,24 @@ export function Features() {
     <Section
       id="fitur"
       label="Fitur"
-      title="Yang kamu dapat, tanpa menyentuh infrastruktur"
-      intro="Setiap instance berjalan sendiri. Kamu mengatur agent, kami mengurus tempat berjalannya."
+      title="Fokus pada AI, bukan server."
+      intro="Semua yang kamu perlukan untuk menjalankan Hermes."
+      className="py-12"
     >
-      <div className="grid gap-px overflow-hidden rounded-md border bg-border lg:grid-cols-6">
-        {FEATURES.map(({ icon: Icon, title, body, planned, span }) => (
-          <article key={title} className={cn("grid content-start gap-3 bg-background p-4", span)}>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">
-                <Icon aria-hidden className="size-4" />
-              </span>
-              {planned ? <Badge variant="outline">Belum tersedia</Badge> : null}
-            </div>
+      <div className="grid gap-px overflow-hidden rounded-md border bg-border md:grid-cols-2 lg:grid-cols-3">
+        {FEATURES.map(({ icon: Icon, title, body }) => (
+          <article key={title} className="bg-background p-6">
+            <Icon aria-hidden className="mb-3 size-5" />
             <h3 className="type-section">{title}</h3>
-            <p className="text-muted-foreground">{body}</p>
+            <p className="mt-2 text-muted-foreground">{body}</p>
           </article>
         ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+        <p className="text-muted-foreground">Domain sendiri belum tersedia. Verifikasi DNS masih dalam rencana.</p>
+        <a className="hit-area relative inline-flex items-center gap-2 font-medium hover:text-muted-foreground" href={SITE.docsUrl}>
+          Dokumentasi teknis <ArrowRight aria-hidden className="size-4" />
+        </a>
       </div>
     </Section>
   )

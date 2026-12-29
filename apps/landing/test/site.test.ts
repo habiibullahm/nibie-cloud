@@ -227,7 +227,7 @@ describe("hero", () => {
     expect(heroHtml).toContain("Butuh bantuan implementasi?")
     expect(heroHtml).toContain('href="https://console.nibie.app/#mulai"')
     expect(heroHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
-    expect(featuresHtml).toContain("Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.")
+    expect(featuresHtml).toContain("Pilih model lewat NibieRouter atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.")
     expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
     expect(pricingHtml).toContain("mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta")
     expect(pricingHtml).toContain("Untuk kunci API sendiri")
@@ -240,5 +240,24 @@ describe("hero", () => {
     expect(useCasesHtml).toContain('href="https://console.nibie.app/#mulai"')
     expect(useCasesHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
     expect(featuresHtml).not.toMatch(/[–—]/)
+  })
+})
+
+describe("product features", () => {
+  const html = renderToStaticMarkup(createElement(Features))
+
+  it("keeps access limits and assisted recovery visible", () => {
+    expect(html).toContain("akun Nous pribadimu. Telegram opsional")
+    expect(html).toContain("container dan volume penyimpanan sendiri")
+    expect(html).toContain("Jaringan antarpelanggan terpisah")
+    expect(html).toContain("tanpa akses ke server host")
+    expect(html).toContain("Web Console belum tersedia")
+    expect(html).toContain("buat tiket Bantuan dengan nama agen dan tanggal backup")
+  })
+
+  it("keeps the unavailable domain outside the six capabilities", () => {
+    expect(html.match(/<article/g)).toHaveLength(6)
+    expect(html.indexOf("Domain sendiri belum tersedia")).toBeGreaterThan(html.lastIndexOf("</article>"))
+    expect(html).toContain(`href="${SITE.docsUrl}"`)
   })
 })
