@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { ArrowRight, Boxes, CircleCheck, Clock, Plus, RefreshCw, TriangleAlert } from "lucide-react"
+import { ResourceName } from "@hermes-cloud/ui/resource"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -68,7 +69,7 @@ export function InstancesView() {
   const shown = data ? arrangeInstances(data, group, sort) : []
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-4">
       <PageHeader
         title={t("Instances")}
         description={t("Each instance is a dedicated Hermes runtime with its own persistent storage.")}
@@ -106,7 +107,7 @@ export function InstancesView() {
       ) : null}
 
       {showInstances ? (
-        <section className="grid gap-3" aria-labelledby="instances-title">
+        <section className="grid gap-2" aria-labelledby="instances-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="instances-title" className="type-section">
               {t("Your instances")}
@@ -186,7 +187,7 @@ function ListControls({
   const counts = countByGroup(list)
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label={t("Filter by status")} className="flex flex-wrap gap-1 rounded-md border bg-card p-1">
+      <div role="group" aria-label={t("Filter by status")} className="flex flex-wrap gap-1 rounded-md border bg-card p-0.5">
         {GROUPS.filter((g) => g.value === "all" || g.value === group || counts[g.value] > 0).map((g) => (
           <button
             key={g.value}
@@ -239,18 +240,15 @@ function InstanceCard({ instance }: { instance: Instance }) {
   const reason = instance.statusReason ?? (p.tone === "ok" ? null : p.defaultReason)
 
   return (
-    <article className="relative grid min-w-0 gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 transition-colors focus-within:bg-row-hover hover:bg-row-hover">
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <h3 className="type-section min-w-0 break-words text-foreground">
-          <Link
-            href={`/instances/${instance.id}`}
-            className="rounded-sm text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-inset focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
-          >
-            {instance.name}
-          </Link>
-        </h3>
-        <StatusBadge status={instance.status} />
-      </div>
+    <article className="relative grid min-w-0 gap-2 px-4 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 transition-colors focus-within:bg-row-hover hover:bg-row-hover">
+      <ResourceName status={<StatusBadge status={instance.status} />}>
+        <Link
+          href={`/instances/${instance.id}`}
+          className="rounded-sm text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-inset focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+        >
+          {instance.name}
+        </Link>
+      </ResourceName>
       <p className="type-mono break-words text-muted-foreground sm:col-start-1">
         {shortId(instance.id)}
         {plan ? ` · ${plan.name}` : ""}
@@ -266,7 +264,7 @@ function InstanceCard({ instance }: { instance: Instance }) {
           <Link href={`/instances/${instance.id}/billing`}>{t("See paid plans")}</Link>
         </Button>
       ) : null}
-      <div className="flex items-center justify-between gap-3 border-t pt-3 text-muted-foreground sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:flex-col-reverse sm:items-end sm:gap-2 sm:border-0 sm:pt-0">
+      <div className="flex items-center justify-between gap-3 border-t pt-3 text-muted-foreground sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:flex-col-reverse sm:items-end sm:gap-1 sm:border-0 sm:pt-0">
         <span>{t("Created {when}", { when: formatRelative(instance.createdAt, undefined, lang) })}</span>
         <span className="inline-flex items-center gap-2 font-medium text-foreground" aria-hidden="true">
           {t("Manage")} <ArrowRight className="size-4" />

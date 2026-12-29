@@ -1,6 +1,7 @@
 "use client"
 
 import { CircleX, Clock, Loader2, PauseCircle, TriangleAlert } from "lucide-react"
+import { ResourceStatus } from "@hermes-cloud/ui/resource"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import type { InstanceStatus } from "@/lib/api/types"
@@ -14,19 +15,10 @@ export function StatusBadge({ status, label, className }: { status: InstanceStat
   const p = presentStatus(status)
   const t = useT()
   return (
-    <span
-      data-tone={p.tone}
-      className={cn(
-        "type-label inline-flex w-fit shrink-0 items-center gap-2 rounded-sm border border-border bg-elevated px-2 py-1 text-foreground",
-        p.tone === "ok" && "border-secondary bg-secondary",
-        p.tone === "neutral" && "text-muted-foreground",
-        p.tone === "danger" && "border-destructive",
-        className
-      )}
-    >
+    <ResourceStatus tone={p.tone} className={className}>
       <StatusIcon status={status} />
       {label ?? t(p.label)}
-    </span>
+    </ResourceStatus>
   )
 }
 
@@ -41,7 +33,7 @@ function StatusIcon({ status }: { status: InstanceStatus }) {
     case "warn":
       return <TriangleAlert className={cls} aria-hidden="true" />
     case "danger":
-      return <CircleX className={cn(cls, "text-destructive")} aria-hidden="true" />
+      return <CircleX className={cls} aria-hidden="true" />
     case "busy":
       return <Loader2 className={cn(cls, "animate-spin")} aria-hidden="true" />
     default:
