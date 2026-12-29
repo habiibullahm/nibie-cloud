@@ -13,8 +13,13 @@
 - **Payment, simulated only.** Browser checkout created the invoice; the local simulator then applied the webhook path: `PAID`, subscription and instance `ACTIVE`. A
   second submit added nothing. The simulator's "Bayar simulasi" button answered 415 in a browser; fixed after the release (branch `fix/local-payment-form`, local
   route only). With the fix, a hosting checkout and a wallet top-up both complete in the browser.
-- **Still blocked.** Real AI reply on a founder-owned production agent, a real QRIS settlement in this pass, signed-in production, physical devices. The pilot stays
-  on hold until those and the capacity check from 2027-01-03 ([gates](handoff-console-operations.md)).
+- **Later the same day.** #214 (`a97bfe4`) and #215 (`d4c37d6`) are live. The host deployed backend `d4c37d6` (previous tag `af2ca73`); the API was away for about
+  4 seconds and no payment or top-up was opened in that window.
+- **Founder-owned production agent (read-only check).** A real QRIS payment of Rp 25.000 on 2026-12-06 was applied by the webhook 41 seconds after the invoice, and
+  the stopped agent was `ACTIVE` 20 seconds later. On 2026-12-29 the owner restarted the agent and it answered in Telegram a minute later through the free NibieRouter
+  model. It runs on gVisor, unprivileged, read-only root, own network, loopback ports, about 390 MiB of 1 GiB.
+- **Still open for the pilot.** A representative business task and the AI CRM template on that agent, stored data after a restart, a cross-tenant check, and the capacity
+  check from 2027-01-03 ([gates](handoff-console-operations.md)). Signed-in T2, admin MFA and physical devices are not covered either.
 - **Rollback.** Revert `830a5ea` through a PR, or promote the previous Worker versions: landing `02c51830`, web `04e46e8a`, docs `a7ba76ab`. No database step.
 - [Review and screenshots](product-review-2026-12-29.md).
 
