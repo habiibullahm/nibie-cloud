@@ -1,5 +1,11 @@
 # Current State — Hermes Cloud
 
+## 2026-12-29 · First reply and recovery (#210, local candidate only)
+
+- Main at inspection was `15e1762`. The earlier draft entry below predates the release update in #208. Do not infer the running SHA from it.
+- Landing `bf1960d` and dashboard `7a35114` clarify AI cost, chat setup and support triage. No deployment, pricing, authentication or backend change.
+- [Review, screenshots and release gates](product-review-2026-12-29.md). Local checks passed (95 landing, 348 web, 63 T0). Real inference, authenticated admin and payment settlement remain unverified in this pass.
+
 ## 2026-12-29 · Final product direction & 1 Jan 2027 launch readiness (draft PR stack, not deployed)
 
 - **Baseline.** Remote `main` is `75416f9`. Live production runs `0924d91` (includes `#194` free-trial cutoff, `#195`, `#198`, `#200`, `#201`, and `#203`). Live `/syarat-layanan` section 3a states the `31 Desember 2026 pukul 23.59 WIB` cutoff; `/healthz` returns `200`.

@@ -7,6 +7,7 @@ real tool output win, then CURRENT_STATE, then everything else.
 
 | Document | What it is |
 | --- | --- |
+| [product-review-2026-12-29.md](product-review-2026-12-29.md) | First reply and recovery review, local screenshots and release gates (#210). |
 | [prd.md](prd.md) | Product requirements v1.0, the source of truth for scope. Do not edit without the owner. |
 | [CURRENT_STATE.md](CURRENT_STATE.md) | Verified status: commits, what was tested and where, known issues, open decisions. |
 | [handoff-console-operations.md](handoff-console-operations.md) | Operational handover between Nibie Cloud (managed hosting) and Nibie Console (assisted AI implementation services), link contract, manual delivery workflow, release order, and rollback. |
