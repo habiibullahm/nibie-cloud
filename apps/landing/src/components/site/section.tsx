@@ -20,7 +20,7 @@ export function Section({
   return (
     <section id={id} className={cn("scroll-mt-4 border-t border-border py-12", className)}>
       <div
-        data-reveal=""
+        data-cloud-reveal=""
         className={cn("cloud-container", split && "lg:grid lg:grid-cols-[1fr_2fr] lg:items-start lg:gap-12")}
       >
         <header className="mb-6 grid max-w-2xl gap-2">

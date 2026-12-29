@@ -125,7 +125,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
           )}
         </div>
         {instance ? (
-          <a href="#agent-controls" className="hit-area type-label ui-link">{t("Agent controls")}</a>
+          <a href="#agent-controls" className="hit-area relative w-fit type-label ui-link">{t("Agent controls")}</a>
         ) : null}
       </header>
 

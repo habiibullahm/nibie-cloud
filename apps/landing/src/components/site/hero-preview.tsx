@@ -19,6 +19,7 @@ export function HeroPreview() {
       aria-label="Demo dasbor Nibie Cloud. Agen saya menampilkan dua agen aktif dan satu agen berhenti."
       className="hero-preview-enter pointer-events-none mx-auto mt-6 max-w-248 gap-0 py-0 select-none"
     >
+      <div aria-hidden="true">
       <div className="flex h-12 items-center gap-2 border-b px-4">
         <ProductMark product="cloud" size={22} />
         <Wordmark product="cloud" />
@@ -66,6 +67,7 @@ export function HeroPreview() {
             ))}
           </ul>
         </div>
+      </div>
       </div>
     </Card>
   )

@@ -83,7 +83,7 @@ header[data-product="cloud"] button {
   }
 }
 
-@keyframes accordion-down {
+@keyframes cloud-accordion-down {
   from {
     height: 0;
     opacity: 0;
@@ -94,7 +94,7 @@ header[data-product="cloud"] button {
   }
 }
 
-@keyframes accordion-up {
+@keyframes cloud-accordion-up {
   from {
     height: var(--radix-accordion-content-height);
     opacity: 1;
@@ -137,12 +137,12 @@ header[data-product="cloud"] button {
   will-change: transform;
 }
 
-[data-reveal="pending"] {
+[data-cloud-reveal="pending"] {
   opacity: 0;
   transform: translate3d(0, var(--motion-distance), 0);
 }
 
-[data-reveal="visible"] {
+[data-cloud-reveal="visible"] {
   opacity: 1;
   transform: translate3d(0, 0, 0);
   transition:
@@ -151,11 +151,19 @@ header[data-product="cloud"] button {
 }
 
 .accordion-content[data-state="open"] {
-  animation: accordion-down var(--motion-standard) var(--motion-ease);
+  animation: cloud-accordion-down var(--motion-standard) var(--motion-ease);
 }
 
 .accordion-content[data-state="closed"] {
-  animation: accordion-up var(--motion-standard) var(--motion-ease);
+  animation: cloud-accordion-up var(--motion-standard) var(--motion-ease);
+}
+
+@media print {
+  [data-cloud-reveal="pending"],
+  [data-cloud-reveal="visible"] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -168,8 +176,8 @@ header[data-product="cloud"] button {
     animation: none !important;
   }
 
-  [data-reveal="pending"],
-  [data-reveal="visible"] {
+  [data-cloud-reveal="pending"],
+  [data-cloud-reveal="visible"] {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;

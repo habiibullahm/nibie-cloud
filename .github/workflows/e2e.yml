@@ -8,6 +8,7 @@ name: e2e
 on:
   pull_request:
     paths:
+      - "apps/cloud-ui/**"
       - "apps/web/**"
       - "apps/landing/**"
       - "e2e/**"

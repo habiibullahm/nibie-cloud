@@ -4,9 +4,9 @@ import { useEffect } from "react"
 
 /**
  * One-shot scroll reveal for below-the-fold sections.
- * Keeps SSR HTML immediately visible (zero hydration mismatch or invisible fallback),
- * hides only sections strictly below the initial viewport, and reveals each once.
- * A passive scroll check guarantees fast scrolls or hash jumps never leave a section hidden.
+ * Uses a Cloud-specific attribute (`data-cloud-reveal`) so it never collides with `@nibie/ui`'s
+ * `data-reveal` rules. Keeps SSR HTML immediately visible, hides only sections strictly below the
+ * initial viewport, reveals each once, and syncs on passive scroll/hash changes.
  */
 export function SectionMotion() {
   useEffect(() => {
@@ -18,14 +18,14 @@ export function SectionMotion() {
       return
     }
 
-    const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"))
+    const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-cloud-reveal]"))
     if (targets.length === 0) return
 
     const pending = new Set<HTMLElement>()
 
     const reveal = (el: HTMLElement) => {
       if (!pending.has(el)) return
-      el.dataset.reveal = "visible"
+      el.dataset.cloudReveal = "visible"
       pending.delete(el)
       observer.unobserve(el)
     }
@@ -44,7 +44,7 @@ export function SectionMotion() {
     const cutoff = window.innerHeight * 0.96
     for (const el of targets) {
       if (el.getBoundingClientRect().top >= cutoff) {
-        el.dataset.reveal = "pending"
+        el.dataset.cloudReveal = "pending"
         pending.add(el)
         observer.observe(el)
       }
@@ -68,6 +68,8 @@ export function SectionMotion() {
       observer.disconnect()
       window.removeEventListener("scroll", syncVisible)
       window.removeEventListener("hashchange", syncVisible)
+      for (const el of pending) el.dataset.cloudReveal = ""
+      pending.clear()
     }
   }, [])
 

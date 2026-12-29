@@ -6,7 +6,7 @@ import { ctaHref, signupOpen } from "@/lib/site"
 export function ClosingCta() {
   return (
     <section aria-labelledby="closing-cta-title" className="border-t border-border py-12">
-      <div data-reveal="" className="cloud-container">
+      <div data-cloud-reveal="" className="cloud-container">
         <Card className="grid gap-6 bg-elevated p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8 lg:px-10">
           <div className="grid gap-2">
             <h2 id="closing-cta-title" className="type-h2">
