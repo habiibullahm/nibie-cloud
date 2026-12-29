@@ -220,7 +220,7 @@ describe("hero", () => {
     expect(heroHtml).toContain("Telegram opsional")
     expect(heroHtml).toContain('href="/docs"')
     expect(heroHtml).toContain("Hosting tanpa kredit AI")
-    expect(heroHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
+    expect(heroHtml).not.toMatch(/Rp 10\.000|Rp 25\.000/)
     expect(heroHtml).toContain("Web dan aplikasi perlu akun Nous")
     expect(heroHtml).not.toContain("hermes status")
     expect(heroHtml).toContain("Buat AI Agent")

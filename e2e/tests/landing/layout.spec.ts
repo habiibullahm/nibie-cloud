@@ -15,7 +15,16 @@ test("the hero actions are keyboard accessible and the dashboard demo is static"
   const primary = hero.getByRole("link", { name: "Buat AI Agent" })
   const pricing = hero.getByRole("link", { name: "Lihat harga" })
   const demo = hero.getByRole("img", { name: /Demo dasbor Nibie Cloud/ })
+  await expect(page.getByRole("complementary", { name: "Pengumuman uji coba gratis" })).toContainText(
+    "Hosting: bulan pertama Rp 10.000, lalu Rp 25.000 per bulan."
+  )
   await expect(demo).toBeVisible()
+  for (const name of ["Baca dokumentasi", "Butuh bantuan implementasi?"]) {
+    const link = hero.getByRole("link", { name })
+    await expect(link).toHaveCSS("text-decoration-line", "none")
+    const bounds = await demo.boundingBox()
+    expect((await link.boundingBox())!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height)
+  }
   await expect(demo.locator("a, button, [tabindex]")).toHaveCount(0)
   await expect(demo.locator("[data-tone=ok]")).toHaveText(["Aktif", "Aktif"])
   await expect(demo.locator("[data-tone=neutral]")).toHaveText(["Berhenti"])

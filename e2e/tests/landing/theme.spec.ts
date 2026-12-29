@@ -3,7 +3,7 @@ import { expectNoSeriousViolations } from "../../support/a11y"
 
 for (const width of [390, 768, 1280, 1440]) {
   test(`theme survives navigation at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 })
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
     await page.emulateMedia({ colorScheme: "light" })
     await page.goto("/")
     const html = page.locator("html")
@@ -15,7 +15,9 @@ for (const width of [390, 768, 1280, 1440]) {
       await page.evaluate(() => document.fonts.ready)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
       expect(await hero.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-      await expect(hero.getByRole("img", { name: /Demo dasbor/ })).toBeVisible()
+      const demo = hero.getByRole("img", { name: /Demo dasbor/ })
+      await expect(demo).toBeVisible()
+      if (width === 1440) await expect(demo).toBeInViewport({ ratio: 1 })
       await expectNoSeriousViolations(page)
     }
     await page.goto("/harga")

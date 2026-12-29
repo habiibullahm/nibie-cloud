@@ -20,8 +20,8 @@ typography:
     fontSize: 1.375rem
     fontWeight: 600
   display:
-    fontFamily: Onest
-    fontSize: 3rem
+    fontFamily: Bricolage Grotesque
+    fontSize: 4.75rem
     fontWeight: 600
   h2:
     fontFamily: Onest
@@ -174,7 +174,7 @@ accent plane, so it adapts to light and dark themes without an ink tile.
 | Token | Font | Size | Weight |
 | --- | --- | --- | --- |
 | `h1` | Onest | 1.375rem | 600 |
-| `display` | Onest | 3rem (2rem on phones) | 600 |
+| `display` | Bricolage Grotesque | `clamp(2.15rem, 5.2vw + 0.6rem, 4.75rem)` | 600 |
 | `h2` | Onest | 1.75rem (1.5rem on phones) | 600 |
 | `lead` | Onest | 1rem | 400 |
 | `body-md` | Onest | 0.875rem | 400 |
@@ -198,7 +198,9 @@ Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius.
 
 ### Landing hero (#217)
 
-Use the 1200px container with 48px top and 32px bottom padding. Center the display heading using the existing Bricolage Grotesque 600 face at the display scale and limit the lead to 35rem. Use large (40px) buttons with a neutral foreground fill for the primary action and an outline for pricing. Standalone supporting links underline on hover. Allow 32px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components.
+Use the 1200px container with 40px top and 24px bottom padding. Center the display heading with unit line height and -0.045em tracking. Limit the lead to 38rem, with 16px text on phones and 18px from 640px. Keep 12px between text blocks and 20px before the actions.
+
+Use large (40px) buttons with 16px labels, a neutral foreground fill for the primary action and an outline for pricing. Keep 24px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components. Place help links below the demo, alongside benefits on desktop and underneath them on smaller screens. Underline links on hover.
 
 ## Layout
 

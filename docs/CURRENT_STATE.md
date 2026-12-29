@@ -1,4 +1,11 @@
 # Current State — Hermes Cloud
+
+## 2026-12-30 · Hero polish (#217, pending founder review)
+
+- Reduced the main vertical gaps by 21% in total. The existing notice shows both prices. Eligibility, AI charges and access requirements stay by the actions. Documentation and implementation links follow the demo. No routing or business logic changes.
+- The full demo fits at 1440×900 (y=540–837). At 390px it starts at y=504. Light and dark checks at 320, 390, 768, 1280 and 1440px found no horizontal overflow. Landing typecheck, lint, 96 unit tests and static build passed. E2E typecheck and 30 landing Playwright tests passed, including System theme, keyboard and axe checks. Design lint and export passed.
+- Static LAN preview updated for founder review. No production changes.
+
 ## 2026-12-30 · Main landing hero (#217, pending founder review)
 
 - Centered the hero and replaced the conversation example with a labeled dashboard demo. The preview uses isolated examples and the shared Card, Button, ResourceName and ResourceStatus. The price link keeps the paid-plan anchor. Trial availability, account requirements, separate AI charges and the eligible first-month and renewal prices remain next to the actions.
