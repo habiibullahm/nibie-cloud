@@ -94,7 +94,7 @@ export function AdminBetaView() {
   return (
     <div className="grid gap-6">
       <PageHeader
-        eyebrow={<Link className="underline" href="/admin/pengaturan">Kembali ke Pengaturan</Link>}
+        eyebrow={<Link className="ui-link" href="/admin/pengaturan">Kembali ke Pengaturan</Link>}
         title="Akses khusus"
         description="Kirim undangan pendaftaran dan kelola riwayatnya. Pendaftaran tetap terbuka untuk umum; undangan ini tidak melewati kapasitas server, kuota uji coba gratis, atau aturan pembayaran. Setiap perubahan tercatat di Audit bersama alasannya."
       />

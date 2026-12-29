@@ -65,7 +65,7 @@ export function AdminCustomersView() {
         row={(c) => (
           <TableRow key={c.tenantId}>
             <TableCell>
-              <Link href={`/admin/pelanggan/${c.tenantId}`} className="underline decoration-input underline-offset-4 hover:decoration-foreground">
+              <Link href={`/admin/pelanggan/${c.tenantId}`} className="ui-link">
                 {c.email ?? "Tanpa akun"}
               </Link>
             </TableCell>

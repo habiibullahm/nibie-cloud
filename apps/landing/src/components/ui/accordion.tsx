@@ -29,7 +29,7 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "group flex min-h-14 flex-1 items-center justify-between gap-4 rounded-sm px-6 py-4 text-left text-sm outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "group flex min-h-12 flex-1 items-center justify-between gap-4 rounded-sm py-3 text-left text-sm font-medium outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           className
         )}
         {...props}
@@ -49,7 +49,7 @@ function AccordionContent({
 }: React.ComponentProps<typeof AccordionPrimitive.Content>) {
   return (
     <AccordionPrimitive.Content data-slot="accordion-content" className="overflow-hidden text-sm" {...props}>
-      <div className={cn("max-w-prose px-6 pb-4 text-muted-foreground", className)}>{children}</div>
+      <div className={cn("max-w-3xl pb-4 text-muted-foreground", className)}>{children}</div>
     </AccordionPrimitive.Content>
   )
 }

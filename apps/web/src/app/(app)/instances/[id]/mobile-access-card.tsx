@@ -95,7 +95,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
             <ol className="grid min-w-0 list-decimal gap-3 pl-5 text-sm text-muted-foreground">
               <li>
                 {t("Use your personal Nous account.")}{" "}
-                <a className="text-foreground underline underline-offset-4" target="_blank" rel="noreferrer" href="https://portal.nousresearch.com/local-dashboards">Nous Portal Local Dashboards</a>
+                <a className="ui-link" target="_blank" rel="noreferrer" href="https://portal.nousresearch.com/local-dashboards">Nous Portal Local Dashboards</a>
                 <p>{t("Choose Register Dashboard, name it, select Register and open Settings. Keep access set to Only you.")}</p>
               </li>
               <li>
@@ -155,7 +155,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
               <li>{t("Connected but no reply? Check your AI provider and remaining credit.")}</li>
             </ul>
             <p className="mt-2">
-              <a className="text-foreground underline underline-offset-4" href="/docs/web-mobile" target="_blank" rel="noreferrer">{t("Setup guide")}</a>
+              <a className="ui-link" href="/docs/web-mobile" target="_blank" rel="noreferrer">{t("Setup guide")}</a>
             </p>
           </details>
         ) : null}

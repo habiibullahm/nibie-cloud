@@ -87,7 +87,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         className="border-b border-border bg-card px-4 py-3.5 text-foreground min-[860px]:hidden"
       >
         <Brand href="/sign-in" />
-        <p className="mt-2 max-w-[26rem] text-[0.8125rem] leading-[1.45] text-muted-foreground">
+        <p className="mt-2 max-w-[26rem] text-label leading-[1.45] text-muted-foreground">
           {copy.mobileNote}
         </p>
       </div>
@@ -98,10 +98,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <Brand href="/sign-in" />
 
         <div className="max-w-[34rem] py-8">
-          <h2 className="font-heading text-[clamp(1.875rem,2.4vw+0.6rem,2.75rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-balance text-foreground">
+          <h2 className="type-h2">
             {copy.headline}
           </h2>
-          <p className="mt-4 max-w-[30rem] text-base leading-[1.55] text-muted-foreground">
+          <p className="type-lead mt-4 max-w-[30rem] text-muted-foreground">
             {copy.lead}
           </p>
 
@@ -112,7 +112,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-sans text-[0.9375rem] leading-[1.3] font-semibold text-foreground">
+                  <h3 className="type-section">
                     {title}
                   </h3>
                   <p className="mt-1 text-sm leading-[1.5] text-muted-foreground">{body}</p>

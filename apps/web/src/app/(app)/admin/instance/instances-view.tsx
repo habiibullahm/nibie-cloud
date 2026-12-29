@@ -155,7 +155,7 @@ export function AdminInstancesView({ initialStatus }: { initialStatus?: string }
                 <StatusBadge status={i.status as BackendStatus} label={instanceStatusId(i.status)} />
               </TableCell>
               <TableCell>
-                <Link href={`/admin/instance/${i.id}`} className="underline decoration-input underline-offset-4 hover:decoration-foreground">
+                <Link href={`/admin/instance/${i.id}`} className="ui-link">
                   {i.name}
                 </Link>
               </TableCell>

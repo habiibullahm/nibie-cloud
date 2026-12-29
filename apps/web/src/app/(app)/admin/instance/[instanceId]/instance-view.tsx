@@ -99,13 +99,13 @@ export function AdminInstanceView({ instanceId }: { instanceId: string }) {
         description={`Tenant ${i.tenantId}`}
         eyebrow={
           <>
-            <Link href="/admin/instance" className="underline decoration-input underline-offset-4 hover:decoration-foreground">
+            <Link href="/admin/instance" className="ui-link">
               ← Instance
             </Link>
             {i.email ? (
               <>
                 <span aria-hidden="true">·</span>
-                <Link href={`/admin/pelanggan/${i.tenantId}`} className="underline decoration-input underline-offset-4 hover:decoration-foreground">
+                <Link href={`/admin/pelanggan/${i.tenantId}`} className="ui-link">
                   {i.email}
                 </Link>
               </>

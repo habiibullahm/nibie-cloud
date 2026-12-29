@@ -74,17 +74,17 @@ export function PlanChangeSection({
               </p>
               <p className="text-muted-foreground">{t("Price {price}", { price: formatPriceIdr(p.monthlyPriceIdr, lang) })}</p>
               {isCurrent ? (
-                <Button variant="outline" disabled className="mt-auto h-auto min-h-10 whitespace-normal">
+                <Button variant="outline" disabled size="lg" className="mt-auto">
                   {t("Current plan")}
                 </Button>
               ) : !eligible ? (
-                <Button variant="outline" disabled className="mt-auto h-auto min-h-10 whitespace-normal">
+                <Button variant="outline" disabled size="lg" className="mt-auto">
                   {t("Not available as a switch")}
                 </Button>
               ) : (
                 <Button
                   variant="outline"
-                  className="mt-auto h-auto min-h-10 whitespace-normal"
+                  size="lg" className="mt-auto"
                   disabled={!p.available || sub.status !== "ACTIVE" || changePlan.isPending}
                   onClick={() =>
                     confirmAction({

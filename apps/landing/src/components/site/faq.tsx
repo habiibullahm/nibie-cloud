@@ -45,8 +45,8 @@ export function Faq() {
       <Accordion type="single" collapsible defaultValue="item-0" className="border-y">
         {items.map((item, index) => (
           <AccordionItem key={item.q} value={`item-${index}`}>
-            <AccordionTrigger className="min-h-12 px-0 py-3 font-medium">{item.q}</AccordionTrigger>
-            <AccordionContent className="max-w-3xl px-0">
+            <AccordionTrigger>{item.q}</AccordionTrigger>
+            <AccordionContent>
               {item.a}
               {"refund" in item && (
                 <a href="/kebijakan-refund" className="ml-1 font-medium text-foreground hover:underline">

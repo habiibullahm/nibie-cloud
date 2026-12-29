@@ -61,7 +61,7 @@ const GROUPS = [
 ]
 
 const LINK =
-  "flex items-center gap-2 rounded-sm px-2 py-1.5 text-[0.8125rem] text-muted-foreground pointer-coarse:py-3 no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+  "flex items-center gap-2 rounded-sm px-2 py-1.5 text-label text-muted-foreground pointer-coarse:py-3 no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
 /** Group and page names for the top bar; null on a page outside the navigation. */
 function crumbs(pathname: string): [string, string] | null {

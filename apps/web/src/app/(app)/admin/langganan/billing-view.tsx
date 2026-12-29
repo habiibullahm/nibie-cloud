@@ -47,7 +47,7 @@ export function AdminBillingView() {
                   <Link
                     href={`/admin/instance/${s.instanceId}`}
                     aria-label={`Lihat instance ${s.intendedName}`}
-                    className="underline decoration-input underline-offset-4 hover:decoration-foreground"
+                    className="ui-link"
                   >
                     Lihat instance
                   </Link>

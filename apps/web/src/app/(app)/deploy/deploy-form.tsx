@@ -254,7 +254,7 @@ export function DeployForm() {
             <h2 className="type-section">AI · NibieRouter</h2>
             <p className="text-sm">{t("Model {name} is set up automatically. Free models have no AI cost. Paid usage is billed separately from hosting.", { name: chosen?.name ?? t("default") })}</p>
             <details className="min-w-0 text-sm">
-              <summary className="cursor-pointer py-2 font-medium underline underline-offset-4">{t("Models, own API key & specs")}</summary>
+              <summary className="ui-link py-2">{t("Models, own API key & specs")}</summary>
               {plan && <p>{formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · {t("Storage")} {formatMb(plan.storageMb)}</p>}
               <p className="my-3 text-muted-foreground">{t("After your agent is active, open Configuration → AI provider to use your own key (BYOK). Charges follow your chosen provider.")}</p>
               {aiModels.data && !aiModels.isError ? <>

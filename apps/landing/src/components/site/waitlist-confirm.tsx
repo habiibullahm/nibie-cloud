@@ -80,7 +80,7 @@ export function WaitlistConfirm() {
         ref={errorRef}
         tabIndex={-1}
         role="alert"
-        className="flex min-h-5 items-start gap-2 rounded-sm text-[0.8125rem] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-5 items-start gap-2 rounded-sm text-label text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {state.phase === "error" ? (
           <>

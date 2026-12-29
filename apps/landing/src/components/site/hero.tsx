@@ -54,8 +54,8 @@ export function Hero({ trialDays = freeTrialDays() }: { trialDays?: number }) {
           ))}
         </ul>
         <div className="type-label flex flex-wrap justify-center gap-x-4 font-medium">
-          <a className="hit-area relative inline-flex h-10 items-center hover:underline" href={SITE.docsUrl}>Baca dokumentasi</a>
-          <a className="hit-area relative inline-flex h-10 items-center hover:underline" href={CONSOLE_IMPLEMENTATION_URL}>Butuh bantuan implementasi?</a>
+          <a className="ui-link hit-area relative inline-flex h-10 items-center" href={SITE.docsUrl}>Baca dokumentasi</a>
+          <a className="ui-link hit-area relative inline-flex h-10 items-center" href={CONSOLE_IMPLEMENTATION_URL}>Butuh bantuan implementasi?</a>
         </div>
       </div>
     </section>

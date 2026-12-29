@@ -28,7 +28,7 @@ export function WaitlistJoin() {
                 {join.isPending ? "Mendaftarkan…" : "Masuk daftar tunggu"}
               </Button>
             ) : (
-              <a className="text-foreground underline underline-offset-4" href={`${process.env.NEXT_PUBLIC_LANDING_URL ?? ""}/#daftar-tunggu`}>
+              <a className="ui-link" href={`${process.env.NEXT_PUBLIC_LANDING_URL ?? ""}/#daftar-tunggu`}>
                 Masuk daftar tunggu
               </a>
             )}
