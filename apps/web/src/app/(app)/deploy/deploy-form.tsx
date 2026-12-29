@@ -124,21 +124,21 @@ export function DeployForm() {
   // Not while an order is running or just made its instance: the form then still shows the payment or opens that instance.
   if (!busy && !create.isSuccess && !checkout.isSuccess && plans.data?.some((p) => p.availability === "account_limit")) {
     return (
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 gap-6">
         <PageHeader title={t("Deploy a Hermes instance")} className="pb-3" />
         <AccountLimit instances={instances.data} />
       </div>
     )
   }
   return (
-    <form onSubmit={submit} noValidate className="grid min-w-0 gap-4">
+    <form onSubmit={submit} noValidate className="grid min-w-0 gap-6">
       <PageHeader
         actions={showRegion ? <PreviewNote what="Plans, regions and pricing" /> : null}
         title={t("Deploy a Hermes instance")}
         className="pb-3"
       />
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-6">
           <section className="grid gap-2">
             <div className="grid max-w-md gap-2">
               <Label htmlFor="instance-name">{t("Instance name")}</Label>
@@ -222,7 +222,7 @@ export function DeployForm() {
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="type-label text-foreground">{p.name}</span>
+                      <span className="type-section text-foreground">{p.name}</span>
                       {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{p.monthlyPriceIdr === null && p.availability === "infrastructure_full" ? t("Starter Free full") : t(reasons[p.availability ?? "unknown"])}</Badge>}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
@@ -250,8 +250,8 @@ export function DeployForm() {
               </>
             )}
           </section>
-          <div className="grid min-w-0 gap-2">
-            <h2 className="type-label">AI · NibieRouter</h2>
+          <div className="grid min-w-0 gap-2 border-t pt-6">
+            <h2 className="type-section">AI · NibieRouter</h2>
             <p className="text-sm">{t("Model {name} is set up automatically. Free models have no AI cost. Paid usage is billed separately from hosting.", { name: chosen?.name ?? t("default") })}</p>
             <details className="min-w-0 text-sm">
               <summary className="cursor-pointer py-2 font-medium underline underline-offset-4">{t("Models, own API key & specs")}</summary>
@@ -264,7 +264,7 @@ export function DeployForm() {
             </details>
           </div>
         </div>
-        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-3 lg:sticky lg:top-10" aria-labelledby="sum-title">
+        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-4 lg:sticky lg:top-24" aria-labelledby="sum-title">
           <h2 id="sum-title" className="sr-only">
             {t("Summary")}
           </h2>
@@ -345,7 +345,7 @@ function OptionCard({
       className={cn(
         "flex items-start gap-3 rounded-md border bg-card p-4 transition-colors",
         disabled ? "cursor-not-allowed" : "cursor-pointer hover:border-muted-foreground",
-        selected && "border-foreground bg-elevated"
+        selected && "border-foreground bg-elevated ring-1 ring-foreground"
       )}
     >
       <RadioGroupItem id={id} value={value} disabled={disabled} className="mt-1" />

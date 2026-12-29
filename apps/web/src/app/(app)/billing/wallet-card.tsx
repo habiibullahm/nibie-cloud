@@ -58,31 +58,29 @@ export function WalletCard() {
         ))}
 
         {wallet.entries.length > 0 ? (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Date")}</TableHead>
-                  <TableHead>{t("Description")}</TableHead>
-                  <TableHead className="text-right">{t("Amount")}</TableHead>
-                  <TableHead className="text-right">{t("Balance")}</TableHead>
+          <Table aria-label={t("Balance")}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("Date")}</TableHead>
+                <TableHead>{t("Description")}</TableHead>
+                <TableHead className="text-right">{t("Amount")}</TableHead>
+                <TableHead className="text-right">{t("Balance")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {wallet.entries.map((e) => (
+                <TableRow key={e.id}>
+                  <TableCell>{formatDate(e.createdAt, lang)}</TableCell>
+                  <TableCell>{t(entryLabel(e.kind))}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {e.amountIdr > 0 ? "+" : "−"}
+                    {formatPriceIdr(Math.abs(e.amountIdr), lang)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{formatPriceIdr(e.balanceAfterIdr, lang)}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {wallet.entries.map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell>{formatDate(e.createdAt, lang)}</TableCell>
-                    <TableCell>{t(entryLabel(e.kind))}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {e.amountIdr > 0 ? "+" : "−"}
-                      {formatPriceIdr(Math.abs(e.amountIdr), lang)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{formatPriceIdr(e.balanceAfterIdr, lang)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+              ))}
+            </TableBody>
+          </Table>
         ) : (
           <p className="text-muted-foreground">{t("No balance activity yet.")}</p>
         )}

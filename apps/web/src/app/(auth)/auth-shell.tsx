@@ -2,19 +2,12 @@
 
 import { Box, Layers, Smartphone } from "lucide-react"
 import { usePathname } from "next/navigation"
-import type { CSSProperties, ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Brand } from "@/components/app/brand"
 import { PreferenceToggles } from "@/components/app/preference-toggles"
 import { useLang } from "@/lib/prefs"
 
 const SPLIT_PATHS = new Set(["/sign-in", "/register", "/dashboard/sign-in", "/dashboard/register"])
-
-// Keeps the shared Brand lockup legible on the fixed dark left panel in both light and dark themes.
-const DARK_PANEL_VARS = {
-  "--foreground": "#f3f4f6",
-  "--hc-identity-cloud": "#4ca5de",
-  colorScheme: "dark",
-} as CSSProperties
 
 const COPY = {
   id: {
@@ -91,41 +84,38 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col min-[860px]:grid min-[860px]:grid-cols-[minmax(0,1.08fr)_minmax(26rem,0.92fr)] min-[860px]:grid-rows-[auto_1fr]">
       <div
-        className="border-b border-[#2a2f34] bg-[#0b0d0f] px-4 py-3.5 text-[#f3f4f6] min-[860px]:hidden"
-        style={DARK_PANEL_VARS}
+        className="border-b border-border bg-card px-4 py-3.5 text-foreground min-[860px]:hidden"
       >
         <Brand href="/sign-in" />
-        <p className="mt-2 max-w-[26rem] text-[0.8125rem] leading-[1.45] text-[#9ca3aa]">
+        <p className="mt-2 max-w-[26rem] text-[0.8125rem] leading-[1.45] text-muted-foreground">
           {copy.mobileNote}
         </p>
       </div>
 
       <aside
-        className="hidden min-h-dvh flex-col justify-between border-r border-[#2a2f34] bg-[#0b0d0f] px-10 py-10 text-[#f3f4f6] min-[860px]:col-start-1 min-[860px]:row-span-2 min-[860px]:row-start-1 min-[860px]:flex xl:px-14"
-        style={DARK_PANEL_VARS}
+        className="hidden min-h-dvh flex-col justify-between border-r border-border bg-card px-10 py-10 text-foreground min-[860px]:col-start-1 min-[860px]:row-span-2 min-[860px]:row-start-1 min-[860px]:flex xl:px-14"
       >
         <Brand href="/sign-in" />
 
         <div className="max-w-[34rem] py-8">
-          <span className="mb-5 block h-[2px] w-8 bg-[#4ca5de]" aria-hidden="true" />
-          <h2 className="font-heading text-[clamp(1.875rem,2.4vw+0.6rem,2.75rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-balance text-[#f3f4f6]">
+          <h2 className="font-heading text-[clamp(1.875rem,2.4vw+0.6rem,2.75rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-balance text-foreground">
             {copy.headline}
           </h2>
-          <p className="mt-4 max-w-[30rem] text-base leading-[1.55] text-[#9ca3aa]">
+          <p className="mt-4 max-w-[30rem] text-base leading-[1.55] text-muted-foreground">
             {copy.lead}
           </p>
 
-          <ul className="mt-9 grid list-none gap-5 p-0">
+          <ul className="mt-8 grid list-none gap-6 p-0">
             {copy.points.map(({ Icon, title, body }) => (
               <li key={title} className="grid grid-cols-[2rem_1fr] items-start gap-3">
-                <span className="grid size-8 place-items-center rounded-md border border-[#2a2f34] bg-[#14171a] text-[#4ca5de]">
+                <span className="grid size-8 place-items-center rounded-md border border-border bg-background text-foreground">
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="font-sans text-[0.9375rem] leading-[1.3] font-semibold text-[#f3f4f6]">
+                  <h3 className="font-sans text-[0.9375rem] leading-[1.3] font-semibold text-foreground">
                     {title}
                   </h3>
-                  <p className="mt-1 text-sm leading-[1.5] text-[#9ca3aa]">{body}</p>
+                  <p className="mt-1 text-sm leading-[1.5] text-muted-foreground">{body}</p>
                 </div>
               </li>
             ))}
@@ -134,7 +124,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
         <a
           href="https://cloud.nibie.app"
-          className="inline-flex min-h-11 w-fit items-center text-sm text-[#9ca3aa] underline-offset-4 transition-colors hover:text-[#f3f4f6] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f3f4f6]"
+          className="inline-flex min-h-11 w-fit items-center text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {copy.backHome}
         </a>

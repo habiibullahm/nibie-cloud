@@ -61,7 +61,7 @@ const GROUPS = [
 ]
 
 const LINK =
-  "flex items-center gap-3 rounded-sm border-l-2 border-transparent px-3 py-2 text-muted-foreground pointer-coarse:py-3 no-underline transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+  "flex items-center gap-3 rounded-md px-3 py-2 text-muted-foreground pointer-coarse:py-3 no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
 /** Group and page names for the top bar; null on a page outside the navigation. */
 function crumbs(pathname: string): [string, string] | null {
@@ -88,7 +88,7 @@ function AdminLink({ onNavigate }: { onNavigate?: () => void }) {
       href="/admin"
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={cn(LINK, active && "border-l-foreground bg-card text-foreground")}
+      className={cn(LINK, active && "bg-secondary font-medium text-foreground")}
     >
       <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
       Admin
@@ -112,7 +112,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={cn(LINK, active && "border-l-foreground bg-card text-foreground")}
+                className={cn(LINK, active && "bg-secondary font-medium text-foreground")}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 {t(label)}
@@ -225,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const t = useT()
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_minmax(0,1fr)] print:block">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[224px_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="fixed top-2 left-2 z-[100] -translate-y-[200%] rounded-sm bg-foreground px-4 py-2 text-background focus:translate-y-0 pointer-coarse:py-3"
@@ -233,11 +233,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {t("Skip to content")}
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card lg:flex print:hidden">
         <div className="flex h-14 shrink-0 items-center border-b px-4">
           <Brand />
         </div>
-        <div className="overflow-y-auto px-3 py-4">
+        <div className="overflow-y-auto px-3 py-6">
           <NavLinks />
         </div>
       </aside>
@@ -251,7 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Menu aria-hidden="true" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="flex w-72 flex-col gap-6 border-r bg-background px-4 py-6">
+              <SheetContent side="left" className="flex w-72 flex-col gap-6 overflow-y-auto border-r bg-card px-4 py-6">
                 <SheetHeader className="p-0">
                   <SheetTitle className="sr-only">{t("Navigation")}</SheetTitle>
                   <SheetDescription className="sr-only">{t("Main navigation")}</SheetDescription>
@@ -272,8 +272,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <UserMenu />
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="flex-1 px-4 pt-6 pb-12 outline-none sm:px-6 lg:px-8 lg:pt-10">
-          <div className="mx-auto w-full max-w-[1080px]">{children}</div>
+        <main id="main" tabIndex={-1} className="flex-1 px-4 pt-6 pb-12 outline-none sm:px-6 lg:px-8 lg:pt-8 xl:px-12">
+          <div className="mx-auto w-full max-w-[1120px]">{children}</div>
         </main>
       </div>
     </div>

@@ -97,8 +97,8 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid gap-6">
       <BackLink t={t} />
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
+      <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
           {isLoading || !instance ? (
             <>
               <Skeleton className="h-6 w-24 bg-card" />
@@ -132,7 +132,7 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
       <BillingNotice instanceId={id} />
 
       <nav aria-label={t("Instance")} className="-mx-4 overflow-x-auto overflow-y-hidden px-4 sm:mx-0 sm:px-0">
-        <ul className="flex min-w-max gap-1 border-b">
+        <ul className="flex min-w-max gap-1 border-b lg:min-w-0 lg:flex-wrap">
           {sections.map(({ slug, label }) => {
             const href = slug ? `${base}/${slug}` : base
             const active = slug ? pathname.startsWith(href) : pathname === base
@@ -142,8 +142,8 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "hit-area relative -mb-px inline-flex rounded-t-sm border-b-2 border-transparent px-3 py-2 whitespace-nowrap text-muted-foreground no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                    active && "border-foreground text-foreground"
+                    "hit-area relative -mb-px inline-flex rounded-t-sm border-b-2 border-transparent px-3 py-3 whitespace-nowrap text-muted-foreground no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    active && "border-foreground font-medium text-foreground"
                   )}
                 >
                   {label(t)}
@@ -170,8 +170,8 @@ export function InstanceFrame({ children }: { children: React.ReactNode }) {
         )}
       </div>
       {instance ? (
-        <section id="agent-controls" className="grid scroll-mt-24 gap-3 border-t pt-4" aria-labelledby="controls-title">
-          <h2 id="controls-title" className="type-label">{t("Agent controls")}</h2>
+        <section id="agent-controls" className="grid scroll-mt-24 gap-4 rounded-md border bg-card p-4 sm:flex sm:flex-wrap sm:items-center sm:justify-between" aria-labelledby="controls-title">
+          <h2 id="controls-title" className="type-section">{t("Agent controls")}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <InstanceActions instance={instance} suspended={subscription?.status === "SUSPENDED"} />
           </div>

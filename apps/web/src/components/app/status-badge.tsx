@@ -37,7 +37,7 @@ function StatusIcon({ status }: { status: InstanceStatus }) {
   if (status === "SUSPENDED") return <PauseCircle className={cls} aria-hidden="true" />
   switch (p.tone) {
     case "ok":
-      return <span aria-hidden="true" className="size-2 shrink-0 bg-current" />
+      return <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
     case "warn":
       return <TriangleAlert className={cls} aria-hidden="true" />
     case "danger":
