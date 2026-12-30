@@ -711,7 +711,7 @@ function TelegramForm({ id, cfg }: { id: string; cfg: TelegramConfig }) {
             ) : null}
             {cfg.configured && cfg.botUsername && !cfg.restartRequired ? (
               <p>
-                <a className="underline underline-offset-4" href={`https://t.me/${cfg.botUsername}`} target="_blank" rel="noreferrer">
+                <a className="ui-link" href={`https://t.me/${cfg.botUsername}`} target="_blank" rel="noreferrer">
                   {t("Open the bot in Telegram")}
                 </a>
               </p>

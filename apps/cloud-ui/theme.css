@@ -1,0 +1,316 @@
+/* Shared shadcn/ui roles from DESIGN.md. System preference resolves before paint.
+ * Light mode replaces palette tokens while all component roles stay the same.
+ */
+:root {
+  --hc-primary: #ededed;
+  --hc-secondary: #a3a3a3;
+  --hc-neutral: #0a0a0a;
+  --hc-on-destructive: #ffffff;
+  --hc-border: #303030;
+  --hc-border-strong: #6b747c;
+  --hc-card-bg: #111111;
+  --hc-elevated: #181818;
+  --hc-secondary-surface: #242424;
+  --hc-destructive: #b84a4a;
+  --hc-ink: #0a0a0a;
+  --hc-identity-cloud: #4ca5de;
+
+  --background: var(--hc-neutral);
+  --foreground: var(--hc-primary);
+  --card: var(--hc-card-bg);
+  --card-foreground: var(--hc-primary);
+  --popover: var(--hc-elevated);
+  --popover-foreground: var(--hc-primary);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: var(--hc-secondary-surface);
+  --secondary-foreground: var(--hc-primary);
+  --muted: var(--hc-secondary-surface);
+  --muted-foreground: var(--hc-secondary);
+  --accent: var(--hc-secondary-surface);
+  --accent-foreground: var(--hc-primary);
+  --destructive: var(--hc-destructive);
+  --destructive-foreground: var(--hc-on-destructive);
+  --border: var(--hc-border);
+  --input: var(--hc-border-strong);
+  --ring: var(--hc-primary);
+  --elevated: var(--hc-elevated);
+
+  /* Token-derived interaction tones. */
+  --primary-hover: color-mix(in srgb, var(--primary) 90%, var(--primary-foreground));
+  --primary-active: color-mix(in srgb, var(--primary) 80%, var(--primary-foreground));
+  --destructive-hover: color-mix(in srgb, var(--hc-destructive) 86%, var(--hc-ink));
+  --surface-hover: color-mix(in srgb, var(--hc-secondary-surface) 88%, var(--hc-primary));
+  --row-hover: color-mix(in srgb, var(--hc-secondary-surface) 46%, var(--hc-card-bg));
+  --disabled: color-mix(in srgb, var(--hc-secondary-surface) 40%, var(--hc-neutral));
+  --disabled-foreground: color-mix(in srgb, var(--hc-secondary) 46%, var(--hc-neutral));
+  --backdrop: color-mix(in srgb, var(--hc-ink) 78%, transparent);
+
+  /* Shared motion tokens (DESIGN.md). */
+  --motion-micro: 150ms;
+  --motion-standard: 200ms;
+  --motion-reveal: 460ms;
+  --motion-stagger: 60ms;
+  --motion-distance: 10px;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ambient: 30s;
+
+  color-scheme: dark;
+}
+
+/* DESIGN.md "Light theme". */
+:root[data-theme="light"] {
+  --hc-primary: #171717;
+  --hc-secondary: #525252;
+  --hc-neutral: #fafafa;
+  --hc-border: #e5e5e5;
+  --hc-border-strong: #7a838b;
+  --hc-card-bg: #ffffff;
+  --hc-elevated: #f5f5f5;
+  --hc-secondary-surface: #ebebeb;
+  --hc-identity-cloud: #19679b;
+  --backdrop: color-mix(in srgb, var(--hc-ink) 40%, transparent);
+
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-elevated: var(--elevated);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-surface-hover: var(--surface-hover);
+  --color-row-hover: var(--row-hover);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-backdrop: var(--backdrop);
+
+  /* @nibie/ui names for the same Cloud roles. */
+  --color-ivory: var(--hc-neutral);
+  --color-ivory-raised: var(--hc-elevated);
+  --color-sand: var(--hc-secondary-surface);
+  --color-line: var(--hc-border);
+  --color-ink: var(--hc-primary);
+  --color-ink-2: var(--hc-secondary);
+  --color-ink-3: var(--hc-secondary);
+  --color-graphite: var(--hc-card-bg);
+  --color-graphite-raised: var(--hc-elevated);
+  --color-graphite-line: var(--hc-border);
+  --color-paper: var(--hc-primary);
+  --color-paper-2: var(--hc-secondary);
+  --color-focus: var(--hc-primary);
+  --color-focus-graphite: var(--hc-primary);
+  --color-identity-cloud: var(--hc-identity-cloud);
+
+  /* Typography: shared DESIGN.md styles. */
+  --text-label: 0.8125rem;
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* rounded.sm / rounded.md. lg/xl are pinned to rounded.md so no other radius can appear. */
+  --radius-xs: 4px;
+  --radius-control: 6px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+}
+
+/* Cloud uses adaptive surfaces even in the ecosystem footer. */
+[data-product="cloud"] {
+  --color-brand: var(--primary);
+  --color-brand-hover: var(--primary-hover);
+  --color-identity-cloud: var(--hc-identity-cloud);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 0.875rem; /* typography.body-md */
+    font-weight: 400;
+    line-height: 1.45;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--hc-secondary-surface);
+    color: var(--hc-primary);
+  }
+  a {
+    text-underline-offset: 4px;
+  }
+  /* Every enabled control shows the pointer; disabled ones say so (antislop R-39). */
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(> input[type="checkbox"], > input[type="radio"], > button[role="radio"], > button[role="checkbox"]),
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="radio"],
+  [role="checkbox"],
+  [role="switch"],
+  [role="combobox"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"],
+  [data-disabled] {
+    cursor: not-allowed;
+  }
+  label:has(+ :disabled) {
+    cursor: not-allowed;
+  }
+}
+
+/*
+ * Touch hit area: on coarse pointers every control gets at least a 44x44px target (antislop R-03)
+ * without changing how it looks. The element must be positioned (`relative` or `absolute`).
+ */
+@utility hit-area {
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      min-width: 44px;
+      min-height: 44px;
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+@layer components {
+  /* typography.display (marketing scale, DESIGN.md) */
+  .type-display {
+    font-family: var(--font-heading);
+    font-size: clamp(2.15rem, 5.2vw + 0.6rem, 4.75rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  /* typography.h2 (marketing scale) */
+  .type-h2 {
+    font-family: var(--font-sans);
+    font-size: clamp(1.5rem, 2.5vw, 1.75rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  /* typography.lead (marketing scale) */
+  .type-lead {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.45;
+  }
+  .ui-link {
+    @apply font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline;
+  }
+  /* typography.h1 */
+  .type-h1 {
+    font-family: var(--font-sans);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+  }
+  /* typography.label */
+  .type-label {
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .type-section {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.015em;
+  }
+  /* typography.body-md */
+  .type-body {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.45;
+  }
+  /* typography.mono */
+  .type-mono {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@utility cloud-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (min-width: 640px) { padding-inline: 24px; }
+}
+
+@layer components {
+  .resource-status {
+    --signal: var(--muted-foreground);
+  }
+  .resource-status[data-tone="ok"] { --signal: light-dark(#087443, #47c98c); }
+  .resource-status[data-tone="warn"] { --signal: light-dark(#806000, #e5c454); }
+  .resource-status[data-tone="danger"] { --signal: light-dark(#b42332, #ff818b); }
+  .resource-status[data-tone="busy"] { --signal: var(--foreground); }
+  .resource-status > :first-child { color: var(--signal); }
+}

@@ -6,6 +6,7 @@ import type { NextConfig } from "next"
  * server-side secrets. Host the `out/` directory as Worker static assets (see wrangler.jsonc).
  */
 const nextConfig: NextConfig = {
+  transpilePackages: ["@hermes-cloud/ui"],
   output: "export",
   trailingSlash: false,
   poweredByHeader: false,

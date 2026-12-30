@@ -61,7 +61,7 @@ export function AdminTicketsView() {
               <TicketStatusChip closed={k.status === "CLOSED"}>{ADMIN_STATUS[k.status]}</TicketStatusChip>
             </TableCell>
             <TableCell>
-              <Link href={`/admin/tiket/${k.id}`} className="underline decoration-input underline-offset-4 hover:decoration-foreground">
+              <Link href={`/admin/tiket/${k.id}`} className="ui-link">
                 {k.subject}
               </Link>
             </TableCell>

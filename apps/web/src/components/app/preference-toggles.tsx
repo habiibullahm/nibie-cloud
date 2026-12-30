@@ -1,9 +1,8 @@
 "use client"
 
-import { Moon, Sun } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { ThemeSwitch } from "@hermes-cloud/ui/theme-switch"
 import { useT } from "@/lib/i18n"
-import { setLang, setTheme, useLang, useTheme, type Lang } from "@/lib/prefs"
+import { setLang, useLang, type Lang } from "@/lib/prefs"
 import { cn } from "@/lib/utils"
 
 const LANGS: { value: Lang; short: string; name: string }[] = [
@@ -14,9 +13,7 @@ const LANGS: { value: Lang; short: string; name: string }[] = [
 /** Theme and language switches. Used in the navigation rail and on the Account page. */
 export function PreferenceToggles({ className }: { className?: string }) {
   const t = useT()
-  const theme = useTheme()
   const lang = useLang()
-  const dark = theme === "dark"
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div role="group" aria-label={t("Language")} className="flex rounded-sm border border-input p-0.5">
@@ -37,15 +34,7 @@ export function PreferenceToggles({ className }: { className?: string }) {
           </button>
         ))}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={dark ? t("Switch to light theme") : t("Switch to dark theme")}
-        onClick={() => setTheme(dark ? "light" : "dark")}
-      >
-        {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-      </Button>
+      <ThemeSwitch lang={lang} />
     </div>
   )
 }

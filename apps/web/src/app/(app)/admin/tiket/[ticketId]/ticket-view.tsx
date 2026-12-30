@@ -38,7 +38,7 @@ export function AdminTicketView({ ticketId }: { ticketId: string }) {
             actions={<TicketStatusChip closed={k.status === "CLOSED"}>{ADMIN_STATUS[k.status]}</TicketStatusChip>}
           />
           {k.instance ? (
-            <Link href={`/admin/instance/${k.instance.id}`} className="w-fit underline decoration-input underline-offset-4 hover:decoration-foreground">
+            <Link href={`/admin/instance/${k.instance.id}`} className="w-fit ui-link">
               Lihat instance {k.instance.name}
             </Link>
           ) : null}

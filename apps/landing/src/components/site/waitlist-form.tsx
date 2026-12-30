@@ -128,7 +128,7 @@ function WaitlistForm({ url }: { url: string }) {
         <div className="grid gap-2">
           <Turnstile key={captchaRound} siteKey={siteKey} onToken={setCaptcha} onProblem={setCaptchaProblem} />
           {captchaProblem ? (
-            <p className="text-[0.8125rem] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {captchaProblem === "expired"
                 ? "Verifikasi anti-bot kedaluwarsa. Selesaikan sekali lagi."
                 : "Verifikasi anti-bot tidak bisa dimuat. Muat ulang halaman atau coba lagi nanti."}
@@ -136,7 +136,7 @@ function WaitlistForm({ url }: { url: string }) {
           ) : null}
         </div>
       ) : null}
-      <p ref={statusRef} tabIndex={-1} id={`${id}-status`} role="alert" className="flex min-h-5 items-start gap-2 rounded-sm text-[0.8125rem] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <p ref={statusRef} tabIndex={-1} id={`${id}-status`} role="alert" className="flex min-h-5 items-start gap-2 rounded-sm text-label text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {state.phase === "error" ? (
           <>
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />

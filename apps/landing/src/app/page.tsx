@@ -4,14 +4,14 @@ import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { HowItWorks } from "@/components/site/how-it-works"
 import { Pricing } from "@/components/site/pricing"
-import { UseCases } from "@/components/site/use-cases"
+import { SectionMotion } from "@/components/site/section-motion"
 import { WaitlistSection } from "@/components/site/waitlist-form"
 
 export default function HomePage() {
   return (
     <>
+      <SectionMotion />
       <Hero />
-      <UseCases />
       <Features />
       <HowItWorks />
       <Pricing />

@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import { Boxes, CircleCheck, Clock, Plus, RefreshCw, TriangleAlert } from "lucide-react"
+import { ArrowRight, Boxes, CircleCheck, Clock, Plus, RefreshCw, TriangleAlert } from "lucide-react"
+import { ResourceName } from "@hermes-cloud/ui/resource"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -68,7 +69,7 @@ export function InstancesView() {
   const shown = data ? arrangeInstances(data, group, sort) : []
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-4">
       <PageHeader
         title={t("Instances")}
         description={t("Each instance is a dedicated Hermes runtime with its own persistent storage.")}
@@ -92,7 +93,7 @@ export function InstancesView() {
 
       {payable.length > 0 ? (
         <section className="grid gap-3" aria-labelledby="pending-title">
-          <h2 id="pending-title" className="type-label">
+          <h2 id="pending-title" className="type-section">
             {t("Awaiting payment")}
           </h2>
           <ul className="grid gap-4 md:grid-cols-2">
@@ -106,9 +107,9 @@ export function InstancesView() {
       ) : null}
 
       {showInstances ? (
-        <section className="grid gap-3" aria-labelledby="instances-title">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 id="instances-title" className="type-label">
+        <section className="grid gap-2" aria-labelledby="instances-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="instances-title" className="type-section">
               {t("Your instances")}
             </h2>
             {data && data.length > 1 ? <ListControls list={data} group={group} sort={sort} onGroup={setGroup} onSort={setSort} /> : null}
@@ -125,9 +126,9 @@ export function InstancesView() {
               </AlertDescription>
             </Alert>
           ) : isLoading ? (
-            <div className="grid gap-4 md:grid-cols-2" role="status" aria-label={t("Loading instances")}>
+            <div className="grid gap-3" role="status" aria-label={t("Loading instances")}>
               {[0, 1].map((i) => (
-                <Skeleton key={i} className="h-40 rounded-md bg-card" />
+                <Skeleton key={i} className="h-32 rounded-md bg-card" />
               ))}
             </div>
           ) : data && data.length === 0 ? (
@@ -151,7 +152,7 @@ export function InstancesView() {
               </Button>
             </div>
           ) : (
-            <ul className="grid gap-4 md:grid-cols-2" aria-labelledby="instances-title">
+            <ul className="grid divide-y overflow-hidden rounded-md border bg-card" aria-labelledby="instances-title">
               {shown.map((i) => (
                 <li key={i.id}>
                   <InstanceCard instance={i} />
@@ -186,7 +187,7 @@ function ListControls({
   const counts = countByGroup(list)
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label={t("Filter by status")} className="flex flex-wrap gap-1">
+      <div role="group" aria-label={t("Filter by status")} className="flex flex-wrap gap-1 rounded-md border bg-card p-0.5">
         {GROUPS.filter((g) => g.value === "all" || g.value === group || counts[g.value] > 0).map((g) => (
           <button
             key={g.value}
@@ -194,8 +195,8 @@ function ListControls({
             aria-pressed={group === g.value}
             onClick={() => onGroup(g.value)}
             className={cn(
-              "hit-area relative rounded-sm border border-transparent px-2 py-1 text-muted-foreground outline-none transition-colors hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-              group === g.value && "border-input bg-card text-foreground"
+              "hit-area relative rounded-sm border border-transparent px-2 py-1 text-muted-foreground outline-none transition-colors hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              group === g.value && "bg-secondary font-medium text-foreground"
             )}
           >
             {t(g.label)} <span className="type-mono">{counts[g.value]}</span>
@@ -239,37 +240,34 @@ function InstanceCard({ instance }: { instance: Instance }) {
   const reason = instance.statusReason ?? (p.tone === "ok" ? null : p.defaultReason)
 
   return (
-    <article className="relative flex h-full flex-col gap-3 rounded-md border bg-card p-4 transition-colors focus-within:border-muted-foreground hover:border-muted-foreground">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 break-words text-foreground">
-          <Link
-            href={`/instances/${instance.id}`}
-            className="rounded-sm text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
-          >
-            {instance.name}
-          </Link>
-        </h3>
-        <StatusBadge status={instance.status} />
-      </div>
-      <p className="type-mono text-muted-foreground">
+    <article className="relative grid min-w-0 gap-2 px-4 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-1 transition-colors focus-within:bg-row-hover hover:bg-row-hover">
+      <ResourceName status={<StatusBadge status={instance.status} />}>
+        <Link
+          href={`/instances/${instance.id}`}
+          className="rounded-sm text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-inset focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+        >
+          {instance.name}
+        </Link>
+      </ResourceName>
+      <p className="type-mono break-words text-muted-foreground sm:col-start-1">
         {shortId(instance.id)}
         {plan ? ` · ${plan.name}` : ""}
         {meta.data && !customer ? ` · ${meta.data.regionId}` : ""}
         {meta.data && !customer ? ` · ${meta.data.runtime}` : ""}
       </p>
       {/* A backend statusReason is English; only the default reasons have translations. */}
-      {trial?.phase !== "ended" && reason ? <p className="text-muted-foreground">{t(reason)}</p> : null}
-      {trial ? <p className="text-muted-foreground">{trialText(trial, t, lang)}</p> : null}
+      {trial?.phase !== "ended" && reason ? <p className="text-muted-foreground sm:col-start-1">{t(reason)}</p> : null}
+      {trial ? <p className="text-muted-foreground sm:col-start-1">{trialText(trial, t, lang)}</p> : null}
       {trial && !retentionPassed(trial) && trialUrgent(trial) ? (
         // Above the card's own link, which covers the whole card.
-        <Button asChild size="sm" className="relative z-10 w-fit">
+        <Button asChild size="sm" className="relative z-10 w-fit sm:col-start-1">
           <Link href={`/instances/${instance.id}/billing`}>{t("See paid plans")}</Link>
         </Button>
       ) : null}
-      <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3 text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 border-t pt-3 text-muted-foreground sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:flex-col-reverse sm:items-end sm:gap-1 sm:border-0 sm:pt-0">
         <span>{t("Created {when}", { when: formatRelative(instance.createdAt, undefined, lang) })}</span>
-        <span className="text-foreground underline decoration-input underline-offset-4" aria-hidden="true">
-          {t("Manage")}
+        <span className="inline-flex items-center gap-2 font-medium text-foreground" aria-hidden="true">
+          {t("Manage")} <ArrowRight className="size-4" />
         </span>
       </div>
     </article>
@@ -353,7 +351,7 @@ function PendingPurchaseCard({ sub }: { sub: BillingSubscription }) {
   const url = payableUrl(sub.latestPayment)
   return (
     <article className="flex h-full flex-col gap-3 rounded-md border bg-card p-4">
-      <h3 className="min-w-0 break-words text-foreground">{sub.name}</h3>
+      <h3 className="type-section min-w-0 break-words text-foreground">{sub.name}</h3>
       <p className="type-mono text-muted-foreground">
         {sub.planName}
         {sub.latestPayment ? ` · ${formatPriceIdr(sub.latestPayment.amountIdr, lang)}` : ""}
@@ -375,7 +373,7 @@ function ExpiredOrders({ orders }: { orders: BillingSubscription[] }) {
   return (
     <section className="grid gap-3" aria-labelledby="expired-title">
       <div className="grid gap-1">
-        <h2 id="expired-title" className="type-label">
+        <h2 id="expired-title" className="type-section">
           {t("Expired orders")}
         </h2>
         <p className="text-muted-foreground">
@@ -388,7 +386,7 @@ function ExpiredOrders({ orders }: { orders: BillingSubscription[] }) {
         {orders.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 first:border-t-0">
             <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="min-w-0 break-words text-foreground">{s.name}</span>
+              <span className="type-section min-w-0 break-words text-foreground">{s.name}</span>
               <span className="type-mono text-muted-foreground">
                 {s.planName}
                 {s.latestPayment ? ` · ${formatPriceIdr(s.latestPayment.amountIdr, lang)}` : ""}

@@ -1,3 +1,4 @@
+import { CLOUD_VIEWPORT, THEME_SCRIPT } from "@hermes-cloud/ui/theme"
 import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
 import { SiteHeader } from "@/components/site/site-header"
@@ -7,7 +8,7 @@ import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE } from "@/lib/metadata"
 import { SITE } from "@/lib/site"
 import "./globals.css"
 
-// typography.h1 / display / h2 / label-caps; weight 600 is also used by the shared @nibie/ui wordmark
+// Official wordmark and display type
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
@@ -15,11 +16,11 @@ const bricolage = Bricolage_Grotesque({
   display: "swap",
 })
 
-// typography.body-md / lead
+// Body, controls and interface headings
 const onest = Onest({
   variable: "--font-onest",
   subsets: ["latin"],
-  weight: ["400"],
+  weight: ["400", "500", "600"],
   display: "swap",
 })
 
@@ -45,14 +46,12 @@ export const metadata: Metadata = {
   },
 }
 
-export const viewport: Viewport = {
-  themeColor: "#0B0D0F", // colors.neutral
-  colorScheme: "dark",
-}
+export const viewport: Viewport = CLOUD_VIEWPORT
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={`${bricolage.variable} ${onest.variable}`}>
+    <html lang="id" suppressHydrationWarning className={`${bricolage.variable} ${onest.variable}`}>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body>
         <a
           href="#konten"

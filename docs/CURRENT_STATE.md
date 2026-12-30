@@ -1,5 +1,59 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Hero contours, landing motion, pricing trim & art directions (#217)
+
+- Added Updraft-inspired flowing SVG/CSS hero contours (`apps/landing/src/components/site/hero-contours.tsx`): monochrome-first with restrained identity-blue accents, quiet-center mask behind the headline/disclosure, soft edge fade toward the product preview, Light/Dark/System support, and ~30s ambient drift frozen under `prefers-reduced-motion`.
+- Added shared motion tokens (`--motion-micro` 150ms, `--motion-standard` 200ms, `--motion-reveal` 460ms, `--motion-stagger` 60ms, `--motion-distance` 10px, `--motion-ease` `cubic-bezier(0.22, 1, 0.36, 1)`, `--motion-ambient` 30s) in `apps/cloud-ui/theme.css` and `apps/cloud-ui/button.tsx` (verified hardlinked/identical in `apps/landing` and `apps/web`). Added staggered CSS hero entrance, one-shot `SectionMotion` scroll reveals, scroll-aware header chrome, and smooth FAQ accordion transitions.
+- Documented both contextual art directions in `DESIGN.md` under one shared design system: **Technical Editorial Minimalism** (landing) and **Refined Operational Minimalism** (dashboard).
+- Trimmed redundant Pricing footnote prose and collapsed `UseCases` into a single compact Nibie Console row while keeping all commercial/legal disclosures intact.
+- Verified `apps/landing` typecheck, lint, unit tests (`100/100`), static build; `apps/web` typecheck, lint, unit tests (`348/348`); `e2e` typecheck and Playwright landing suite (`39/39`, desktop + mobile, including motion & reduced-motion checks). Ready for release PR; no merge or deployment.
+
+## 2026-12-30 · Closing CTA panel (#217, pending founder review)
+
+- Refactored `ClosingCta` (`apps/landing/src/components/site/closing-cta.tsx`) into a compact, hairline-bordered `Card` (`bg-elevated`) aligned to `.cloud-container`: horizontal desktop split, stacked mobile layout, neutral primary CTA (`Buat AI Agent` via `FreeTierCta`) and outlined secondary CTA (`Hubungi kami` -> `/kontak`), without hardcoding free availability or touching the footer or other sections.
+- Preserved `signupOpen()`, live beta-slot capacity, post-deadline switching (`Lihat paket berbayar` -> `/harga#paket-berbayar`), and closed-signup contact behavior.
+- Verified `apps/landing` typecheck, lint, unit tests (`100/100`), static build, and Playwright landing E2E (`37/37` across desktop and mobile, including Light/Dark/System themes, axe, overflow, and horizontal/stacked CTA layout). Inspected rendered desktop Light/Dark, tablet, mobile Light/Dark, and post-deadline screenshots.
+- Local commit on `feat/unified-ui-redesign` only. No push, merge, or deployment.
+
+## 2026-12-30 · Landing and shared UI review (#217)
+
+- Refined the floating header, product features, three onboarding steps, pricing, FAQ, closing action and footer. Setup options now sit beside the pricing disclosures. Registration, waitlist and paid plan destinations retain their existing eligibility rules.
+- Reconciled DESIGN.md and AGENTS.md. Both apps use the neutral primary pair, typography, theme preference and utility exports from `@hermes-cloud/ui`. Landing uses the official `@nibie/ui` navigation and lockup. Dashboard Updraft paths match the ecosystem artwork.
+- Both packages passed typecheck, lint, tests (98 landing and 348 dashboard) and builds. Design lint and export passed with zero warnings. E2E typecheck and all 81 T0 Playwright tests passed, including the computed-style comparison in both themes.
+- Inspected the full landing page, mock dashboard and registration at 390, 768, 1280 and 1440px in Light and Dark. No horizontal overflow. System preference, keyboard navigation, FAQ interaction and pricing paths passed. The compact action and heading matched in all eight comparisons.
+- Awaiting founder review. Local static preview only. No production authentication, payments, merge or deployment.
+
+## 2026-12-30 · Hero polish (#217, pending founder review)
+
+- Reduced the main vertical gaps by 21% in total. The existing notice shows both prices. Eligibility, AI charges and access requirements stay by the actions. Documentation and implementation links follow the demo. No routing or business logic changes.
+- The full demo fits at 1440×900 (y=540–837). At 390px it starts at y=504. Light and dark checks at 320, 390, 768, 1280 and 1440px found no horizontal overflow. Landing typecheck, lint, 96 unit tests and static build passed. E2E typecheck and 30 landing Playwright tests passed, including System theme, keyboard and axe checks. Design lint and export passed.
+- Static LAN preview updated for founder review. No production changes.
+
+## 2026-12-30 · Main landing hero (#217, pending founder review)
+
+- Centered the hero and replaced the conversation example with a labeled dashboard demo. The preview uses isolated examples and the shared Card, Button, ResourceName and ResourceStatus. The price link keeps the paid-plan anchor. Trial availability, account requirements, separate AI charges and the eligible first-month and renewal prices remain next to the actions.
+- Landing typecheck, lint, 96 unit tests and static build passed. E2E typecheck and all 30 landing Playwright tests passed, including keyboard, theme persistence and System mode. At 390, 768, 1280 and 1440px in both palettes, visual checks found no horizontal overflow and axe reported no serious or critical violations. Design lint and export passed.
+- Local review only. No changes to other landing sections, dashboard behavior or production.
+
+## 2026-12-29 · Precision UI refinement (#217, pending founder review)
+
+- Tightened shared tokens and primitives in `apps/cloud-ui` and `DESIGN.md` to Geist/Vercel proportions: 32px controls with 6px radius (`rounded.control`), 1.375rem `h1`, 0.75rem `mono`, 1200px container, and shared `ResourceName` / `ResourceStatus` with theme-aware semantic status icon colors.
+- Compacted dashboard shell (208px sidebar, 48px header, 61px instance rows with hairline dividers, compact tabs/select/table headers, dev-only data mode chip) and landing page (52px navbar, tighter hero/section spacing, shared resource preview).
+- Verified in an isolated staged copy without restarting the live preview: `DESIGN.md` lint (0 errors, 0 warnings), dashboard and landing production builds, typechecks, lint, unit tests (348 web, 95 landing), Playwright T0 (72/72), and 29 routes × 4 widths × 2 themes (0 overflow/console/HTTP errors). Shared component parity confirmed across 9 `@hermes-cloud/ui` modules.
+- Isolated full-stack T1 remains unavailable in this checkout. No push, merge, or deployment. Founder visual approval remains required.
+
+## 2026-12-29 · UI correction (#217, pending founder review)
+
+- Supersedes the earlier visual pass. Shared System, Light and Dark controls, neutral surfaces, compact dashboard rows and revised landing layout. Theme selection persists across both apps on the same origin.
+- Local production builds, typechecks, lint and unit tests passed (348 dashboard, 95 landing). Playwright T0 passed 72/72 after correcting footer contrast and header overflow. Both themes checked across 29 routes at 390, 768, 1280 and 1440px, plus 40 dashboard axe checks.
+- No isolated T1 stack configured for this checkout. No production or release actions. Founder visual approval remains required.
+
+## 2026-12-29 · Customer UI and landing refresh (#217)
+
+- Local review branch only. Dashboard and landing use the theme and six shadcn primitives from `apps/cloud-ui`. Reinstall both packages after changing the local dependency. No API, deployment, pricing or authentication changes.
+- Both apps passed typecheck, lint, tests (348 web, 95 landing) and production builds. E2E typecheck and T0 passed (67/67, baseline 63/63). Added mock coverage for preview sign-in and mobile navigation, model and Telegram controls, account preferences and keyboard access to billing tables.
+- Local Chromium checks covered 390, 768, 1280 and 1440px. Web and Mobile used a separate feature-enabled mock build. T1, real identity providers, external integrations and production checks remain unverified for this branch.
+
 ## 2026-12-29 · First reply and recovery released (#210, PR #213)
 
 - **Live.** #213 (head `94dce23`) merged as `830a5ea`, identical tree. Cloudflare built landing (version `3a82d2dd`), web (`12fa25db`) and docs (`c1748699`) from

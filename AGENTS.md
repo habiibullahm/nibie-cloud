@@ -271,8 +271,8 @@ Latest verified test results live in `docs/CURRENT_STATE.md`, not here.
 
 ## UI and design system
 
-shadcn/ui is the exclusive component foundation for Hermes Cloud frontend work, and the root
-`DESIGN.md` is the design source of truth.
+The root `DESIGN.md` is the single design source of truth. Landing and dashboard share the
+shadcn/ui primitives, typography, semantic tokens and theme runtime in `apps/cloud-ui`.
 
 - Read `DESIGN.md` before any UI change. Use shadcn/ui primitives (official registry and CLI),
   Tailwind CSS and Lucide icons. Customize the copied component source in place; do not wrap or fork it
@@ -284,6 +284,12 @@ shadcn/ui is the exclusive component foundation for Hermes Cloud frontend work, 
   (`@google/design.md` lint / export) before committing UI-affecting changes.
 - Status is never conveyed by color alone. Text meets WCAG AA contrast; visible focus states, keyboard
   navigation and reduced motion are required.
-- Terracotta (`tertiary`) is used only for the primary button fill, the checked checkbox and the
-  switch-on track. `border-strong` is only for form-control boundaries and the edges of outline and
-  secondary buttons.
+- Reuse `@nibie/ui` for official Nibie identity and ecosystem navigation. Promote reused controls
+  into `@hermes-cloud/ui` and keep app import paths as direct re-exports. Never restyle shared
+  controls per page. Verify imports, rendered states and computed styles in both palettes.
+- Primary actions, checked controls and switch tracks use the neutral primary pair. Reserve
+  identity blue for the Cloud mark and wordmark. Use `border-strong` for form boundaries and
+  secondary and outline buttons.
+- Keep dashboard tasks compact and predictable. Marketing may use the display scale, asymmetric
+  layouts, deliberate whitespace and product imagery within the same system. Use the 95% neutral
+  and 5% brand balance as a visual heuristic.

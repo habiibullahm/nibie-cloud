@@ -41,34 +41,12 @@ marked with a "Preview data" tag. `customer` mode never shows sample data: those
 (`CUSTOMER_SECTIONS` in `instance-frame.tsx`) and their API calls answer empty or reject with `501 not_available`
 (`src/lib/api/customer.ts`, tested in `test/customer-api.test.ts`).
 
-## Design system mapping
+## Design system
 
-`src/app/globals.css` maps DESIGN.md tokens onto shadcn's semantic variables:
-
-| shadcn | DESIGN.md |
-| --- | --- |
-| `--background` / `--foreground` | `neutral` / `primary` |
-| `--card` / `--popover` | `card-bg` / `elevated` |
-| `--primary` / `--primary-foreground` | `tertiary` (terracotta) / `on-tertiary` |
-| `--secondary`, `--muted`, `--accent` | `secondary-surface` |
-| `--muted-foreground` | `secondary` |
-| `--border` / `--input` | `border` / `border-strong` |
-| `--ring` | `primary` (neutral focus ring, 2px on a 2px page-floor offset) |
-| `--destructive` | `destructive` |
-
-- Terracotta appears only on the primary button fill, the checked checkbox and the switch-on track.
-  Radio buttons, progress and selection use neutral tokens.
-- Radii: Tailwind `rounded-sm` = `rounded.sm` (4px), `rounded-md` = `rounded.md` (8px); `lg`/`xl` are
-  pinned to 8px so no other radius can appear.
-- Type: exactly the four DESIGN.md styles (`.type-h1`, `.type-label`, body, `.type-mono`). Fonts load
-  through `next/font` (Bricolage Grotesque 600/700, Onest 400).
-- Hover/disabled tones use the same `color-mix()` formulas as the approved `design-preview.html`.
-- Spacing stays on the 4px scale; the 10px vertical control padding is DESIGN.md's component padding.
-
-shadcn components in `src/components/ui` are the official new-york-v4 sources, customized in place to
-the tokens above. They were copied from the shadcn/ui repository because the shadcn CLI registry
-(ui.shadcn.com) was not reachable from the build sandbox; `components.json` is set up so
-`pnpm dlx shadcn@latest add <component>` works normally from a machine with access.
+[DESIGN.md](../../DESIGN.md) defines typography, tokens, themes and composition.
+The dashboard imports [the shared theme](../cloud-ui/theme.css) and re-exports shared
+shadcn/ui primitives from `@hermes-cloud/ui`. Keep app-specific controls in `src/components/ui`
+until another surface needs them. Test Light, Dark and System with the landing page.
 
 ## Design read
 
@@ -77,21 +55,10 @@ Written down so each choice has a reason (antislop R-31, R-37). The full review 
 
 - **Job of the screens:** an operator-style console for one person's agents. The decision on most
   screens is "is my agent healthy, and what do I do next", so status and the next action lead.
-- **Dials:** ENERGY 1 (quiet, neutral surfaces; terracotta only on the primary action, checked
-  checkbox and switch-on), RHYTHM 2 (cards, tables and key-value lists vary by content; no repeated
-  section template), MOTION 1 (hover and focus states only; spinners only while something is
-  really in progress, and all motion stops under `prefers-reduced-motion`).
-- **Kept on purpose:**
-  - Lucide icons: AGENTS.md says "Prefer Lucide icons".
-  - Uppercase tracked labels: DESIGN.md `label-caps`.
-  - Dark-only: DESIGN.md defines one dark-neutral theme.
-- **Button edges:** outline and secondary buttons use `border-strong` (4.09:1 on the page), so their
-  boundary meets the 3:1 non-text contrast bar. Approved by Nash on 2026-11-12 and recorded in
-  DESIGN.md.
 - **Touch targets:** on coarse pointers every control gets at least a 44x44px hit area through the
   `hit-area` utility in `globals.css` (an invisible `::after`, so nothing moves on desktop). Text
   inputs grow to 44px on touch.
-- **Honest placeholders:** there is no logo yet, so the brand is the product name as text. Sections
+- **Honest placeholders:** Sections
   without a backend carry a "Preview data" note (tap to read why); controls with no backend carry a
   "Coming soon" label and a `TODO` in code.
 

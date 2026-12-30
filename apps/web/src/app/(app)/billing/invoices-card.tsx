@@ -31,30 +31,28 @@ export function InvoicesCard() {
         ) : invoices.data.length === 0 ? (
           <p className="text-muted-foreground">{t("No invoices yet.")}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Number")}</TableHead>
-                  <TableHead>{t("Date")}</TableHead>
-                  <TableHead>{t("Description")}</TableHead>
-                  <TableHead className="text-right">{t("Amount")}</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("Number")}</TableHead>
+                <TableHead>{t("Date")}</TableHead>
+                <TableHead>{t("Description")}</TableHead>
+                <TableHead className="text-right">{t("Amount")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {invoices.data.map((inv) => (
+                <TableRow key={inv.id}>
+                  <TableCell className="type-mono">
+                    <Link href={`/billing/invoices/${inv.id}`}>{inv.number}</Link>
+                  </TableCell>
+                  <TableCell>{formatDate(inv.paidAt, lang)}</TableCell>
+                  <TableCell className="whitespace-normal">{invoiceItem(inv, t)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatPriceIdr(inv.amountIdr, lang)}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {invoices.data.map((inv) => (
-                  <TableRow key={inv.id}>
-                    <TableCell className="type-mono">
-                      <Link href={`/billing/invoices/${inv.id}`}>{inv.number}</Link>
-                    </TableCell>
-                    <TableCell>{formatDate(inv.paidAt, lang)}</TableCell>
-                    <TableCell className="whitespace-normal">{invoiceItem(inv, t)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatPriceIdr(inv.amountIdr, lang)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>

@@ -1,5 +1,6 @@
+import { subscribeTheme } from "@hermes-cloud/ui/theme-switch"
 import { useSyncExternalStore } from "react"
-import { DEFAULT_LANG, DEFAULT_THEME, LANG_KEY, THEME_KEY, parseLang, parseTheme, type Lang, type Theme } from "./prefs-core"
+import { DEFAULT_LANG, DEFAULT_THEME, LANG_KEY, parseLang, parseTheme, type Lang, type Theme } from "./prefs-core"
 
 export type { Lang, Theme } from "./prefs-core"
 
@@ -23,13 +24,8 @@ function save(key: string, value: string) {
 }
 
 export function useTheme(): Theme {
-  return useSyncExternalStore(subscribe, () => parseTheme(document.documentElement.dataset.theme), () => DEFAULT_THEME)
+  return useSyncExternalStore(subscribeTheme, () => parseTheme(document.documentElement.dataset.theme), () => DEFAULT_THEME)
 }
-export function setTheme(theme: Theme) {
-  document.documentElement.dataset.theme = theme
-  save(THEME_KEY, theme)
-}
-
 export function useLang(): Lang {
   return useSyncExternalStore(subscribe, () => parseLang(document.documentElement.lang), () => DEFAULT_LANG)
 }

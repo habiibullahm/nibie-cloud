@@ -61,7 +61,7 @@ const GROUPS = [
 ]
 
 const LINK =
-  "flex items-center gap-3 rounded-sm border-l-2 border-transparent px-3 py-2 text-muted-foreground pointer-coarse:py-3 no-underline transition-colors outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+  "flex items-center gap-2 rounded-sm px-2 py-1.5 text-label text-muted-foreground pointer-coarse:py-3 no-underline transition-colors outline-none hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
 /** Group and page names for the top bar; null on a page outside the navigation. */
 function crumbs(pathname: string): [string, string] | null {
@@ -88,7 +88,7 @@ function AdminLink({ onNavigate }: { onNavigate?: () => void }) {
       href="/admin"
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={cn(LINK, active && "border-l-foreground bg-card text-foreground")}
+      className={cn(LINK, active && "bg-secondary font-medium text-foreground")}
     >
       <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
       Admin
@@ -100,10 +100,10 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
   const t = useT()
   return (
-    <nav aria-label={t("Main")} className="flex flex-col gap-6">
+    <nav aria-label={t("Main")} className="flex flex-col gap-4">
       {GROUPS.map((g) => (
-        <div key={g.label} className="flex flex-col gap-1">
-          <p className="type-label px-3 pb-1 text-muted-foreground">{t(g.label)}</p>
+        <div key={g.label} className="flex flex-col gap-0.5">
+          <p className="type-label px-2 pb-1 text-muted-foreground">{t(g.label)}</p>
           {g.items.map(({ href, label, icon: Icon, match }) => {
             const active = match(pathname)
             return (
@@ -112,7 +112,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={cn(LINK, active && "border-l-foreground bg-card text-foreground")}
+                className={cn(LINK, active && "bg-secondary font-medium text-foreground")}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 {t(label)}
@@ -217,7 +217,7 @@ function UserMenu() {
 /** A developer hint: customers only ever see their real data, so they do not get the chip. */
 function DataModeChip() {
   const mode = useApiMode()
-  if (mode === "customer") return null
+  if (mode === "customer" || process.env.NODE_ENV === "production") return null
   return <span className="type-mono hidden rounded-sm border px-2 py-1 text-muted-foreground sm:inline">{mode === "mock" ? "mock" : "live api"}</span>
 }
 
@@ -225,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const t = useT()
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_minmax(0,1fr)] print:block">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[208px_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="fixed top-2 left-2 z-[100] -translate-y-[200%] rounded-sm bg-foreground px-4 py-2 text-background focus:translate-y-0 pointer-coarse:py-3"
@@ -233,17 +233,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {t("Skip to content")}
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r lg:flex print:hidden">
-        <div className="flex h-14 shrink-0 items-center border-b px-4">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-background lg:flex print:hidden">
+        <div className="flex h-12 shrink-0 items-center border-b px-4">
           <Brand />
         </div>
-        <div className="overflow-y-auto px-3 py-4">
+        <div className="overflow-y-auto px-2 py-4">
           <NavLinks />
         </div>
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b bg-background px-4 sm:px-6 lg:px-8 print:hidden">
+        <header className="sticky top-0 z-40 flex h-12 items-center justify-between gap-3 border-b bg-background px-4 sm:px-6 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
@@ -251,7 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Menu aria-hidden="true" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="flex w-72 flex-col gap-6 border-r bg-background px-4 py-6">
+              <SheetContent side="left" className="flex w-72 flex-col gap-4 overflow-y-auto border-r bg-background px-4 py-6">
                 <SheetHeader className="p-0">
                   <SheetTitle className="sr-only">{t("Navigation")}</SheetTitle>
                   <SheetDescription className="sr-only">{t("Main navigation")}</SheetDescription>
@@ -268,12 +268,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <DataModeChip />
-            <PreferenceToggles className="hidden sm:flex" />
+            <PreferenceToggles className="hidden lg:flex" />
             <UserMenu />
           </div>
         </header>
-        <main id="main" tabIndex={-1} className="flex-1 px-4 pt-6 pb-12 outline-none sm:px-6 lg:px-8 lg:pt-10">
-          <div className="mx-auto w-full max-w-[1080px]">{children}</div>
+        <main id="main" tabIndex={-1} className="flex-1 pt-4 pb-8 outline-none">
+          <div className="cloud-container">{children}</div>
         </main>
       </div>
     </div>

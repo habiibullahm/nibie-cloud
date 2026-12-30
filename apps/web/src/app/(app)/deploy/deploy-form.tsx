@@ -222,7 +222,7 @@ export function DeployForm() {
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex flex-wrap items-start justify-between gap-2">
-                      <span className="type-label text-foreground">{p.name}</span>
+                      <span className="type-section text-foreground">{p.name}</span>
                       {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{p.monthlyPriceIdr === null && p.availability === "infrastructure_full" ? t("Starter Free full") : t(reasons[p.availability ?? "unknown"])}</Badge>}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
@@ -250,11 +250,11 @@ export function DeployForm() {
               </>
             )}
           </section>
-          <div className="grid min-w-0 gap-2">
-            <h2 className="type-label">AI · NibieRouter</h2>
+          <div className="grid min-w-0 gap-2 border-t pt-6">
+            <h2 className="type-section">AI · NibieRouter</h2>
             <p className="text-sm">{t("Model {name} is set up automatically. Free models have no AI cost. Paid usage is billed separately from hosting.", { name: chosen?.name ?? t("default") })}</p>
             <details className="min-w-0 text-sm">
-              <summary className="cursor-pointer py-2 font-medium underline underline-offset-4">{t("Models, own API key & specs")}</summary>
+              <summary className="ui-link py-2">{t("Models, own API key & specs")}</summary>
               {plan && <p>{formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · {t("Storage")} {formatMb(plan.storageMb)}</p>}
               <p className="my-3 text-muted-foreground">{t("After your agent is active, open Configuration → AI provider to use your own key (BYOK). Charges follow your chosen provider.")}</p>
               {aiModels.data && !aiModels.isError ? <>
@@ -264,7 +264,7 @@ export function DeployForm() {
             </details>
           </div>
         </div>
-        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-3 lg:sticky lg:top-10" aria-labelledby="sum-title">
+        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-3 lg:sticky lg:top-24" aria-labelledby="sum-title">
           <h2 id="sum-title" className="sr-only">
             {t("Summary")}
           </h2>
@@ -343,9 +343,9 @@ function OptionCard({
     <Label
       htmlFor={id}
       className={cn(
-        "flex items-start gap-3 rounded-md border bg-card p-4 transition-colors",
+        "flex items-start gap-3 rounded-md border bg-card p-3 transition-colors",
         disabled ? "cursor-not-allowed" : "cursor-pointer hover:border-muted-foreground",
-        selected && "border-foreground bg-elevated"
+        selected && "border-foreground bg-elevated ring-1 ring-foreground"
       )}
     >
       <RadioGroupItem id={id} value={value} disabled={disabled} className="mt-1" />

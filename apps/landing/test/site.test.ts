@@ -1,6 +1,7 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
+import { ClosingCta } from "@/components/site/closing-cta"
 import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { Pricing } from "@/components/site/pricing"
@@ -184,10 +185,22 @@ describe("hero", () => {
     expect(html(14)).toContain("Coba gratis 14 hari")
   })
 
-  it("uses the Web and Mobile badge without a trial", () => {
+  it("shows Web and Mobile in the benefit strip without a redundant trial badge", () => {
     expect(html(0)).not.toContain("Coba gratis")
-    expect(html(0)).toContain("Webapp + Hermes Mobile")
+    expect(html(0)).toContain("Web &amp; Mobile")
+    expect(html(0)).not.toContain("Webapp + Hermes Mobile")
     expect(html(0)).not.toMatch(/beta/i)
+  })
+
+  it("uses the existing access request when self-service sign-up is closed", () => {
+    vi.stubEnv("NEXT_PUBLIC_SIGNUP_OPEN", "false")
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", undefined)
+    try {
+      expect(html(0)).toContain('href="/kontak"')
+      expect(html(0)).not.toContain(SITE.registerUrl)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it("has no outdated beta badge with or without a trial", () => {
@@ -200,28 +213,80 @@ describe("hero", () => {
     const useCasesHtml = renderToStaticMarkup(createElement(UseCases))
     const featuresHtml = renderToStaticMarkup(createElement(Features))
     const pricingHtml = renderToStaticMarkup(createElement(Pricing))
-    expect(heroHtml).toContain("Asisten AI pribadi yang aktif 24 jam.")
-    expect(heroHtml).toContain("Contoh draf balasan pelanggan")
+    expect(heroHtml).toContain("Managed Hermes Hosting")
+    expect(heroHtml.replace(/<[^>]*>/g, "")).toContain("Asisten AI pribadi. Selalu aktif.")
+    expect(heroHtml).toContain("Jalankan Hermes tanpa mengurus server. Akses dari web, aplikasi seluler, dan Telegram.")
+    expect(heroHtml).toContain("Hosting untuk akun yang memenuhi syarat")
+    expect(heroHtml).toContain("Pemakaian AI ditagih terpisah")
+    expect(heroHtml).toContain("Telegram opsional")
+    expect(heroHtml).toContain('href="/docs"')
     expect(heroHtml).toContain("Hosting tanpa kredit AI")
-    expect(heroHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
-    expect(heroHtml).toContain("memerlukan akun Nous")
+    expect(heroHtml).not.toMatch(/Rp 10\.000|Rp 25\.000/)
+    expect(heroHtml).toContain("Web dan aplikasi perlu akun Nous")
     expect(heroHtml).not.toContain("hermes status")
     expect(heroHtml).toContain("Buat AI Agent")
     expect(heroHtml).toContain("Butuh bantuan implementasi?")
     expect(heroHtml).toContain('href="https://console.nibie.app/#mulai"')
     expect(heroHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
-    expect(featuresHtml).toContain("Pakai NibieRouter sebagai jalur AI bawaan, atau bawa API key dari provider pilihanmu. Pemakaian AI ditagih terpisah.")
+    expect(featuresHtml).toContain("Pilih model lewat NibieRouter atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.")
     expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
     expect(pricingHtml).toContain("mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta")
     expect(pricingHtml).toContain("Untuk kunci API sendiri")
     expect(pricingHtml).toContain("Termasuk kredit AI")
+    expect(pricingHtml).toContain("Pemakaian AI di luar kredit paket ditagih terpisah")
     expect(pricingHtml).toContain("Butuh bantuan implementasi?")
     expect(pricingHtml).toContain('href="https://console.nibie.app/#mulai"')
     expect(pricingHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
-    expect(useCasesHtml).toContain("Hosting AI Agent Mandiri")
+    expect(useCasesHtml).not.toContain("Hosting AI Agent Mandiri")
     expect(useCasesHtml).toContain("Butuh bantuan implementasi?")
     expect(useCasesHtml).toContain('href="https://console.nibie.app/#mulai"')
     expect(useCasesHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
     expect(featuresHtml).not.toMatch(/[–—]/)
+  })
+})
+
+describe("product features", () => {
+  const html = renderToStaticMarkup(createElement(Features))
+
+  it("keeps access limits and assisted recovery visible", () => {
+    expect(html).toContain("akun Nous pribadimu. Telegram opsional")
+    expect(html).toContain("container dan volume penyimpanan sendiri")
+    expect(html).toContain("Jaringan antarpelanggan terpisah")
+    expect(html).toContain("tanpa akses ke server host")
+    expect(html).toContain("Web Console belum tersedia")
+    expect(html).toContain("buat tiket Bantuan dengan nama agen dan tanggal backup")
+  })
+
+  it("keeps the unavailable domain outside the six capabilities", () => {
+    expect(html.match(/<article/g)).toHaveLength(6)
+    expect(html.indexOf("Domain sendiri belum tersedia")).toBeGreaterThan(html.lastIndexOf("</article>"))
+    expect(html).toContain(`href="${SITE.docsUrl}"`)
+  })
+})
+
+describe("closing cta", () => {
+  it("renders the bordered CTA copy, actions, and destinations without hardcoding free availability", () => {
+    const html = renderToStaticMarkup(createElement(ClosingCta))
+    expect(html).toContain("Siap menjalankan AI agent-mu?")
+    expect(html).toContain("Fokus pada pekerjaanmu. Kami yang mengurus server Hermes.")
+    expect(html).toContain('data-slot="card"')
+    expect(html).toContain("Buat AI Agent")
+    expect(html).toContain(`href="${SITE.registerUrl}"`)
+    expect(html).toContain("Hubungi kami")
+    expect(html).toContain('href="/kontak"')
+    expect(html).not.toMatch(/Mulai gratis|[–—]/)
+  })
+
+  it("keeps the closed sign-up contact destination when self-service sign-up is off", () => {
+    vi.stubEnv("NEXT_PUBLIC_SIGNUP_OPEN", "false")
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", undefined)
+    try {
+      const html = renderToStaticMarkup(createElement(ClosingCta))
+      expect(html).toContain("Hubungi kami")
+      expect(html).toContain('href="/kontak"')
+      expect(html).not.toContain(SITE.registerUrl)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

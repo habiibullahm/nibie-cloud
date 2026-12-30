@@ -5,6 +5,7 @@ import { dashboardCsp } from "./src/lib/csp"
 const BASE_PATH = "/dashboard"
 
 const nextConfig: NextConfig = {
+  transpilePackages: ["@hermes-cloud/ui"],
   basePath: BASE_PATH,
   // fetch() does not add the base path by itself; client code reads it from here.
   env: { NEXT_PUBLIC_BASE_PATH: BASE_PATH },

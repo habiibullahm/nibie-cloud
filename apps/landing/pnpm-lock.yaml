@@ -18,6 +18,9 @@ importers:
 
   .:
     dependencies:
+      '@hermes-cloud/ui':
+        specifier: file:../cloud-ui
+        version: file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       '@nibie/ui':
         specifier: npm:@habiibullahm/ui@^0.3.0
         version: '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)'
@@ -426,6 +429,17 @@ packages:
     peerDependenciesMeta:
       react:
         optional: true
+
+  '@hermes-cloud/ui@file:../cloud-ui':
+    resolution: {directory: ../cloud-ui, type: directory}
+    peerDependencies:
+      class-variance-authority: ^0.7.1
+      clsx: ^2.1.1
+      lucide-react: ^1.72.0
+      radix-ui: ^1.8.1
+      react: 19.3.1
+      react-dom: 19.3.1
+      tailwind-merge: ^3.7.0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3703,6 +3717,16 @@ snapshots:
   '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
+
+  '@hermes-cloud/ui@file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)':
+    dependencies:
+      class-variance-authority: 0.7.1
+      clsx: 2.1.1
+      lucide-react: 1.73.0(@types/react@19.3.0)(react@19.3.1)
+      radix-ui: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      tailwind-merge: 3.7.0
 
   '@humanfs/core@0.19.2':
     dependencies:

@@ -60,7 +60,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere]" aria-live="polite">
+      <CardContent className="grid min-w-0 grid-cols-1 gap-4 border-t pt-4 [overflow-wrap:anywhere]" aria-live="polite">
         {blocked ? (
           <p>{data.unavailableReason ? t("Web and mobile access is unavailable for this server or agent version.") : t("Wait until the agent is active. If stopped, check its status and plan before restarting.")}</p>
         ) : disabled || data.status === "ERROR" ? (
@@ -95,12 +95,12 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
             <ol className="grid min-w-0 list-decimal gap-3 pl-5 text-sm text-muted-foreground">
               <li>
                 {t("Use your personal Nous account.")}{" "}
-                <a className="text-foreground underline underline-offset-4" target="_blank" rel="noreferrer" href="https://portal.nousresearch.com/local-dashboards">Nous Portal Local Dashboards</a>
+                <a className="ui-link" target="_blank" rel="noreferrer" href="https://portal.nousresearch.com/local-dashboards">Nous Portal Local Dashboards</a>
                 <p>{t("Choose Register Dashboard, name it, select Register and open Settings. Keep access set to Only you.")}</p>
               </li>
               <li>
                 {t("Paste the Base URL below. Nous adds /auth/callback automatically.")}
-                <div className="mt-2 grid min-w-0 gap-2 rounded-md border bg-elevated p-3">
+                <div className="mt-2 grid min-w-0 gap-2 rounded-md border bg-background p-4">
                   <span className="type-label text-muted-foreground">Base URL</span>
                   <code className="type-mono break-all text-foreground">{baseUrl}</code>
                   <Button type="button" variant="outline" size="sm" className="h-auto max-w-full justify-self-start whitespace-normal py-2" onClick={() => void copyWithToast(baseUrl!, "Base URL", t)}>
@@ -130,7 +130,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
             <ReplyExample id={id} />
             <details className="min-w-0 border-t text-sm">
               <summary className="cursor-pointer py-3 font-medium">{t("Connect Hermes Mobile")}</summary>
-              <code className="type-mono mb-3 block break-all rounded-md border bg-elevated p-3">{data.url}</code>
+              <code className="type-mono mb-3 block break-all rounded-md border bg-background p-4">{data.url}</code>
               <ol className="grid min-w-0 list-decimal gap-1 pl-5 text-muted-foreground">
                 <li>
                   {t("Install the official Hermes Agent app from")}{" "}
@@ -155,7 +155,7 @@ export function MobileAccessCard({ id, running }: { id: string; running: boolean
               <li>{t("Connected but no reply? Check your AI provider and remaining credit.")}</li>
             </ul>
             <p className="mt-2">
-              <a className="text-foreground underline underline-offset-4" href="/docs/web-mobile" target="_blank" rel="noreferrer">{t("Setup guide")}</a>
+              <a className="ui-link" href="/docs/web-mobile" target="_blank" rel="noreferrer">{t("Setup guide")}</a>
             </p>
           </details>
         ) : null}

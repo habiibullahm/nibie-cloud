@@ -93,26 +93,24 @@ export function AiCreditCard() {
               />
             ) : null}
             {ai.models.length > 0 ? (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("Model")}</TableHead>
-                      <TableHead className="text-right">{t("Requests")}</TableHead>
-                      <TableHead className="text-right">{t("Cost")}</TableHead>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("Model")}</TableHead>
+                    <TableHead className="text-right">{t("Requests")}</TableHead>
+                    <TableHead className="text-right">{t("Cost")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {ai.models.map((m) => (
+                    <TableRow key={m.model}>
+                      <TableCell className="type-mono">{m.model}</TableCell>
+                      <TableCell className="text-right tabular-nums">{m.requests}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatAiAmount(m.costIdr, m.costUsd, lang)}</TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {ai.models.map((m) => (
-                      <TableRow key={m.model}>
-                        <TableCell className="type-mono">{m.model}</TableCell>
-                        <TableCell className="text-right tabular-nums">{m.requests}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatAiAmount(m.costIdr, m.costUsd, lang)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                  ))}
+                </TableBody>
+              </Table>
             ) : null}
           </>
         )}

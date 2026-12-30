@@ -14,7 +14,7 @@ import { useLang } from "@/lib/prefs"
 import { formatWhatsapp, SUPPORT, whatsappUrl } from "@/lib/support"
 import { CATEGORY, CUSTOMER_STATUS } from "@/lib/ticket-labels"
 
-const linkClass = "text-foreground underline underline-offset-4"
+const linkClass = "ui-link"
 const rowClass = "flex flex-wrap items-center justify-between gap-3 border-t py-3 first:border-t-0 first:pt-0"
 
 /** The customer's tickets, newest activity first. Each row opens the conversation. */

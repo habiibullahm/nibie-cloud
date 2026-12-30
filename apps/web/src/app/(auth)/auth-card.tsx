@@ -273,9 +273,9 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             <>
               <GoogleButton onClick={google} disabled={busy || (register && !terms)} />
               {register && !terms ? (
-                <p className="text-[0.8125rem] text-muted-foreground">{t("Tick the box above to sign up.")}</p>
+                <p className="text-label text-muted-foreground">{t("Tick the box above to sign up.")}</p>
               ) : null}
-              <div className="flex items-center gap-3 text-[0.8125rem] text-muted-foreground">
+              <div className="flex items-center gap-3 text-label text-muted-foreground">
                 <Separator className="flex-1" />
                 {t("or with email")}
                 <Separator className="flex-1" />

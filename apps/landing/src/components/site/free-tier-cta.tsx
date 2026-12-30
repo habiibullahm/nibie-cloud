@@ -16,11 +16,13 @@ import { useBetaSlots } from "@/lib/use-beta-slots"
 import { useTrialClosed } from "@/lib/use-trial-closed"
 import { waitlistUrl } from "@/lib/waitlist"
 
-/** Hero badge: adds the live Starter Free slot status once the public quote loads. */
+/** The benefit strip already lists Web & Mobile. Only show trial or capacity news here. */
 export function FreeTierBadge({ trialDays = freeTrialDays() }: { trialDays?: number }) {
   const slots = useBetaSlots()
   const closed = useTrialClosed()
-  return <>{freeTierBadgeText(trialLabel(trialDays), slots, closed)}</>
+  const trial = trialLabel(trialDays)
+  if (closed || (!trial && !slots)) return null
+  return <p>{freeTierBadgeText(trial, slots)}</p>
 }
 
 /**
@@ -41,14 +43,14 @@ export function FreeTierCta({
   const href = closed ? "/harga#paket-berbayar" : freeTierCtaHref(slots, SITE.registerUrl, waitlistHref)
   const note = closed
     ? `Pendaftaran uji coba gratis ditutup ${FREE_TRIAL_DEADLINE}.`
-    : [freeTierNote(slots), `Mulai paling lambat ${FREE_TRIAL_DEADLINE}.`].filter(Boolean).join(" ")
+    : freeTierNote(slots)
   return (
     <>
-      <Button asChild>
+      <Button asChild size="lg">
         <a href={href}>{label}</a>
       </Button>
       {children}
-      <p className="basis-full text-[0.8125rem] text-muted-foreground" aria-live="polite">
+      <p className="type-label basis-full font-normal text-muted-foreground empty:hidden" aria-live="polite">
         {note}
       </p>
     </>

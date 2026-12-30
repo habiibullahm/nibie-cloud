@@ -156,7 +156,7 @@ export function ApiKeysView() {
                   </Button>
                 </div>
                 <p className="text-muted-foreground">
-                  <Link href="/ai-models" className="text-foreground underline underline-offset-4">
+                  <Link href="/ai-models" className="ui-link">
                     {t("See the list of models")}
                   </Link>
                 </p>

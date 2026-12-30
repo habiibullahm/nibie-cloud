@@ -1,25 +1,35 @@
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
-import { ctaHref, FREE_TRIAL_LAST_DAY, signupOpen, SITE } from "@/lib/site"
+import { ctaHref, signupOpen } from "@/lib/site"
 
 export function ClosingCta() {
-  const open = signupOpen()
   return (
-    <section className="border-t border-border py-16">
-      <div className="mx-auto grid max-w-[1120px] justify-items-start gap-4 px-4 sm:px-6">
-        <h2 className="type-h2 max-w-[24ch]">Mulai jalankan agent Hermes-mu hari ini</h2>
-        <p className="text-muted-foreground">
-          {open
-            ? `${SITE.name} siap dipakai. Uji coba gratis 14 hari bisa dimulai sampai ${FREE_TRIAL_LAST_DAY}; paket berbayar tersedia kapan saja selama kapasitas ada. Buka Hermes di Webapp atau Hermes Mobile.`
-            : `${SITE.name} siap dipakai. Hubungi kami untuk bantuan memulai instance.`}
-        </p>
-        {open ? (
-          <FreeTierCta availableLabel="Mulai gratis" />
-        ) : (
-          <Button asChild>
-            <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
-          </Button>
-        )}
+    <section aria-labelledby="closing-cta-title" className="border-t border-border py-12">
+      <div data-cloud-reveal="" className="cloud-container">
+        <Card className="grid gap-6 bg-elevated p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8 lg:px-10">
+          <div className="grid gap-2">
+            <h2 id="closing-cta-title" className="type-h2">
+              Siap menjalankan AI agent-mu?
+            </h2>
+            <p className="type-lead max-w-[46ch] text-pretty text-muted-foreground">
+              Fokus pada pekerjaanmu. Kami yang mengurus server Hermes.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:max-w-md lg:justify-end lg:text-right">
+            {signupOpen() ? (
+              <FreeTierCta availableLabel="Buat AI Agent">
+                <Button asChild size="lg" variant="outline">
+                  <a href="/kontak">Hubungi kami</a>
+                </Button>
+              </FreeTierCta>
+            ) : (
+              <Button asChild size="lg">
+                <a href={ctaHref("Mulai memakai Nibie Cloud", false)}>Hubungi kami</a>
+              </Button>
+            )}
+          </div>
+        </Card>
       </div>
     </section>
   )

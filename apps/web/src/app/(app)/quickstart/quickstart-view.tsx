@@ -159,12 +159,12 @@ function Checklist({
       {overview && ai ? (
         <div className="flex flex-wrap gap-4 text-sm">
           {webReady || (!offerWeb && mobile && !mobile.unavailableReason) ? (
-            <Link className="underline underline-offset-4" href={`${overview}#web-mobile`}>{t("Web and mobile access")}</Link>
+            <Link className="ui-link" href={`${overview}#web-mobile`}>{t("Web and mobile access")}</Link>
           ) : null}
           {webReady && onTelegram ? (
-            <a className="underline underline-offset-4" href={`https://t.me/${telegram?.botUsername}`} target="_blank" rel="noreferrer">{t("Open the bot in Telegram")}</a>
+            <a className="ui-link" href={`https://t.me/${telegram?.botUsername}`} target="_blank" rel="noreferrer">{t("Open the bot in Telegram")}</a>
           ) : preferWeb ? (
-            <Link className="underline underline-offset-4" href={`${config}?tab=telegram`}>{t("Telegram settings")}</Link>
+            <Link className="ui-link" href={`${config}?tab=telegram`}>{t("Telegram settings")}</Link>
           ) : null}
         </div>
       ) : null}

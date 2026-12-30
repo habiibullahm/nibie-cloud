@@ -55,7 +55,7 @@ export function InstanceActions({
           </Link>
         </Button>
       ) : null}
-      {/* Secondary like Restart and Stop: the page's one terracotta button belongs to its main task (Connect Telegram, Renew now). */}
+      {/* Secondary like Restart and Stop: the primary action belongs to its main task (Connect Telegram, Renew now). */}
       {/* An ended free trial comes back only through a paid plan (the backend answers free_trial_ended), so the button is the way there. */}
       {ended && !retentionPassed(trialInfo(instance)) && (allowed.has("start") || allowed.has("restart")) ? (
         <Button asChild variant="secondary">

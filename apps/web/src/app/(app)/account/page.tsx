@@ -136,7 +136,7 @@ export default function AccountPage() {
     <div className="grid gap-8">
       <PageHeader title={t("Account")} description={t("Your sign-in, orders and preferences.")} />
 
-      <div className="grid max-w-3xl gap-6">
+      <div className="grid max-w-3xl gap-4">
         <Card>
           <CardHeader>
             <CardTitle>{t("Sign-in")}</CardTitle>
@@ -155,7 +155,7 @@ export default function AccountPage() {
               ]}
             />
           </CardContent>
-          <CardFooter className="flex-wrap gap-3 border-t">
+          <CardFooter className="flex-wrap justify-end gap-3 border-t">
             {authConfigured() ? (
               <Button asChild variant="outline">
                 <Link href="/set-password?from=account">
