@@ -136,6 +136,18 @@ export function errorMessage(e: unknown, t: T = (s) => translate(currentLang(), 
     if (e.code === "capacity_full") {
       return t("Nibie Cloud is at capacity right now. For Starter Free, join the waiting list; paid plans remain available when a slot fits.")
     }
+    if (e.code === "plan_sold_out") {
+      return t("This plan is sold out right now. Choose another available plan or check again later.")
+    }
+    if (e.code === "account_limit" || e.code === "instance_limit_reached") {
+      return t("Your account has reached its agent limit. Upgrade your existing agent instead.")
+    }
+    if (e.code === "billing_not_open") {
+      return t("Paid checkout is not open for this account right now. Check again later or contact support.")
+    }
+    if (e.code === "subscription_suspended") {
+      return t("This instance is suspended until its subscription is renewed.")
+    }
     return e.message
   }
   // Not from the API client (a bug in the page, or the sign-in library): name the error so support can tell them apart.

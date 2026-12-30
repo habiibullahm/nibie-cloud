@@ -1,5 +1,6 @@
 "use client"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   betaAccessHref,
@@ -9,12 +10,23 @@ import {
   freeTierNote,
   FREE_TRIAL_DEADLINE,
   freeTrialDays,
+  isFreeTierFull,
   SITE,
   trialLabel,
 } from "@/lib/site"
 import { useBetaSlots } from "@/lib/use-beta-slots"
 import { useTrialClosed } from "@/lib/use-trial-closed"
 import { waitlistUrl } from "@/lib/waitlist"
+
+/** Clear status indicator for the Starter Free card once client clock or live slots resolve. */
+export function StarterFreeStatus() {
+  const slots = useBetaSlots()
+  const closed = useTrialClosed()
+  if (closed) return <Badge variant="outline">Ditutup untuk agen baru</Badge>
+  if (!slots) return null
+  if (isFreeTierFull(slots)) return <Badge variant="outline">Slot penuh</Badge>
+  return <Badge variant="outline">Sisa {slots.remaining} slot</Badge>
+}
 
 /** The benefit strip already lists Web & Mobile. Only show trial or capacity news here. */
 export function FreeTierBadge({ trialDays = freeTrialDays() }: { trialDays?: number }) {

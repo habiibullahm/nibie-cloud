@@ -1,5 +1,18 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Customer journey sprint: pricing, trial-to-paid, billing & deploy (#222)
+
+- **Pricing & landing (`apps/landing`).** Added `StarterFreeStatus` status badge on the Starter Free card (`Ditutup untuk agen baru`, `Slot penuh`, `Sisa N slot`), moved the Hosting first-month promo notice directly inside the Hosting card, clarified Hosting vs AI inference separation on every plan card, and tightened `Paket berbayar` purchase expectations while keeping existing pricing/cutoff disclosures intact.
+- **Plan handoff & auth continuity (`apps/web`, `e2e`).** Included peer commits `39878ce` (`e2e/tests/dashboard-mock/plan-handoff.spec.ts`) and `fad9913` (`apps/web/src/app/(auth)/auth-card.tsx`) so `?package=` stays visible and preserved across `/register` -> `/sign-in` -> `/deploy`. Added `src/lib/plan-choice.ts` and preserved normalized `?package=` in `auth-gate.tsx`, `callback-view.tsx`, `deploy/initial-plan.ts`, `deploy/account-limit.tsx`, `trial-banner.tsx`, `instance-actions.tsx`, and instance billing links.
+- **Trial-to-paid, billing & deploy UX (`apps/web`).** Added a structured `Order summary` (`Due now`, Hosting vs AI credit), compact specs, locked paid-model upsell, unavailable-plan alternative CTA, and failure recovery actions on `/deploy`. Highlighted selected/pending upgrades on `/instances/[id]/billing` (opening the existing invoice to avoid duplicate checkout), added `Agents without a paid plan` on `/billing`, surfaced pending upgrade status on `/instances`, added `View logs` / `See paid plans` links on `/instances/[id]`, and localized `ProvisionProgress`, `RouterModelList`, and common billing/deploy error messages. Updated failed/expired payment return alerts to neutral copy (`Payment not confirmed`: *"Payment was not confirmed. If you already paid, check billing or contact support before trying again."*) without altering `evaluateReturn` or settlement logic.
+- **Synthetic fixtures.** Added opt-in mock-only `?scenario=` states in `apps/web/src/lib/api/mock.ts` (ignored in `customer` mode; default mock data unchanged).
+- **Verification.**
+  - `apps/landing`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (`8` files, `104/104` passed), `pnpm build` (CSP hashes generated).
+  - `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (`46` files, `357/357` passed), `pnpm build`.
+  - `e2e`: `pnpm typecheck`, `pnpm build:t0`, `pnpm test:t0` (`95/95` passed in 2.4m, including `plan-handoff.spec.ts`, `pricing-journey.spec.ts`, and `customer-journey.spec.ts`).
+  - Rendered audit (`audit-pages.mjs after`): `19` routes/scenarios checked at `320`, `390`, `768`, and `1440` px in Light/Dark (`0` horizontal overflow, `0` console/page errors, `0` serious/critical axe violations; verified `/register?package=...` -> `/sign-in?package=...` -> `/deploy?package=...`).
+- **Scope.** Synthetic fixtures only; no changes to `src/`, `prisma/`, `deploy/`, `DESIGN.md`, `apps/cloud-ui/`, trial cutoff (`2027-01-01T00:00:00+07:00`), pricing, capacity, payment settlement, auth-provider config, or PR #221 files. No real transactions, merge, or deployment.
+
 ## 2026-12-30 · Landing link previews (#219)
 
 - Refreshed the 1200×630 social card and its alt text. The homepage has dedicated Indonesian Open Graph and Twitter copy. Public landing pages share a versioned image URL and retain their canonical URLs.
