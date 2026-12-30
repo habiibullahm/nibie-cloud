@@ -83,7 +83,7 @@ export function PlanChangeSection({
       ) : null}
 
       <ul className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {plans.map((p) => {
+        {plans.filter((p) => p.monthlyPriceIdr !== null || p.id === current?.id).map((p) => {
           const isCurrent = p.id === current?.id
           const eligible = canSwitchToPlan(current, p)
           const isPicked = targetPicked?.id === p.id && !isCurrent && eligible && p.available

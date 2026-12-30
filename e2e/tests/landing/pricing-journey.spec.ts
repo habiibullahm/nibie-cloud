@@ -19,11 +19,44 @@ test("Hosting card contains its first-month promo and every card separates hosti
   }
 })
 
-test("Starter Free card displays its closed badge after the cutoff deadline", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2027-01-01T00:05:00+07:00"))
-  await page.goto("/harga")
+for (const path of ["/", "/harga"]) {
+  test(`Starter Free leaves the catalog at midnight WIB on an open ${path} page`, async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-31T23:58:00+07:00") })
+    await page.goto(path)
+    const starter = page.getByRole("heading", { name: "Starter Free · Gratis 14 hari" })
+    await expect(starter).toBeVisible()
+    await page.clock.pauseAt(new Date("2026-12-31T23:59:59+07:00"))
+    await expect(starter).toBeVisible()
+    await page.clock.runFor(1000)
+    await expect(page.getByText("Starter Free · Gratis 14 hari")).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Hosting", exact: true })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Pilih Hosting", exact: true })).toHaveAttribute("href", "/dashboard/register?package=Hosting")
+  })
+}
 
-  const starterCard = page.locator('[data-slot="card"]').filter({ hasText: "Starter Free · Gratis 14 hari" })
-  await expect(starterCard.getByText("Ditutup untuk agen baru")).toBeVisible()
-  await expect(starterCard.getByRole("link", { name: "Lihat paket berbayar" })).toHaveAttribute("href", "/harga#paket-berbayar")
+test("after cutoff only paid offers are visible on arrival", async ({ page }) => {
+  for (const stamp of ["2027-01-01T00:00:00+07:00", "2027-01-01T00:05:00+07:00"]) {
+    await page.clock.setFixedTime(new Date(stamp))
+    await page.goto("/harga")
+    await expect(page.getByText("Starter Free · Gratis 14 hari")).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Hosting", exact: true })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Pilih Hosting", exact: true })).toHaveAttribute("href", "/dashboard/register?package=Hosting")
+  }
+})
+
+test("without JavaScript Starter Free stays hidden while paid offers stay usable", async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL })
+  try {
+    const page = await ctx.newPage()
+    await page.goto("/harga")
+    await expect(page.getByRole("heading", { name: /Starter Free/ })).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Hosting", exact: true })).toBeVisible()
+    await expect(page.getByRole("link", { name: "Pilih Hosting", exact: true })).toHaveAttribute("href", "/dashboard/register?package=Hosting")
+    await expect(page.getByRole("link", { name: "Pilih Hosting + Kredit AI", exact: true })).toHaveAttribute(
+      "href",
+      `/dashboard/register?package=${encodeURIComponent("Hosting + Kredit AI")}`
+    )
+  } finally {
+    await ctx.close()
+  }
 })

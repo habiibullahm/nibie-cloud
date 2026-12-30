@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { FreeTierCta, StarterFreeStatus } from "@/components/site/free-tier-cta"
+import { FreeTierCta, StarterFreeStatus, TrialOffer } from "@/components/site/free-tier-cta"
 import { FIRST_MONTH_PLANS, PLAN_SPECS, PRICING_INTRO, creditAmountsText, firstMonthLine, formatIdr, formatUsd, visiblePlans, type Plan } from "@/lib/plans"
 import { ctaHref, FREE_TRIAL_DEADLINE, signupOpen } from "@/lib/site"
 import { UseCases } from "./use-cases"
@@ -12,31 +12,33 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   const credits = creditAmountsText(plans)
   const body = (
     <>
-      <Card className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-        <div className="grid gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="type-section">Starter Free · Gratis 14 hari</h3>
-            <StarterFreeStatus />
+      <TrialOffer className="mb-8">
+        <Card className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="type-section">Starter Free · Gratis 14 hari</h3>
+              <StarterFreeStatus />
+            </div>
+            <p className="text-muted-foreground">
+              Tanpa pembayaran, satu kali per akun selama kapasitas server tersedia. Agen harus dibuat paling lambat{" "}
+              {FREE_TRIAL_DEADLINE}. Setelah itu tidak ada pendaftaran uji coba baru.
+            </p>
+            <p className="text-muted-foreground">
+              Uji coba yang sudah dimulai tetap berjalan penuh 14 hari, lalu agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.
+            </p>
           </div>
-          <p className="text-muted-foreground">
-            Tanpa pembayaran, satu kali per akun selama kapasitas server tersedia. Agen harus dibuat paling lambat{" "}
-            {FREE_TRIAL_DEADLINE}. Setelah itu tidak ada pendaftaran uji coba baru.
-          </p>
-          <p className="text-muted-foreground">
-            Uji coba yang sudah dimulai tetap berjalan penuh 14 hari, lalu agen berhenti. Data disimpan 14 hari lagi lalu dihapus permanen jika tidak upgrade.
-          </p>
-        </div>
-        <div className="grid gap-2 md:w-56 md:justify-items-end md:text-right">
-          {open ? (
-            <FreeTierCta availableLabel="Mulai gratis" />
-          ) : (
-            <Button asChild size="lg">
-              <a href={ctaHref("Starter Free")}>Mulai gratis</a>
-            </Button>
-          )}
-        </div>
-      </Card>
-      <div id="paket-berbayar" className="mt-8 grid scroll-mt-6 gap-4">
+          <div className="grid gap-2 md:w-56 md:justify-items-end md:text-right">
+            {open ? (
+              <FreeTierCta availableLabel="Mulai gratis" />
+            ) : (
+              <Button asChild size="lg">
+                <a href={ctaHref("Starter Free")}>Mulai gratis</a>
+              </Button>
+            )}
+          </div>
+        </Card>
+      </TrialOffer>
+      <div id="paket-berbayar" className="grid scroll-mt-6 gap-4">
         <div className="grid gap-1">
           <h3 className="type-section">Paket berbayar</h3>
           <p className="text-muted-foreground">

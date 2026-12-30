@@ -28,6 +28,7 @@ test("sold-out picked plan explains unavailability and offers a valid paid alter
 })
 
 test("deploy failure offers availability check, alternative plan, and support link", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:59:50+07:00"))
   await page.goto(`${BASE}/deploy?scenario=deploy-error`)
   await page.getByLabel("Instance name").fill("retry-agent")
   await page.getByRole("button", { name: "Get Started for Free" }).click()
@@ -95,4 +96,106 @@ test("failed agent overview links directly to logs and support ticket without de
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow, `overflow at ${width}px`).toBeLessThanOrEqual(0)
   }
+})
+
+test("closed trial is absent from the new deployment catalog", async ({ page }) => {
+  await page.goto(`${BASE}/deploy?scenario=post-cutoff`)
+  await expect(page.getByText("Free trial registration is closed")).toBeVisible()
+  await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+  await expect(page.locator("aside[aria-labelledby=sum-title]")).toContainText("Hosting")
+})
+
+test("open deploy tab crossing midnight hides Starter Free without auto-selecting a paid plan", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-31T23:59:50+07:00") })
+  await page.goto(`${BASE}/deploy?scenario=new-user`)
+  await page.getByLabel("Instance name").fill("midnight-agent")
+  await expect(page.getByRole("button", { name: "Get Started for Free" })).toBeVisible()
+
+  await page.clock.fastForward(15_000)
+  await expect(page.getByText("Free trial registration is closed")).toBeVisible()
+  await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Choose a plan" })).toBeDisabled()
+  await expect(page.locator("aside[aria-labelledby=sum-title]")).toContainText("Choose an available plan")
+
+  await page.getByRole("radio", { name: /^Hosting\b/ }).first().click()
+  await expect(page.getByRole("button", { name: /Pay Rp\s*10\.000 and deploy/ })).toBeEnabled()
+})
+
+test("resuming a sleeping deploy tab after midnight rechecks availability without auto-selecting paid", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-31T23:59:50+07:00") })
+  await page.goto(`${BASE}/deploy?scenario=new-user`)
+  await expect(page.getByRole("button", { name: "Get Started for Free" })).toBeVisible()
+
+  await page.clock.setSystemTime(new Date("2027-01-01T00:00:05+07:00"))
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect(page.getByText("Free trial registration is closed")).toBeVisible()
+  await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Choose a plan" })).toBeDisabled()
+})
+
+test("previously used trial stays visible before cutoff and leaves the catalog at/after cutoff", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:59:00+07:00"))
+  await page.goto(`${BASE}/deploy?scenario=trial-used`)
+  await expect(page.getByText("Starter Free", { exact: true })).toBeVisible()
+  await expect(page.getByText("Trial already used")).toBeVisible()
+
+  for (const stamp of ["2027-01-01T00:00:00+07:00", "2027-01-01T00:05:00+07:00"]) {
+    await page.clock.setFixedTime(new Date(stamp))
+    await page.goto(`${BASE}/deploy?scenario=trial-used`)
+    await expect(page.getByText("Free trial registration is closed")).toBeVisible()
+    await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: /Pay Rp\s*10\.000 and deploy/ })).toBeEnabled()
+  }
+})
+
+test("post-cutoff Starter Free query does not auto-select a paid plan", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-01T00:05:00+07:00"))
+  await page.goto(`${BASE}/deploy?scenario=new-user&package=${encodeURIComponent("Starter Free")}`)
+  await expect(page.getByText("Free trial registration is closed")).toBeVisible()
+  await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Choose a plan" })).toBeDisabled()
+})
+
+test("active trial, expired trial, and paid customer paths stay intact after cutoff", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-01T00:05:00+07:00"))
+
+  await page.goto(`${BASE}/deploy?scenario=trial-active`)
+  await expect(page.getByText("You already have an agent")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Upgrade this agent" })).toHaveAttribute("href", `/dashboard/instances/${INST}/billing`)
+  await page.goto(`${BASE}/instances/${INST}/billing?scenario=trial-active`)
+  await expect(page.getByRole("heading", { name: "Upgrade to a paid plan" })).toBeVisible()
+  await expect(page.getByText("Hosting + Kredit AI").first()).toBeVisible()
+
+  await page.goto(`${BASE}/instances/${INST}/billing?scenario=trial-ended`)
+  await expect(page.getByText(/Choose an available paid plan to restart/)).toBeVisible()
+  await expect(page.getByText("Hosting", { exact: true }).first()).toBeVisible()
+
+  await page.goto(`${BASE}/instances/${INST}/billing?scenario=paid-active`)
+  await expect(page.getByRole("heading", { name: "Change plan" })).toBeVisible()
+  await expect(page.locator("section[aria-labelledby=change-plan-title]").getByText("Starter Free")).toHaveCount(0)
+})
+
+test("all paid plans sold out shows fallback before cutoff and support exit after cutoff", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:59:00+07:00"))
+  await page.goto(`${BASE}/deploy?scenario=all-paid-sold-out`)
+  await expect(page.getByRole("button", { name: "Get Started for Free" })).toBeEnabled()
+
+  await page.clock.setFixedTime(new Date("2027-01-01T00:05:00+07:00"))
+  await page.goto(`${BASE}/deploy?scenario=all-paid-sold-out`)
+  await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("No plan is open for your account")).toBeVisible()
+  await expect(page.getByText("Sold out right now").first()).toBeVisible()
+  await expect(page.getByRole("link", { name: "Contact support" })).toHaveAttribute("href", "/dashboard/support/tickets/new")
+  await expect(page.getByRole("button", { name: "Choose a plan" })).toBeDisabled()
+})
+
+test("register page switches Starter Free notice after cutoff", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-31T23:59:00+07:00"))
+  await page.goto(`${BASE}/register`)
+  await expect(page.getByText(/14-day Starter Free trial/)).toBeVisible()
+
+  await page.clock.setFixedTime(new Date("2027-01-01T00:00:00+07:00"))
+  await page.goto(`${BASE}/register`)
+  await expect(page.getByText(/14-day Starter Free trial/)).toHaveCount(0)
+  await expect(page.getByText("Creating an account is free. Choose a paid plan after signing up to deploy an agent.")).toBeVisible()
 })

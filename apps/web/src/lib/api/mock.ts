@@ -1,4 +1,5 @@
 import { visiblePlans } from "@/lib/plan-visibility"
+import { freeTrialClosed } from "@/lib/trial-cutoff"
 import { ApiError, type BillingApi, type HermesApi, type InstancesApi, type MobileAccess, type MobileVerification, type PreviewApi } from "./client"
 import { MODEL_FORMAT, TELEGRAM_TOKEN_FORMAT, TELEGRAM_USER_ID_FORMAT } from "./providers"
 import { createMockTicketsApi } from "./tickets"
@@ -145,7 +146,9 @@ const delay = (ms = 120) => new Promise<void>((r) => setTimeout(r, ms))
 export const MOCK_SCENARIOS = [
   "new-user",
   "post-cutoff",
+  "trial-used",
   "sold-out-hosting",
+  "all-paid-sold-out",
   "trial-active",
   "trial-expiring",
   "trial-ended",
@@ -175,9 +178,11 @@ export const SCENARIO_PAYMENT_IDS = {
   paid: "nc-00000000000000000000000000000003",
 } as const
 
-function buildScenarioPlans(scenario: MockScenario): Plan[] {
-  const closed = scenario === "post-cutoff" || scenario === "sold-out-hosting"
-  const soldOutHosting = scenario === "sold-out-hosting"
+function buildScenarioPlans(scenario: MockScenario, now = Date.now()): Plan[] {
+  const closed = scenario === "post-cutoff" || scenario === "sold-out-hosting" || (scenario !== "deploy-error" && freeTrialClosed(now))
+  const trialUsed = scenario === "trial-used"
+  const soldOutHosting = scenario === "sold-out-hosting" || scenario === "all-paid-sold-out"
+  const allPaidSoldOut = scenario === "all-paid-sold-out"
   return [
     {
       id: SCENARIO_PLAN_IDS.free,
@@ -192,8 +197,8 @@ function buildScenarioPlans(scenario: MockScenario): Plan[] {
       monthlyPriceIdr: null,
       firstMonthPriceIdr: null,
       includedCreditUsd: null,
-      availability: closed ? "trial_closed" : "available",
-      available: !closed,
+      availability: trialUsed ? "trial_used" : closed ? "trial_closed" : "available",
+      available: !trialUsed && !closed,
     },
     {
       id: SCENARIO_PLAN_IDS.hosting,
@@ -224,8 +229,8 @@ function buildScenarioPlans(scenario: MockScenario): Plan[] {
       monthlyPriceIdr: 50_000,
       firstMonthPriceIdr: null,
       includedCreditUsd: 1.5,
-      availability: "available",
-      available: true,
+      availability: allPaidSoldOut ? "sold_out" : "available",
+      available: !allPaidSoldOut,
     },
     {
       id: SCENARIO_PLAN_IDS.pro,
@@ -240,8 +245,8 @@ function buildScenarioPlans(scenario: MockScenario): Plan[] {
       monthlyPriceIdr: 49_000,
       firstMonthPriceIdr: null,
       includedCreditUsd: null,
-      availability: "available",
-      available: true,
+      availability: allPaidSoldOut ? "sold_out" : "available",
+      available: !allPaidSoldOut,
     },
     {
       id: SCENARIO_PLAN_IDS.proKredit,
@@ -256,8 +261,8 @@ function buildScenarioPlans(scenario: MockScenario): Plan[] {
       monthlyPriceIdr: 79_000,
       firstMonthPriceIdr: null,
       includedCreditUsd: 2,
-      availability: "available",
-      available: true,
+      availability: allPaidSoldOut ? "sold_out" : "available",
+      available: !allPaidSoldOut,
     },
   ]
 }
@@ -499,15 +504,20 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     },
     async create(input, idempotencyKey) {
       await wait()
-      if (scenario === "deploy-error") {
-        throw new ApiError(409, "free_trial_closed", "New free trials are closed.")
-      }
       const name = input.name.trim()
       if (name.length < 1 || name.length > 63 || /\p{Cc}/u.test(name)) {
         throw new ApiError(400, "validation_error", "Name must be 1–63 characters without control characters")
       }
       const plan = plans.find((p) => p.id === input.planId)
       if (!plan) throw new ApiError(400, "validation_error", "Unknown plan")
+      if (scenario && plan.monthlyPriceIdr === null) {
+        if (scenario === "deploy-error" || scenario === "post-cutoff" || freeTrialClosed(Date.now())) {
+          throw new ApiError(409, "free_trial_closed", "New free trials are closed.")
+        }
+        if (scenario === "trial-used") {
+          throw new ApiError(409, "free_trial_used", "This account has already used its free trial.")
+        }
+      }
       const existing = [...rows.values()].find((r) => r.idempotencyKey === idempotencyKey)
       if (existing) return snapshot(existing)
       const id = uuid()
@@ -564,6 +574,10 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     async start(id) {
       await wait()
       const row = find(id)
+      const hasPaidSub = [...subs.values()].some((s) => s.instanceId === id && s.status === "ACTIVE")
+      if (scenario && row.instance.trialEndsAt && Date.parse(row.instance.trialEndsAt) <= Date.now() && !hasPaidSub) {
+        throw new ApiError(409, "free_trial_ended", "Your free trial has ended.")
+      }
       if (row.instance.status === "ACTIVE" || row.instance.status === "DEGRADED") return snapshot(row)
       if (row.instance.status !== "STOPPED") throw conflict(row, "start")
       transition(row, "STARTING", "start_requested", "Start requested")
@@ -583,6 +597,10 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     async restart(id) {
       await wait()
       const row = find(id)
+      const hasPaidSub = [...subs.values()].some((s) => s.instanceId === id && s.status === "ACTIVE")
+      if (scenario && row.instance.trialEndsAt && Date.parse(row.instance.trialEndsAt) <= Date.now() && !hasPaidSub) {
+        throw new ApiError(409, "free_trial_ended", "Your free trial has ended.")
+      }
       const s = row.instance.status
       if (s !== "ACTIVE" && s !== "DEGRADED" && s !== "STOPPED") throw conflict(row, "restart")
       transition(row, "STARTING", "restart_requested", "Restart requested")
@@ -609,11 +627,12 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     },
     async plans(instanceId) {
       await wait()
+      const currentPlans = opts.plans ? plans : scenario ? visiblePlans(buildScenarioPlans(scenario, Date.now())) : plans
       const hasLiveInstance = [...rows.values()].some((r) => r.instance.status !== "DELETING" && r.instance.status !== "DELETED")
       if (scenario && !instanceId && hasLiveInstance && (scenario === "trial-active" || scenario === "trial-expiring" || scenario === "trial-ended" || scenario === "trial-pending-upgrade" || scenario === "trial-failed-upgrade" || scenario === "paid-active")) {
-        return plans.map((p) => ({ ...p, available: false, availability: "account_limit" as const }))
+        return currentPlans.map((p) => ({ ...p, available: false, availability: "account_limit" as const }))
       }
-      return plans
+      return currentPlans
     },
     async regions() {
       await wait()

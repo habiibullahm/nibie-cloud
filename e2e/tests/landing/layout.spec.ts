@@ -77,7 +77,7 @@ test("closing CTA aligns horizontally on desktop and stacks cleanly on mobile", 
   await page.goto("/")
   const section = page.getByRole("region", { name: "Siap menjalankan AI agent-mu?" })
   const heading = section.getByRole("heading", { level: 2 })
-  const primary = section.getByRole("link", { name: "Buat AI Agent" })
+  const primary = section.getByRole("link", { name: /^(Buat AI Agent|Lihat paket berbayar)$/ })
   const secondary = section.getByRole("link", { name: "Hubungi kami" })
 
   await page.setViewportSize({ width: 1440, height: 900 })

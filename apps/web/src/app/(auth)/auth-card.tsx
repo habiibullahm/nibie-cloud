@@ -24,6 +24,7 @@ import {
 import { useT } from "@/lib/i18n"
 import { visiblePackages } from "@/lib/plan-visibility"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
+import { useTrialClosed } from "@/lib/trial-cutoff"
 
 type Step = { kind: "form" } | { kind: "code"; email: string }
 
@@ -37,6 +38,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter()
   const t = useT()
   const register = mode === "register"
+  const trialClosed = useTrialClosed()
   const [choice, setChoice] = useState("")
   useEffect(() => {
     const value = new URLSearchParams(location.search).get("package") ?? ""
@@ -245,7 +247,13 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <Card>
       <CardHeader>
         <h1 className="type-h1">{register ? t("Create account") : t("Sign in")}</h1>
-        <CardDescription>{register ? t("Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.") : t("Welcome back.")}</CardDescription>
+        <CardDescription>
+          {register
+            ? trialClosed
+              ? t("Creating an account is free. Choose a paid plan after signing up to deploy an agent.")
+              : t("Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.")
+            : t("Welcome back.")}
+        </CardDescription>
         {choice && <p>{t("Your choice · {plan}. Check the price and availability after you sign in.", { plan: choice })}</p>}
       </CardHeader>
       <form onSubmit={submit}>

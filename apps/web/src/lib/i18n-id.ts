@@ -869,6 +869,7 @@ export const ID: Record<string, string> = {
   "Sign in": "Masuk",
   "Welcome back.": "Selamat datang kembali.",
   "Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.": "Akun gratis dibuat. Uji coba Starter Free 14 hari bisa dimulai sampai 31 Desember 2026 pukul 23.59 WIB, bila kapasitas server tersedia. Setelah itu, pilih paket berbayar.",
+  "Creating an account is free. Choose a paid plan after signing up to deploy an agent.": "Akun gratis dibuat. Pilih paket berbayar setelah mendaftar untuk membuat agen.",
   "Your choice · {plan}. Check the price and availability after you sign in.": "Pilihanmu · {plan}. Periksa harga dan ketersediaan setelah masuk.",
   "I agree to the": "Saya menyetujui",
   "Terms of Service": "Syarat Layanan",
