@@ -19,11 +19,21 @@ test("Hosting card contains its first-month promo and every card separates hosti
   }
 })
 
-test("Starter Free card displays its closed badge after the cutoff deadline", async ({ page }) => {
+test("Starter Free leaves the catalog at midnight WIB, including on an open page", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-31T23:58:00+07:00") })
+  await page.goto("/harga")
+  const starter = page.getByRole("heading", { name: "Starter Free · Gratis 14 hari" })
+  await expect(starter).toBeVisible()
+  await page.clock.pauseAt(new Date("2026-12-31T23:59:59+07:00"))
+  await expect(starter).toBeVisible()
+  await page.clock.runFor(1000)
+  await expect(page.getByText("Starter Free · Gratis 14 hari")).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: "Hosting", exact: true })).toBeVisible()
+})
+
+test("after cutoff only paid offers are visible on arrival", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2027-01-01T00:05:00+07:00"))
   await page.goto("/harga")
-
-  const starterCard = page.locator('[data-slot="card"]').filter({ hasText: "Starter Free · Gratis 14 hari" })
-  await expect(starterCard.getByText("Ditutup untuk agen baru")).toBeVisible()
-  await expect(starterCard.getByRole("link", { name: "Lihat paket berbayar" })).toHaveAttribute("href", "/harga#paket-berbayar")
+  await expect(page.getByText("Starter Free · Gratis 14 hari")).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: "Hosting", exact: true })).toBeVisible()
 })

@@ -96,3 +96,10 @@ test("failed agent overview links directly to logs and support ticket without de
     expect(overflow, `overflow at ${width}px`).toBeLessThanOrEqual(0)
   }
 })
+
+test("closed trial is absent from the new deployment catalog", async ({ page }) => {
+  await page.goto(`${BASE}/deploy?scenario=post-cutoff`)
+  await expect(page.getByText("Free trial registration is closed")).toBeVisible()
+  await expect(page.getByText("Starter Free", { exact: true })).toHaveCount(0)
+  await expect(page.locator("aside[aria-labelledby=sum-title]")).toContainText("Hosting")
+})

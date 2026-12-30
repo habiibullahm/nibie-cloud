@@ -66,9 +66,10 @@ export function DeployForm() {
   const region = placeable.find((r) => r.id === (regionId || placeable[0]?.id))
   const regionReady = !showRegion || region !== undefined
   // Pro plans are hidden while HIDE_PRO_PLANS is on (the backend already omits them; this also covers mock previews).
-  const availablePlans = useMemo(() => visiblePlans(plans.data ?? []), [plans.data])
+  const catalog = useMemo(() => visiblePlans(plans.data ?? []), [plans.data])
+  const availablePlans = catalog.filter((p) => p.availability !== "trial_closed")
   const openPlans = availablePlans.filter((p) => p.available)
-  const freePlan = availablePlans.find((p) => p.monthlyPriceIdr === null)
+  const freePlan = catalog.find((p) => p.monthlyPriceIdr === null)
   const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
   const freeClosed = freePlan?.availability === "trial_closed"
   const [expanded, setExpanded] = useState(false)

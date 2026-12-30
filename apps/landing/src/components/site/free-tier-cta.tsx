@@ -15,8 +15,14 @@ import {
   trialLabel,
 } from "@/lib/site"
 import { useBetaSlots } from "@/lib/use-beta-slots"
-import { useTrialClosed } from "@/lib/use-trial-closed"
+import { useTrialClosed, useTrialClosure } from "@/lib/use-trial-closed"
 import { waitlistUrl } from "@/lib/waitlist"
+
+export function TrialOffer({ children }: { children: React.ReactNode }) {
+  const closed = useTrialClosure()
+  if (closed) return null
+  return <div hidden={closed === null}>{children}</div>
+}
 
 /** Clear status indicator for the Starter Free card once client clock or live slots resolve. */
 export function StarterFreeStatus() {
