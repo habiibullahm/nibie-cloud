@@ -1,5 +1,14 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Cinematic home and English copy (#225)
+
+- Updated `/` and added `/en` with localized navigation, metadata, a shared dashboard demo and a three-step walkthrough. The English plan summary uses the public catalog and links to Indonesian plan selection. Other routes remain Indonesian.
+- Both homepages use compact setup rows, Updraft contours and theme-aware blue gradients. The landing footer places the labeled theme switch below the Cloud description through the local Nibie UI patch.
+- Reused the Updraft curves beside the feature headline and behind the closing actions. Setup now pairs a labeled example conversation with scroll-drawn lines between numbered steps. Text stays readable at intermediate positions. Reviewed 202 scroll frames, including reduced motion and blocked image requests. A post-change mobile Lighthouse spot check with Brotli scored 99 on each route (CLS 0).
+- Both homepages display hero copy immediately and schedule GSAP, ScrollTrigger and Lenis during idle time only with motion enabled. Wheel and touch input use native scrolling. Same-page links use a 550ms transition. Static HTML preserves the content. The native menus pause scrolling and the site respects changes to reduced motion.
+- Local mobile Lighthouse medians with Brotli (three runs per language) reached 99 for both pages. English LCP fell from 3.22s to 1.05s. Indonesian LCP stayed at 1.05s on the announcement. Six desktop wheel sessions measured a median 17.5ms from final input to final position change, down from 984ms. These are lab results.
+- Verified locally with landing typecheck, lint, 101 unit tests, static build and CSP generation (10 pages), design lint and export, E2E typecheck and 46 landing Playwright tests. Chrome checks covered both languages at 1440, 768, 448, 390 and 320px. No release or live verification yet.
+
 ## 2026-12-30 · Landing link previews (#219)
 
 - Refreshed the 1200×630 social card and its alt text. The homepage has dedicated Indonesian Open Graph and Twitter copy. Public landing pages share a versioned image URL and retain their canonical URLs.
