@@ -11,7 +11,7 @@ export function Section({
 }: {
   id?: string
   label: string
-  title: string
+  title: React.ReactNode
   intro?: string
   children: React.ReactNode
   className?: string

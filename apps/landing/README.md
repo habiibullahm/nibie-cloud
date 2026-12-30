@@ -1,7 +1,7 @@
 # @hermes-cloud/landing
 
 Public landing page for **https://cloud.nibie.app** (the root). Product name: Nibie Cloud, published by
-Nibie (`nibie.app`). Content is in Indonesian. It also carries the pages a payment-provider merchant review asks
+Nibie (`nibie.app`). The homepage is available in Indonesian and English. Other routes use Indonesian. It also carries the pages a payment-provider merchant review asks
 for: prices in rupiah, contact, Terms of Service, refund policy and privacy policy.
 
 Standalone package, like `apps/web` and `apps/docs` (own `package.json`, own lockfile, no pnpm workspace).
@@ -10,6 +10,7 @@ Read the root `DESIGN.md` before any UI change. shadcn/ui is the only component 
 | Route | Page |
 | --- | --- |
 | `/` | Hero, features, how it works, prices, FAQ |
+| `/en` | English homepage with plan summaries and links to Indonesian plan selection |
 | `/harga` | Prices |
 | `/kontak` | Contact |
 | `/syarat-layanan`, `/kebijakan-refund`, `/kebijakan-privasi` | Legal (drafts: the owner reads them before publishing) |

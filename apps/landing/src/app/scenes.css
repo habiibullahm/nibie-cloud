@@ -1,0 +1,99 @@
+@import "lenis/dist/lenis.css";
+
+html:has(.home-hero), html.lenis { scroll-behavior: auto; }
+.home-hero ~ section { padding-block: 2rem; }
+/* Keep the light behind the hero actions and dashboard in both palettes. */
+.home-hero, .finale {
+  --cloud-light: color-mix(in srgb, var(--hc-identity-cloud) 16%, transparent);
+  --cloud-haze: color-mix(in srgb, var(--hc-identity-cloud) 7%, transparent);
+}
+:root[data-theme="dark"] :is(.home-hero, .finale) {
+  --cloud-light: color-mix(in srgb, var(--hc-identity-cloud) 32%, transparent);
+  --cloud-haze: color-mix(in srgb, var(--hc-identity-cloud) 13%, transparent);
+}
+.lead-copy {
+  --muted-foreground: color-mix(in srgb, var(--hc-primary) 65%, var(--hc-secondary));
+}
+@media (max-width: 768px) {
+  .home-hero .hero-contours { opacity: .5; }
+}
+.cloud-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 76% 50% at 50% 56%, var(--cloud-light), var(--cloud-haze) 43%, transparent 80%),
+    radial-gradient(ellipse 46% 30% at 50% 49%, var(--cloud-haze), transparent 74%);
+}
+.finale {
+  background-image: radial-gradient(ellipse 74% 72% at 72% 108%, var(--cloud-light), var(--cloud-haze) 42%, transparent 78%);
+}
+/* Continue the hero contours in the open space alongside the feature heading. */
+.home-hero ~ #fitur { border-top: 0; overflow: clip; }
+#fitur > .cloud-container { position: relative; isolation: isolate; }
+#fitur header { max-width: 32rem; }
+.statement {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 3.5vw, 3rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.updraft-edge {
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  width: 100%;
+  height: 9rem;
+  right: 0;
+  top: 0;
+  mask-image: linear-gradient(to right, transparent, black 35%, black 80%, transparent);
+}
+#fitur .updraft-edge {
+  width: 58%;
+  top: -1rem;
+  right: -8%;
+  background: radial-gradient(ellipse, var(--cloud-haze), transparent 70%);
+}
+.home-hero ~ #fitur, .chapters {
+  --cloud-haze: color-mix(in srgb, var(--hc-identity-cloud) 7%, transparent);
+}
+.chapters {
+  background: radial-gradient(ellipse 54% 62% at 16% 56%, var(--cloud-haze), transparent),
+    linear-gradient(var(--background), var(--card) 38%, var(--card) 70%, var(--background));
+}
+.first-reply { max-width: 26rem; }
+.first-reply .reply { margin-top: -.25rem; }
+.step-line {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  bottom: -.5rem;
+  width: 1px;
+  background: linear-gradient(var(--hc-identity-cloud), var(--border));
+}
+.finale .updraft-edge {
+  top: auto;
+  bottom: 0;
+  height: 100%;
+  mask-image: radial-gradient(ellipse 24% 80% at 58% 66%, black, transparent);
+}
+@media (max-width: 1023px) {
+  #fitur .updraft-edge { height: 5rem; top: -3rem; width: 65%; }
+  .chapters { background: linear-gradient(var(--background), var(--cloud-haze) 32%, var(--background)); }
+  .finale .updraft-edge { height: 4rem; mask-image: linear-gradient(transparent 40%, black); }
+}
+
+.hero-preview-enter {
+  box-shadow: 0 18px 48px -30px color-mix(in srgb, var(--hc-ink) 70%, transparent);
+}
+:root[data-theme="light"] .hero-preview-enter {
+  box-shadow: 0 18px 44px -32px color-mix(in srgb, var(--hc-ink) 22%, transparent);
+}
+
+@media (max-width: 768px) {
+  .home-hero a, .chapters a, .finale a { min-height: 44px; }
+}
+@media (min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+  .chapter-track header { position: sticky; top: calc(var(--header-clearance) + 1rem); }
+}
