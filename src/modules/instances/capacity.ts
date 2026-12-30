@@ -1,4 +1,5 @@
 import type { Plan, Prisma, PrismaClient } from '@prisma/client';
+import { reservedInvites } from './free-beta.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -24,6 +25,28 @@ export async function totalLoad(db: Db, now: Date, planId?: string): Promise<num
     db.subscription.count({ where: { ...plan, status: 'PENDING_PAYMENT', payments: { some: { status: 'PENDING', expiresAt: { gt: now } } } } }),
   ]);
   return instances + unfulfilled + inProgress;
+}
+
+export interface TrialLimits {
+  maxTotalInstances?: number | null;
+  maxActiveFreeTrials?: number;
+  reservedPaidSlots?: number;
+}
+
+/** Stopped but unexpired trials can restart. Paid upgrades and expired trials release their trial slot. */
+export async function freeTrialRoom(db: Db, now: Date, limits: TrialLimits, options: { load?: number; invited?: boolean } = {}): Promise<number> {
+  const [load, active, invites] = await Promise.all([
+    options.load ?? (limits.maxTotalInstances == null ? 0 : totalLoad(db, now)),
+    limits.maxActiveFreeTrials == null ? 0 : db.instance.count({
+      where: { status: { not: 'DELETED' }, trialEndsAt: { gt: now }, plan: { monthlyPriceIdr: null } },
+    }),
+    limits.maxActiveFreeTrials != null || limits.reservedPaidSlots ? reservedInvites(db, now) : 0,
+  ]);
+  const held = Math.max(0, invites - (options.invited ? 1 : 0));
+  return Math.max(0, Math.min(
+    (limits.maxActiveFreeTrials ?? Infinity) - active - held,
+    (limits.maxTotalInstances ?? Infinity) - load - held - (limits.reservedPaidSlots ?? 0),
+  ));
 }
 
 /** True when the plan's stock applies: a priced plan with a limit. The free plan has no stock counter; scheduler headroom limits it. */

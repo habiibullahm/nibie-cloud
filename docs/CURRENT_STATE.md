@@ -4,6 +4,11 @@
 
 The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch suppresses beta labels and carries the Console menu copy from #211.
 
+## 2026-12-30 · Optional Starter Free admission limits
+
+- Set MAX_ACTIVE_FREE_TRIALS to cap unexpired trials and RESERVED_PAID_SLOTS to withhold slots from MAX_TOTAL_INSTANCES for paid demand. Defaults leave admission unchanged. These are instance counts, not guarantees of CPU, memory or disk.
+- Public and signed-in quotes apply the limits. Creation rechecks inside the capacity lock. Paid checkout and upgrades use their existing checks. No cutoff or live configuration changed.
+
 ## 2026-12-30 · Console menu and landing CSP (#211)
 
 - Updated the landing's existing UI package patch so the Products menu describes Console as an AI implementation partner.

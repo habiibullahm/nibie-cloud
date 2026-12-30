@@ -838,6 +838,7 @@ export function registerAdminRoutes(app: FastifyInstance, deps: { admin: AdminDe
       const body = revokeBody.parse(req.body);
       if (freeTrialClosed(config, new Date())) throw new FreeTrialClosedError();
       const result = await inviteWaitlistEntry({
+        trialLimits: config,
         prisma,
         placement: deps.admin.placement,
         mailer,

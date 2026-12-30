@@ -1,3 +1,4 @@
+import { freeTrialRoom, type TrialLimits } from '../instances/capacity.js';
 import type { PrismaClient, WaitlistEntry, WaitlistStatus } from '@prisma/client';
 import type { Logger } from '../../shared/logger.js';
 import { renderWaitlistInvite } from '../billing/email-templates.js';
@@ -162,6 +163,7 @@ export type ManualInviteOutcome =
   | { kind: 'capacity_unavailable' };
 
 export interface ManualInviteDeps {
+  trialLimits?: TrialLimits;
   prisma: PrismaClient;
   placement?: NodeScheduler;
   mailer: Mailer | null;
@@ -198,6 +200,9 @@ export async function inviteWaitlistEntry(deps: ManualInviteDeps, entryId: strin
     } catch (error) {
       if (error instanceof CapacityFullError) return { kind: 'capacity_full' as const };
       throw error;
+    }
+    if (deps.trialLimits && await freeTrialRoom(tx, now, deps.trialLimits) <= 0) {
+      return { kind: 'capacity_full' as const };
     }
     const expiresAt = new Date(now.getTime() + CLAIM_WINDOW_MS);
     const updated = await tx.waitlistEntry.update({

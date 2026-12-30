@@ -131,6 +131,8 @@ const schema = z.object({
   SECRETS_KEK_PREVIOUS: kekB64,
   SECRETS_KEK_PREVIOUS_VERSION: kekVersion,
   MAX_INSTANCES_PER_TENANT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(1000).default(1)),
+  MAX_ACTIVE_FREE_TRIALS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(100000).optional()),
+  RESERVED_PAID_SLOTS: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(100000).default(0)),
   /** Whole-server cap on live instances plus purchases in progress; new purchases and creations are refused at the cap. Unset: no cap. */
   MAX_TOTAL_INSTANCES: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100000).optional()),
   /** Deprecated: fixed Starter Free slot limit. Accepted for older environments; admission uses scheduler headroom instead. */
@@ -225,6 +227,9 @@ const schema = z.object({
   OPS_TELEGRAM_BOT_TOKEN: z.preprocess(emptyToUndefined, z.string().regex(/^\d{6,}:[A-Za-z0-9_-]{30,}$/).optional()),
   OPS_TELEGRAM_CHAT_ID: z.preprocess(emptyToUndefined, z.string().regex(/^-?\d{1,20}$/).optional()),
 }).superRefine((e, ctx) => {
+  if (e.RESERVED_PAID_SLOTS > (e.MAX_TOTAL_INSTANCES ?? 0)) {
+    ctx.addIssue({ code: 'custom', path: ['RESERVED_PAID_SLOTS'], message: 'Paid reserves require a sufficient MAX_TOTAL_INSTANCES' });
+  }
   const localFlags = (['LOCAL_QA_PASSWORD_ONLY', 'LOCAL_PREVIEW_BILLING', 'LOCAL_PAYMENT_SIMULATOR'] as const).filter(key => e[key] === 'true');
   if (localFlags.length && (
     e.NODE_ENV !== 'development' || e.ADMIN_EMAILS !== 'admin@example.test' ||
@@ -428,6 +433,8 @@ export interface Config {
   /** Lowercased, trimmed. Empty means nobody may use the admin API (fail closed). */
   adminEmails: string[];
   maxInstancesPerTenant: number;
+  maxActiveFreeTrials?: number;
+  reservedPaidSlots?: number;
   /** Null: no whole-server cap. */
   maxTotalInstances: number | null;
   /** Deprecated fixed Starter Free slot setting; kept only for legacy admin/waitlist displays, not admission. */
@@ -525,6 +532,8 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, string | unde
       .map((s) => s.trim().toLowerCase())
       .filter((s) => s.length > 0),
     maxInstancesPerTenant: e.MAX_INSTANCES_PER_TENANT,
+    maxActiveFreeTrials: e.MAX_ACTIVE_FREE_TRIALS,
+    reservedPaidSlots: e.RESERVED_PAID_SLOTS,
     maxTotalInstances: e.MAX_TOTAL_INSTANCES ?? null,
     freeBetaSlots: e.FREE_BETA_SLOTS,
     freeTrialDays: e.FREE_TRIAL_DAYS,

@@ -14,7 +14,7 @@ import type { LogService } from '../modules/integrations/log-service.js';
 import type { Integrations } from '../modules/integrations/types.js';
 import { registerCustomerIntegrationRoutes } from './integration-routes.js';
 import { idempotencyKey } from './operator-routes.js';
-import { stockLeft, totalLoad } from '../modules/instances/capacity.js';
+import { freeTrialRoom, stockLeft, totalLoad } from '../modules/instances/capacity.js';
 import { hasActiveInvite, waitingQueueCount } from '../modules/instances/free-beta.js';
 import { joinWaitlistSignedIn, markWaitlistRegistered, ownWaitlistStatus, WaitlistUnavailableError } from '../modules/waitlist/waitlist.js';
 import { registerBillingRoutes } from './billing-routes.js';
@@ -110,13 +110,15 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
       const scheduler = fleet && new NodeScheduler(() => fleet.placementNodes());
       const accountLimit = !instanceId &&
         await prisma.instance.count({ where: { tenantId, status: { not: 'DELETED' } } }) >= config.maxInstancesPerTenant;
-      const atLimit = !current && config.maxTotalInstances !== null && await totalLoad(prisma, now) >= config.maxTotalInstances;
+      const load = !current && config.maxTotalInstances != null ? await totalLoad(prisma, now) : 0;
       const reservation = current ? await prisma.subscription.findUnique({ where: { instanceId }, select: { id: true } }) : null;
       const invite = !current && await hasActiveInvite(prisma, principal.email, now);
       const queueBlocked = !current && !invite && Boolean(deps.mailer?.enabled) && (await waitingQueueCount(prisma)) > 0;
       const preview = async (paid: boolean, extra: { waitlistEmail?: string } = {}) => {
         if (instanceId && !current) return () => null;
-        if (atLimit) return () => false;
+        if (!current && (paid
+          ? config.maxTotalInstances != null && load >= config.maxTotalInstances
+          : await freeTrialRoom(prisma, now, config, { load, invited: invite }) <= 0)) return () => false;
         if (!scheduler) return () => true;
         try {
           const fits = await scheduler.preview(prisma, now, {
@@ -180,7 +182,7 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
     const freeSlotOpen = async (now: Date): Promise<boolean> => {
       const fleet = deps.customer.fleet;
       if (!fleet || (await waitingQueueCount(prisma)) > 0) return false;
-      if (config.maxTotalInstances !== null && await totalLoad(prisma, now) >= config.maxTotalInstances) return false;
+      if (await freeTrialRoom(prisma, now, config) <= 0) return false;
       try {
         return (await new NodeScheduler(() => fleet.placementNodes()).freeHeadroom(prisma, now, 1)) > 0;
       } catch {
@@ -201,7 +203,6 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         throw new ForbiddenError('Paid plans are created through checkout', 'provisioning_not_enabled');
       }
       const freePlan = plan?.monthlyPriceIdr === null;
-      // Starter Free has no fixed slot counter: scheduler placement and trial eligibility decide admission.
       // Whole-server cap. A replay of a creation that already exists is not a new instance and is never refused.
       // Fleet mode checks this atomically inside `createPlaced` under the placement lock.
       if (config.maxTotalInstances !== null && !deps.customer.fleet) {
@@ -219,6 +220,8 @@ export function registerCustomerRoutes(app: FastifyInstance, deps: { customer: C
         maxInstances: config.maxInstancesPerTenant, activePlanOnly: true,
         ...(model ? { model } : {}),
         ...(config.freeTrialDays > 0 ? { trialDays: config.freeTrialDays, trialClosesAt: config.freeTrialClosesAt } : {}),
+        ...(freePlan ? { trialLimits: { maxActiveFreeTrials: config.maxActiveFreeTrials, reservedPaidSlots: config.reservedPaidSlots,
+          maxTotalInstances: config.maxTotalInstances } } : {}),
         ...(deps.customer.fleet && freePlan ? { waitlistEmail: p.email } : {}),
         ...(deps.customer.fleet && freePlan && deps.mailer?.enabled ? { waitlistQueueFirst: true } : {}),
         ...(deps.customer.fleet && config.maxTotalInstances !== null ? { maxTotalInstances: config.maxTotalInstances } : {}),
