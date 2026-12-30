@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-31 · Landing UI 0.3.3 (#227)
+
+The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch only suppresses beta labels.
+
 ## 2026-12-30 · Cinematic home and English copy (#225)
 
 - Updated `/` and added `/en` with localized navigation, metadata, a shared dashboard demo and a three-step walkthrough. The English plan summary uses the public catalog and links to Indonesian plan selection. Other routes remain Indonesian.
