@@ -189,13 +189,17 @@ test("all paid plans sold out shows fallback before cutoff and support exit afte
   await expect(page.getByRole("button", { name: "Choose a plan" })).toBeDisabled()
 })
 
-test("register page switches Starter Free notice after cutoff", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-31T23:59:00+07:00"))
-  await page.goto(`${BASE}/register`)
-  await expect(page.getByText(/14-day Starter Free trial/)).toBeVisible()
-
-  await page.clock.setFixedTime(new Date("2027-01-01T00:00:00+07:00"))
-  await page.goto(`${BASE}/register`)
-  await expect(page.getByText(/14-day Starter Free trial/)).toHaveCount(0)
-  await expect(page.getByText("Creating an account is free. Choose a paid plan after signing up to deploy an agent.")).toBeVisible()
+test("registration keeps plan notices out of the form before and after cutoff", async ({ page }) => {
+  await page.setViewportSize({ width: 410, height: 600 })
+  for (const time of ["2026-12-31T23:59:00+07:00", "2027-01-01T00:00:00+07:00"]) {
+    await page.clock.setFixedTime(new Date(time))
+    await page.goto(`${BASE}/register`)
+    await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible()
+    await expect(page.locator("main")).not.toContainText(/Starter Free|paid plan/i)
+    await expect(page.getByRole("checkbox", { name: /I agree/ })).toHaveCount(0)
+    const notice = page.locator("form p").filter({ hasText: "By creating an account" })
+    await expect(notice).toBeInViewport({ ratio: 1 })
+    await expect(notice.getByRole("link")).toHaveText(["Terms of Service", "Privacy Policy", "Refund Policy"])
+    await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeInViewport({ ratio: 1 })
+  }
 })
