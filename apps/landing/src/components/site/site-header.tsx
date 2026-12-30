@@ -2,7 +2,8 @@
 
 import { SiteSearch } from "./site-search";
 import { useEffect } from "react"
-import { SiteHeader as NibieHeader } from "@nibie/ui"
+import { CHROME_COPY, SiteHeader as NibieHeader } from "@nibie/ui"
+import { HeaderTheme } from "@hermes-cloud/ui/theme-switch"
 import { Button } from "@/components/ui/button"
 import { EN_NAV_LINKS, NAV_LINKS, SITE } from "@/lib/site"
 
@@ -34,6 +35,19 @@ export function SiteHeader({ en = false }: { en?: boolean } = {}) {
     }
   }, [])
 
+  const locale = en ? "en" : "id"
+  const alternate = locale === "id" ? "en" : "id"
+  const copy = CHROME_COPY[locale]
+  const language = (
+    <a
+      href={en ? "/" : "/en"}
+      hrefLang={alternate}
+      aria-label={`${copy.language}: ${alternate.toUpperCase()}`}
+      className="inline-flex size-11 items-center justify-center rounded-lg border border-line-strong text-sm font-semibold text-ink hover:bg-sand"
+    >
+      {locale.toUpperCase()}
+    </a>
+  )
   const links = [...(en ? EN_NAV_LINKS : NAV_LINKS).map((l) => ({ label: l.label, href: l.href })), { label: en ? "Docs" : "Dokumentasi", href: SITE.docsUrl }]
   return (
     <NibieHeader
@@ -50,21 +64,27 @@ export function SiteHeader({ en = false }: { en?: boolean } = {}) {
       navLabel={en ? "Main" : "Utama"}
       // /docs is a separate app; every link is a plain anchor in the shared header.
       nav={links}
-      languages={[
-        { locale: "id", code: "ID", href: "/" },
-        { locale: "en", code: "EN", href: "/en" },
-      ]}
       actions={
         <>
+          <div className="hidden items-center gap-2 lg:flex">
+            {language}
+            <HeaderTheme lang={locale} compact />
+          </div>
           <Button asChild variant="secondary" className="hidden sm:inline-flex">
             <a href={SITE.signInUrl}>{en ? "Sign in" : "Masuk"}</a>
           </Button>
         </>
       }
       menuExtra={
-        <Button asChild variant="secondary" className="w-full sm:hidden">
-          <a href={SITE.signInUrl}>{en ? "Sign in" : "Masuk"}</a>
-        </Button>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+            {language}
+            <HeaderTheme lang={locale} />
+          </div>
+          <Button asChild variant="secondary" className="w-full sm:hidden">
+            <a href={SITE.signInUrl}>{en ? "Sign in" : "Masuk"}</a>
+          </Button>
+        </>
       }
     />
   )

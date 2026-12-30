@@ -8,7 +8,7 @@ test("English home has localized navigation, prices and accessible content", asy
   await expect(page.locator("h1")).toContainText("Your personal AI.")
   await expect(page.locator("#pricing")).toContainText("Rp 25.000")
   await expect(page.locator("#how li")).toHaveCount(3)
-  await expect(page.getByRole("banner").getByRole("link", { name: "ID", exact: true })).toHaveAttribute("href", "/")
+  await expect(page.getByRole("banner").getByRole("link", { name: /: ID$/ })).toHaveAttribute("href", "/")
   await expectNoSeriousViolations(page)
 })
 
@@ -57,20 +57,19 @@ test("direct fragment links land below the header after hydration", async ({ pag
   }
 })
 
-test("footer exposes a labeled light theme on both homes", async ({ page }) => {
+test("the phone menu exposes a labeled light theme on both homes", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" })
   await page.goto("/")
-  const footer = page.getByRole("contentinfo")
-  const light = footer.locator('.col-span-2 [data-mode="light"]')
-  await expect(light).toHaveText("Terang")
-  await light.click()
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
   const header = page.getByRole("banner")
-  await header.locator('[popovertarget="nibie-menu"]').click()
-  await header.getByRole("link", { name: "EN", exact: true }).click()
-  await expect(light).toHaveText("Light")
-  await expect(light).toHaveAttribute("aria-pressed", "true")
+  const menu = header.locator('[popovertarget="nibie-menu"]')
+  await menu.click()
+  await header.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Terang" }).click()
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+  await header.getByRole("link", { name: /: EN$/ }).click()
+  await expect(page).toHaveURL(/\/en$/)
+  await menu.click()
+  await expect(header.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 })

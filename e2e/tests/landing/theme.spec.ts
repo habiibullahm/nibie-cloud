@@ -7,11 +7,15 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.emulateMedia({ colorScheme: "light" })
     await page.goto("/")
     const html = page.locator("html")
-    const footer = page.getByRole("contentinfo")
+    const header = page.getByRole("banner")
     await expect(html).toHaveAttribute("data-theme", "light")
     const hero = page.getByRole("region", { name: "Asisten AI pribadi. Selalu aktif." })
     for (const theme of ["light", "dark"]) {
-      if (theme === "dark") await footer.getByRole("button", { name: "Gelap", exact: true }).click()
+      if (theme === "dark") {
+        if (width < 1024) await header.locator('[popovertarget="nibie-menu"]').click()
+        await header.getByRole("button", { name: "Gelap", exact: true }).click()
+        if (width < 1024) await page.keyboard.press("Escape")
+      }
       await expect(html).toHaveAttribute("data-theme", theme)
       await page.evaluate(async () => {
         await document.fonts.ready
@@ -29,7 +33,9 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     if (width === 768) await expectNoSeriousViolations(page)
-    await footer.getByRole("button", { name: "Sistem", exact: true }).click()
+    // Without a saved choice the page follows the system.
+    await page.evaluate(() => localStorage.removeItem("nibie.theme"))
+    await page.reload()
     await expect(html).toHaveAttribute("data-theme", "light")
     await page.emulateMedia({ colorScheme: "dark" })
     await expect(html).toHaveAttribute("data-theme", "dark")

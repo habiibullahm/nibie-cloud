@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-31 · Landing UI 0.3.4 (#227)
+
+The theme switch moved from the footer to the landing header and phone menu. The footer ends in the shared row: copyright, terms, privacy and the Nibie mark, with the Rupiah note above it. The refund policy link is in the support column. The compatibility patch is unchanged except for its version.
+
 ## 2026-12-31 · Compact sign-in and registration (#230)
 
 Below 860px, sign-in and registration share one wrapping header for the brand, language and theme controls. The mobile tagline is omitted. Registration omits the trial and paid-plan subtitle and the repeated checkbox instruction. Registration follows NibieRouter with a linked terms, privacy and refund notice below the submit button. Google and email signup no longer require a checkbox. Both forms fit at 410 × 600 in English and Indonesian with the local Turnstile test widget. Longer forms can still scroll.

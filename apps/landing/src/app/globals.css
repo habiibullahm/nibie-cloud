@@ -146,6 +146,17 @@ header[data-product="cloud"] > div:first-child {
   @apply gap-3 px-0 lg:gap-6;
 }
 
+/* Keep the localized navigation on one line beside the two header controls. */
+@media (64rem <= width < 72rem) {
+  header[data-product="cloud"] > div:first-child nav {
+    gap: 0.75rem;
+    white-space: nowrap;
+  }
+  header[data-product="cloud"] button[aria-controls="nibie-search"] > span {
+    width: 9rem;
+  }
+}
+
 header[data-product="cloud"] :is(.nibie-panel, .nibie-sheet) {
   @apply rounded-md border border-border bg-card;
   top: var(--header-clearance);
