@@ -18,17 +18,15 @@ import { useBetaSlots } from "@/lib/use-beta-slots"
 import { useTrialClosed, useTrialClosure } from "@/lib/use-trial-closed"
 import { waitlistUrl } from "@/lib/waitlist"
 
-export function TrialOffer({ children }: { children: React.ReactNode }) {
+export function TrialOffer({ children, className }: { children: React.ReactNode; className?: string }) {
   const closed = useTrialClosure()
   if (closed) return null
-  return <div hidden={closed === null}>{children}</div>
+  return <div hidden={closed === null} className={closed === null ? undefined : className}>{children}</div>
 }
 
-/** Clear status indicator for the Starter Free card once client clock or live slots resolve. */
+/** Clear status indicator for the Starter Free card once live slots resolve. */
 export function StarterFreeStatus() {
   const slots = useBetaSlots()
-  const closed = useTrialClosed()
-  if (closed) return <Badge variant="outline">Ditutup untuk agen baru</Badge>
   if (!slots) return null
   if (isFreeTierFull(slots)) return <Badge variant="outline">Slot penuh</Badge>
   return <Badge variant="outline">Sisa {slots.remaining} slot</Badge>

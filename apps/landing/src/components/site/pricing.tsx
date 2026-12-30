@@ -12,7 +12,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
   const credits = creditAmountsText(plans)
   const body = (
     <>
-      <TrialOffer>
+      <TrialOffer className="mb-8">
         <Card className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -38,7 +38,7 @@ export function Pricing({ headingLevel = "section" }: { headingLevel?: "section"
           </div>
         </Card>
       </TrialOffer>
-      <div id="paket-berbayar" className="mt-8 grid scroll-mt-6 gap-4">
+      <div id="paket-berbayar" className="grid scroll-mt-6 gap-4">
         <div className="grid gap-1">
           <h3 className="type-section">Paket berbayar</h3>
           <p className="text-muted-foreground">

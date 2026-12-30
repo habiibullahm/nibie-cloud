@@ -15,19 +15,26 @@ export function useTrialClosed(): boolean {
 export function useTrialClosure(): boolean | null {
   const [closed, setClosed] = useState<boolean | null>(null)
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
+    let timer: ReturnType<typeof setTimeout> | undefined
     const check = () => {
       clearTimeout(timer)
       const now = Date.now()
-      const closed = freeTrialClosed(now)
-      setClosed(closed)
-      if (!closed) timer = setTimeout(check, Math.min(MAX_TIMEOUT_MS, FREE_TRIAL_CLOSES_AT - now))
+      const isClosed = freeTrialClosed(now)
+      setClosed(isClosed)
+      if (!isClosed) timer = setTimeout(check, Math.min(MAX_TIMEOUT_MS, FREE_TRIAL_CLOSES_AT - now))
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check()
     }
     timer = setTimeout(check, 0)
     window.addEventListener("pageshow", check)
+    window.addEventListener("focus", check)
+    document.addEventListener("visibilitychange", onVisible)
     return () => {
       clearTimeout(timer)
       window.removeEventListener("pageshow", check)
+      window.removeEventListener("focus", check)
+      document.removeEventListener("visibilitychange", onVisible)
     }
   }, [])
   return closed
