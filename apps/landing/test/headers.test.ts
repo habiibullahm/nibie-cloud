@@ -12,6 +12,15 @@ describe("landing response headers", () => {
     expect(file).toMatch(/^\/\*$/m)
   })
 
+  it("prevents edge script injection on landing pages without overriding asset caching", () => {
+    const rules = file.split("\n").filter((line) => line.startsWith("/") || line.includes("Cache-Control:"))
+    expect(rules).toEqual([
+      "/*",
+      ...["/", "/daftar-tunggu/konfirmasi", "/harga", "/kebijakan-privasi", "/kebijakan-refund", "/kontak", "/syarat-layanan"]
+        .flatMap((path) => [path, "  Cache-Control: public, max-age=0, must-revalidate, no-transform"]),
+    ])
+  })
+
   it("let the page call only itself, the public API and Turnstile", () => {
     expect(directive("connect-src")).toBe("connect-src 'self' https://api.cloud.nibie.app https://challenges.cloudflare.com")
   })

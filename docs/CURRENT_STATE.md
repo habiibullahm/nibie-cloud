@@ -1,5 +1,12 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Console menu and landing CSP (#211)
+
+- Updated the landing's existing UI package patch so the Products menu describes Console as an AI implementation partner.
+- Added `Cache-Control: no-transform` to the seven public HTML routes only. This asks the edge to leave hash-protected HTML intact, including skipping automatic Web Analytics and JavaScript Detections injection. The CSP, Turnstile allowlist and asset caching are unchanged.
+- Before release, check that edge rules tolerate missing JavaScript Detections results on these pages. After release, verify both injected scripts are absent and check the browser console and Turnstile on production.
+- Local checks passed in `apps/landing`: frozen install, typecheck, lint, 103 tests and static build. Wrangler served all seven routes with HTTP 200, the new header and 11 CSP hashes. The updated menu fit at 390 and 1440 px without horizontal overflow.
+
 ## 2026-12-30 · Landing link previews (#219)
 
 - Refreshed the 1200×630 social card and its alt text. The homepage has dedicated Indonesian Open Graph and Twitter copy. Public landing pages share a versioned image URL and retain their canonical URLs.

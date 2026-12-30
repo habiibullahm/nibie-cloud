@@ -11,7 +11,7 @@ overrides:
 
 patchedDependencies:
   '@habiibullahm/ui@0.3.0':
-    hash: ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5
+    hash: c7f24d4abd9235da7b371bef3f5bf3aa788155a45503e3a4084ed9212c504037
     path: patches/@habiibullahm__ui@0.3.0.patch
 
 importers:
@@ -23,7 +23,7 @@ importers:
         version: file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       '@nibie/ui':
         specifier: npm:@habiibullahm/ui@^0.3.0
-        version: '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)'
+        version: '@habiibullahm/ui@0.3.0(patch_hash=c7f24d4abd9235da7b371bef3f5bf3aa788155a45503e3a4084ed9212c504037)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -3714,7 +3714,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)':
+  '@habiibullahm/ui@0.3.0(patch_hash=c7f24d4abd9235da7b371bef3f5bf3aa788155a45503e3a4084ed9212c504037)(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
