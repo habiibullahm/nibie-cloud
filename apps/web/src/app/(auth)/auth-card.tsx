@@ -39,13 +39,14 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const register = mode === "register"
   const [choice, setChoice] = useState("")
   useEffect(() => {
-    if (!register) return
     const value = new URLSearchParams(location.search).get("package") ?? ""
     if (visiblePackages().includes(value)) {
       queueMicrotask(() => setChoice(value))
     }
-  }, [register])
-  const deploy = choice ? `/deploy?package=${encodeURIComponent(choice)}` : "/deploy"
+  }, [])
+  const query = choice ? `?package=${encodeURIComponent(choice)}` : ""
+  const deploy = `/deploy${query}`
+  const destination = register || choice ? deploy : "/instances"
   const live = authConfigured()
   const siteKey = live ? turnstileSiteKey() : null
   const [step, setStep] = useState<Step>({ kind: "form" })
@@ -87,7 +88,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const supabase = getSupabase()
-    if (!supabase) return router.push(register ? deploy : "/instances")
+    if (!supabase) return router.push(destination)
     const form = new FormData(e.currentTarget)
     const email = String(form.get("email") ?? "").trim()
     const password = String(form.get("password") ?? "")
@@ -107,7 +108,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
       return toCode(email, t("This email is not confirmed yet. Enter the code from our email, or send a new one."), false)
     }
     if (e2) return setError(authErrorMessage(e2, "sign-in"))
-    router.push("/instances")
+    router.push(destination)
   }
 
   async function verify(e: React.FormEvent<HTMLFormElement>) {
@@ -304,7 +305,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           </Button>
           <p className="text-center text-muted-foreground">
             {register ? t("Already have an account?") : t("New to Nibie Cloud?")}{" "}
-            <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground underline underline-offset-4">
+            <Link href={`${register ? "/sign-in" : "/register"}${query}`} className="hit-area relative text-foreground underline underline-offset-4">
               {register ? t("Sign in") : t("Create an account")}
             </Link>
           </p>
