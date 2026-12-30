@@ -170,6 +170,13 @@ export const NAV_LINKS = [
   { href: "/#faq", label: "FAQ" },
 ] as const
 
+export const EN_NAV_LINKS = [
+  { href: "/en#fitur", label: "Features" },
+  { href: "/en#how", label: "How it works" },
+  { href: "/en#pricing", label: "Pricing" },
+  { href: "/en#faq", label: "FAQ" },
+] as const
+
 export const LEGAL_LINKS = [
   { href: "/syarat-layanan", label: "Syarat Layanan" },
   { href: "/kebijakan-refund", label: "Kebijakan Refund" },

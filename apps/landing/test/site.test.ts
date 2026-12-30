@@ -265,11 +265,11 @@ describe("product features", () => {
 })
 
 describe("closing cta", () => {
-  it("renders the bordered CTA copy, actions, and destinations without hardcoding free availability", () => {
+  it("renders the full-width CTA copy, actions, and destinations without hardcoding free availability", () => {
     const html = renderToStaticMarkup(createElement(ClosingCta))
     expect(html).toContain("Siap menjalankan AI agent-mu?")
     expect(html).toContain("Fokus pada pekerjaanmu. Kami yang mengurus server Hermes.")
-    expect(html).toContain('data-slot="card"')
+    expect(html).toContain('aria-labelledby="closing-cta-title"')
     expect(html).toContain("Buat AI Agent")
     expect(html).toContain(`href="${SITE.registerUrl}"`)
     expect(html).toContain("Hubungi kami")

@@ -1,9 +1,7 @@
-import { CLOUD_VIEWPORT, THEME_SCRIPT } from "@hermes-cloud/ui/theme"
+import { CLOUD_VIEWPORT } from "@hermes-cloud/ui/theme"
 import type { Metadata, Viewport } from "next"
 import { Bricolage_Grotesque, Onest } from "next/font/google"
-import { SiteHeader } from "@/components/site/site-header"
-import { SiteFooter } from "@/components/site/site-footer"
-import { TrialNotice } from "@/components/site/trial-notice"
+import { SiteDocument } from "./site-document"
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE, SOCIAL_DESCRIPTION, SOCIAL_TITLE } from "@/lib/metadata"
 import { SITE } from "@/lib/site"
 import "./globals.css"
@@ -49,21 +47,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = CLOUD_VIEWPORT
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <html lang="id" suppressHydrationWarning className={`${bricolage.variable} ${onest.variable}`}>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
-      <body>
-        <a
-          href="#konten"
-          className="sr-only rounded-sm bg-elevated px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:ring-2 focus:ring-ring"
-        >
-          Lewati ke konten
-        </a>
-        <SiteHeader />
-        <TrialNotice />
-        <main id="konten">{children}</main>
-        <SiteFooter />
-      </body>
-    </html>
-  )
+  return <SiteDocument className={`${bricolage.variable} ${onest.variable}`}>{children}</SiteDocument>
 }

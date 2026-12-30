@@ -81,20 +81,27 @@ export function HeroContours() {
             ))}
           </g>
           <g className="hero-contour-b">
-            {UPDRAFT_ACCENTS.map(({ d, opacity }) => (
-              <path
-                key={d}
-                d={d}
-                stroke="var(--hc-identity-cloud)"
-                strokeOpacity={opacity}
-                strokeWidth="1.15"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
+            <UpdraftLines />
           </g>
         </g>
       </svg>
     </div>
+  )
+}
+
+function UpdraftLines() {
+  return UPDRAFT_ACCENTS.map(({ d, opacity }) => (
+    <path key={d} d={d} stroke="var(--hc-identity-cloud)" strokeOpacity={opacity}
+      strokeWidth="1.15" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+  ))
+}
+
+/** A crop of the same currents that pass behind the dashboard. */
+export function UpdraftEdge() {
+  return (
+    <svg aria-hidden="true" focusable="false" className="updraft-edge" fill="none"
+      viewBox="0 280 1440 340" preserveAspectRatio="none">
+      <UpdraftLines />
+    </svg>
   )
 }
