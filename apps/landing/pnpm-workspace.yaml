@@ -8,4 +8,4 @@ onlyBuiltDependencies:
   - "@tailwindcss/oxide"
 
 patchedDependencies:
-  '@habiibullahm/ui@0.3.3': patches/@habiibullahm__ui@0.3.3.patch
+  '@habiibullahm/ui@0.3.4': patches/@habiibullahm__ui@0.3.4.patch

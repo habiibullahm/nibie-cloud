@@ -38,8 +38,9 @@ test("robots.txt and sitemap.xml answer 200", async ({ request }) => {
 test("the header and footer link to the legal pages and to sign-in", async ({ page }) => {
   await page.goto("/")
   const footer = page.getByRole("contentinfo")
-  for (const name of ["Syarat Layanan", "Kebijakan Refund", "Kebijakan Privasi", "Kontak"]) {
+  for (const name of ["Ketentuan", "Kebijakan Refund", "Privasi", "Halaman kontak"]) {
     await expect(footer.getByRole("link", { name })).toBeVisible()
   }
+  await expect(footer.getByRole("link", { name: "Nibie", exact: true })).toHaveAttribute("href", "https://nibie.app/id")
   await expect(page.getByRole("banner").getByRole("link", { name: "Masuk" })).toHaveAttribute("href", "/dashboard/sign-in")
 })
