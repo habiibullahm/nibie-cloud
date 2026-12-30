@@ -2,7 +2,7 @@ import { ApiError, type ApiMode, type HermesApi } from "./client"
 import { createCustomerApi } from "./customer"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
 import { createLiveInstancesApi, createUnavailableBillingApi } from "./live"
-import { createMockApi } from "./mock"
+import { createMockApi, isMockScenario, type MockScenario } from "./mock"
 import { createUnavailableTicketsApi } from "./tickets"
 
 export * from "./client"
@@ -10,6 +10,26 @@ export * from "./types"
 export * from "./tickets"
 
 let singleton: HermesApi | null = null
+const SCENARIO_KEY = "nibie.mock.scenario"
+
+function readMockScenario(): MockScenario | undefined {
+  if (typeof window === "undefined") return undefined
+  const param = new URLSearchParams(window.location.search).get("scenario")
+  try {
+    if (param === "reset") {
+      sessionStorage.removeItem(SCENARIO_KEY)
+      return undefined
+    }
+    if (param && isMockScenario(param)) {
+      sessionStorage.setItem(SCENARIO_KEY, param)
+      return param
+    }
+    const stored = sessionStorage.getItem(SCENARIO_KEY)
+    return stored && isMockScenario(stored) ? stored : undefined
+  } catch {
+    return param && isMockScenario(param) ? param : undefined
+  }
+}
 
 export function apiMode(): ApiMode {
   const m = process.env.NEXT_PUBLIC_HERMES_API_MODE
@@ -41,7 +61,8 @@ export function getApi(): HermesApi {
     }
   } else {
     const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null
-    const mock = createMockApi({ empty: params?.has("empty") ?? false })
+    const scenario = readMockScenario()
+    const mock = createMockApi({ empty: params?.has("empty") ?? false, scenario })
     // `?fail` makes every preview endpoint reject, to check the error states (antislop R-27).
     singleton = params?.has("fail") ? { ...mock, preview: failingPreview(mock.preview) } : mock
   }

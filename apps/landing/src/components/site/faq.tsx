@@ -31,7 +31,7 @@ export function Faq() {
     pricingFaq(),
     {
       q: "Bagaimana cara membayar dan kapan instance aktif?",
-      a: "Selama kapasitas tersedia, kami memproses Starter Free tanpa pembayaran setelah kamu membuat agen. Untuk paket berbayar, gunakan saldo atau QRIS. Kami membuat agen setelah pembayaran terverifikasi.",
+      a: `Untuk paket berbayar, gunakan saldo atau QRIS. Kami membuat agen setelah pembayaran terverifikasi. Untuk Starter Free hingga ${FREE_TRIAL_DEADLINE}, agen diproses tanpa pembayaran selama kapasitas tersedia.`,
     },
     {
       q: "Bagaimana kebijakan refund?",

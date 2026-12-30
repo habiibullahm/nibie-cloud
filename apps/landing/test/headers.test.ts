@@ -16,7 +16,7 @@ describe("landing response headers", () => {
     const rules = file.split("\n").filter((line) => line.startsWith("/") || line.includes("Cache-Control:"))
     expect(rules).toEqual([
       "/*",
-      ...["/", "/daftar-tunggu/konfirmasi", "/harga", "/kebijakan-privasi", "/kebijakan-refund", "/kontak", "/syarat-layanan"]
+      ...["/", "/daftar-tunggu/konfirmasi", "/en", "/harga", "/kebijakan-privasi", "/kebijakan-refund", "/kontak", "/syarat-layanan"]
         .flatMap((path) => [path, "  Cache-Control: public, max-age=0, must-revalidate, no-transform"]),
     ])
   })

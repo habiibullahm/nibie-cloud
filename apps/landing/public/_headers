@@ -17,6 +17,8 @@
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /daftar-tunggu/konfirmasi
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/en
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 /harga
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /kebijakan-privasi

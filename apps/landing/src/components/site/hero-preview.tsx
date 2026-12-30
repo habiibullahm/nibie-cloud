@@ -6,18 +6,18 @@ import { Card } from "@/components/ui/card"
 import { demoAgents } from "./hero-demo"
 
 const navigation = [
-  { icon: LayoutDashboard, label: "Ringkasan" },
-  { icon: Bot, label: "Agen saya", current: true },
-  { icon: Wallet, label: "Tagihan dan saldo" },
-  { icon: Settings, label: "Pengaturan" },
+  { icon: LayoutDashboard, label: "Ringkasan", english: "Overview" },
+  { icon: Bot, label: "Agen saya", english: "My agents", current: true },
+  { icon: Wallet, label: "Tagihan dan saldo", english: "Billing and balance" },
+  { icon: Settings, label: "Pengaturan", english: "Settings" },
 ]
 
-export function HeroPreview() {
+export function HeroPreview({ en = false }: { en?: boolean } = {}) {
   return (
     <Card
       role="img"
-      aria-label="Demo dasbor Nibie Cloud. Agen saya menampilkan dua agen aktif dan satu agen berhenti."
-      className="hero-preview-enter pointer-events-none mx-auto mt-6 max-w-248 gap-0 py-0 select-none"
+      aria-label={en ? "Dashboard demo with two active agents and one stopped agent." : "Demo dasbor Nibie Cloud. Agen saya menampilkan dua agen aktif dan satu agen berhenti."}
+      className="hero-preview-enter pointer-events-none mx-auto mt-4 max-w-248 gap-0 py-0 select-none"
     >
       <div aria-hidden="true">
       <div className="flex h-12 items-center gap-2 border-b px-4">
@@ -28,21 +28,21 @@ export function HeroPreview() {
       </div>
       <div className="flex">
         <div className="hidden w-52 shrink-0 space-y-1 border-r p-3 text-muted-foreground lg:block">
-          {navigation.map(({ icon: Icon, label, current }) => (
+          {navigation.map(({ icon: Icon, label, english, current }) => (
             <div
               key={label}
               data-current={current}
               className="flex h-8 items-center gap-2 rounded-control px-3 data-current:bg-secondary data-current:font-medium data-current:text-foreground"
             >
-              <Icon className="size-4" />{label}
+              <Icon className="size-4" />{en ? english : label}
             </div>
           ))}
         </div>
         <div className="min-w-0 flex-1 p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="type-h1">Agen saya</h2>
+            <h2 className="type-h1">{en ? "My agents" : "Agen saya"}</h2>
             <Button asChild>
-              <span><Plus />Buat agen</span>
+              <span><Plus />{en ? "Create agent" : "Buat agen"}</span>
             </Button>
           </div>
           <ul className="divide-y rounded-md border">
@@ -54,7 +54,7 @@ export function HeroPreview() {
                     status={
                       <ResourceStatus className="ml-auto" tone={active ? "ok" : "neutral"}>
                         <span className={active ? "size-2 rounded-full bg-current" : "size-2 border border-current"} />
-                        {active ? "Aktif" : "Berhenti"}
+                        {en ? (active ? "Active" : "Stopped") : (active ? "Aktif" : "Berhenti")}
                       </ResourceStatus>
                     }
                   >

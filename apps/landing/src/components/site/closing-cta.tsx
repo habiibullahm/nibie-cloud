@@ -1,13 +1,14 @@
+import { UpdraftEdge } from "@/components/site/hero-contours"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import { FreeTierCta } from "@/components/site/free-tier-cta"
 import { ctaHref, signupOpen } from "@/lib/site"
 
 export function ClosingCta() {
   return (
-    <section aria-labelledby="closing-cta-title" className="border-t border-border py-12">
+    <section aria-labelledby="closing-cta-title" className="finale relative isolate bg-card py-8">
+      <UpdraftEdge />
       <div data-cloud-reveal="" className="cloud-container">
-        <Card className="grid gap-6 bg-elevated p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8 lg:px-10">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8">
           <div className="grid gap-2">
             <h2 id="closing-cta-title" className="type-h2">
               Siap menjalankan AI agent-mu?
@@ -29,7 +30,7 @@ export function ClosingCta() {
               </Button>
             )}
           </div>
-        </Card>
+        </div>
       </div>
     </section>
   )

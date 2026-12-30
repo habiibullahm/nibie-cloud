@@ -59,6 +59,29 @@ diff --git a/dist/components/site-header.js b/dist/components/site-header.js
 diff --git a/dist/components/site-footer.js b/dist/components/site-footer.js
 --- a/dist/components/site-footer.js
 +++ b/dist/components/site-footer.js
-@@ -28,1 +28,1 @@
+@@ -24 +24 @@
+-export function SiteFooter({ locale, product, homeHref = "/", blurb, columns = [], links = [], bottom, copyright, className, }) {
++export function SiteFooter({ locale, product, homeHref = "/", blurb, brandControls, columns = [], links = [], bottom, copyright, className, }) {
+@@ -28 +28 @@
 -    const lockupLabel = productName ? `Nibie ${productName}, ${copy.home}` : `Nibie, ${copy.home}`;
 +    const lockupLabel = productName ? `Nibie${productName}, ${copy.home}` : `Nibie, ${copy.home}`;
+@@ -34 +34 @@
+-                            : "md:grid-cols-5"), children: [_jsxs("div", { className: "col-span-2", children: [_jsx(BrandLockup, { href: homeHref, product: product, label: lockupLabel, onGraphite: true }), _jsx("p", { className: "mt-3 max-w-xs text-sm text-paper-2", children: blurb ?? copy.tagline })] }), hasOwnColumns ? (columns.map((column, index) => (_jsx(LinkList, { id: `nibie-footer-own-${index}`, title: column.title, links: column.links }, column.title)))) : (_jsx(ProductColumns, { locale: locale, current: product, idPrefix: "nibie-footer" })), links.length > 0 ? _jsx(LinkList, { id: "nibie-footer-company", title: copy.nibieColumn, links: links }) : null] }), hasOwnColumns ? (_jsxs("section", { "aria-labelledby": "nibie-footer-more", className: "mt-10 border-t border-graphite-line pt-8", children: [_jsx("h2", { id: "nibie-footer-more", className: "mb-4 text-sm font-semibold text-paper", children: copy.moreFromNibie }), _jsx("div", { className: "grid grid-cols-2 gap-8 md:grid-cols-6", children: _jsx(ProductColumns, { locale: locale, current: product, idPrefix: "nibie-footer-more" }) })] })) : null, _jsxs("div", { className: "mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-graphite-line pt-6 text-xs text-paper-2", children: [_jsx("span", { children: copyright ?? `© ${year} Nibie` }), bottom] })] }) }));
++                            : "md:grid-cols-5"), children: [_jsxs("div", { className: "col-span-2", children: [_jsx(BrandLockup, { href: homeHref, product: product, label: lockupLabel, onGraphite: true }), _jsx("p", { className: "mt-3 max-w-xs text-sm text-paper-2", children: blurb ?? copy.tagline }), brandControls] }), hasOwnColumns ? (columns.map((column, index) => (_jsx(LinkList, { id: `nibie-footer-own-${index}`, title: column.title, links: column.links }, column.title)))) : (_jsx(ProductColumns, { locale: locale, current: product, idPrefix: "nibie-footer" })), links.length > 0 ? _jsx(LinkList, { id: "nibie-footer-company", title: copy.nibieColumn, links: links }) : null] }), hasOwnColumns ? (_jsxs("section", { "aria-labelledby": "nibie-footer-more", className: "mt-10 border-t border-graphite-line pt-8", children: [_jsx("h2", { id: "nibie-footer-more", className: "mb-4 text-sm font-semibold text-paper", children: copy.moreFromNibie }), _jsx("div", { className: "grid grid-cols-2 gap-8 md:grid-cols-6", children: _jsx(ProductColumns, { locale: locale, current: product, idPrefix: "nibie-footer-more" }) })] })) : null, _jsxs("div", { className: "mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-graphite-line pt-6 text-xs text-paper-2", children: [_jsx("span", { children: copyright ?? `© ${year} Nibie` }), bottom] })] }) }));
+diff --git a/dist/components/site-footer.d.ts b/dist/components/site-footer.d.ts
+--- a/dist/components/site-footer.d.ts
++++ b/dist/components/site-footer.d.ts
+@@ -21,0 +22 @@
++    brandControls?: ReactNode;
+@@ -40 +41 @@
+-export declare function SiteFooter({ locale, product, homeHref, blurb, columns, links, bottom, copyright, className, }: SiteFooterProps): import("react").JSX.Element;
++export declare function SiteFooter({ locale, product, homeHref, blurb, brandControls, columns, links, bottom, copyright, className, }: SiteFooterProps): import("react").JSX.Element;
+diff --git a/src/components/site-footer.tsx b/src/components/site-footer.tsx
+--- a/src/components/site-footer.tsx
++++ b/src/components/site-footer.tsx
+@@ -27,0 +28 @@
++  brandControls?: ReactNode;
+@@ -124,0 +126 @@
++  brandControls,
+@@ -152,0 +155 @@
++            {brandControls}

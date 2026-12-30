@@ -1,4 +1,5 @@
 import { visiblePlans } from "@/lib/plan-visibility"
+import { freeTrialClosed } from "@/lib/trial-cutoff"
 import { ApiError, type BillingApi, type HermesApi, type InstancesApi, type MobileAccess, type MobileVerification, type PreviewApi } from "./client"
 import { MODEL_FORMAT, TELEGRAM_TOKEN_FORMAT, TELEGRAM_USER_ID_FORMAT } from "./providers"
 import { createMockTicketsApi } from "./tickets"
@@ -142,6 +143,130 @@ function seedHash(id: string): number {
 
 const delay = (ms = 120) => new Promise<void>((r) => setTimeout(r, ms))
 
+export const MOCK_SCENARIOS = [
+  "new-user",
+  "post-cutoff",
+  "trial-used",
+  "sold-out-hosting",
+  "all-paid-sold-out",
+  "trial-active",
+  "trial-expiring",
+  "trial-ended",
+  "trial-pending-upgrade",
+  "trial-failed-upgrade",
+  "paid-active",
+  "deploy-failed",
+  "deploy-error",
+] as const
+export type MockScenario = (typeof MOCK_SCENARIOS)[number]
+
+export function isMockScenario(value: string): value is MockScenario {
+  return (MOCK_SCENARIOS as readonly string[]).includes(value)
+}
+
+const SCENARIO_PLAN_IDS = {
+  free: "5b0c6a2e-1f1d-4c55-9a7e-0d1f3a000101",
+  hosting: "5b0c6a2e-1f1d-4c55-9a7e-0d1f3a000102",
+  hostingKredit: "5b0c6a2e-1f1d-4c55-9a7e-0d1f3a000103",
+  pro: "5b0c6a2e-1f1d-4c55-9a7e-0d1f3a000104",
+  proKredit: "5b0c6a2e-1f1d-4c55-9a7e-0d1f3a000105",
+} as const
+
+export const SCENARIO_PAYMENT_IDS = {
+  waiting: "nc-00000000000000000000000000000001",
+  failed: "nc-00000000000000000000000000000002",
+  paid: "nc-00000000000000000000000000000003",
+} as const
+
+function buildScenarioPlans(scenario: MockScenario, now = Date.now()): Plan[] {
+  const closed = scenario === "post-cutoff" || scenario === "sold-out-hosting" || (scenario !== "deploy-error" && freeTrialClosed(now))
+  const trialUsed = scenario === "trial-used"
+  const soldOutHosting = scenario === "sold-out-hosting" || scenario === "all-paid-sold-out"
+  const allPaidSoldOut = scenario === "all-paid-sold-out"
+  return [
+    {
+      id: SCENARIO_PLAN_IDS.free,
+      slug: "beta-starter",
+      name: "Starter Free",
+      cpuMillis: 500,
+      memoryMb: 1024,
+      storageMb: 5120,
+      pids: 256,
+      backupRetentionDays: 7,
+      customDomain: false,
+      monthlyPriceIdr: null,
+      firstMonthPriceIdr: null,
+      includedCreditUsd: null,
+      availability: trialUsed ? "trial_used" : closed ? "trial_closed" : "available",
+      available: !trialUsed && !closed,
+    },
+    {
+      id: SCENARIO_PLAN_IDS.hosting,
+      slug: "hosting",
+      name: "Hosting",
+      cpuMillis: 1000,
+      memoryMb: 1024,
+      storageMb: 10240,
+      pids: 512,
+      backupRetentionDays: 7,
+      customDomain: false,
+      monthlyPriceIdr: 25_000,
+      firstMonthPriceIdr: 10_000,
+      includedCreditUsd: null,
+      availability: soldOutHosting ? "sold_out" : "available",
+      available: !soldOutHosting,
+    },
+    {
+      id: SCENARIO_PLAN_IDS.hostingKredit,
+      slug: "hosting-kredit",
+      name: "Hosting + Kredit AI",
+      cpuMillis: 1000,
+      memoryMb: 1024,
+      storageMb: 10240,
+      pids: 512,
+      backupRetentionDays: 7,
+      customDomain: false,
+      monthlyPriceIdr: 50_000,
+      firstMonthPriceIdr: null,
+      includedCreditUsd: 1.5,
+      availability: allPaidSoldOut ? "sold_out" : "available",
+      available: !allPaidSoldOut,
+    },
+    {
+      id: SCENARIO_PLAN_IDS.pro,
+      slug: "pro",
+      name: "Pro",
+      cpuMillis: 2000,
+      memoryMb: 2048,
+      storageMb: 20480,
+      pids: 1024,
+      backupRetentionDays: 14,
+      customDomain: false,
+      monthlyPriceIdr: 49_000,
+      firstMonthPriceIdr: null,
+      includedCreditUsd: null,
+      availability: allPaidSoldOut ? "sold_out" : "available",
+      available: !allPaidSoldOut,
+    },
+    {
+      id: SCENARIO_PLAN_IDS.proKredit,
+      slug: "pro-kredit",
+      name: "Pro + Kredit AI",
+      cpuMillis: 2000,
+      memoryMb: 2048,
+      storageMb: 20480,
+      pids: 1024,
+      backupRetentionDays: 14,
+      customDomain: false,
+      monthlyPriceIdr: 79_000,
+      firstMonthPriceIdr: null,
+      includedCreditUsd: 2,
+      availability: allPaidSoldOut ? "sold_out" : "available",
+      available: !allPaidSoldOut,
+    },
+  ]
+}
+
 export interface MockOptions {
   /** Start with no instances (empty-state demo). */
   empty?: boolean
@@ -154,16 +279,20 @@ export interface MockOptions {
   synthesizeUnknown?: boolean
   /** Override sample plans (for tests that exercise priced plan flows). */
   plans?: Plan[]
+  /** Opt-in synthetic journey fixture (mock mode only). Never changes the default mock experience. */
+  scenario?: MockScenario
 }
 
 export function createMockApi(opts: MockOptions = {}): HermesApi {
   const latency = opts.latencyMs ?? 120
-  const plans = visiblePlans(opts.plans ?? PLANS)
+  const scenario = opts.scenario
+  const plans = visiblePlans(opts.plans ?? (scenario ? buildScenarioPlans(scenario) : PLANS))
   const rows = new Map<string, Row>()
   const providers = new Map<string, ProviderConfig>()
   const telegrams = new Map<string, TelegramConfig>()
   const mobiles = new Map<string, MobileAccess>()
   const backups = new Map<string, Backup[]>()
+  const returnedPayments = new Map<string, BillingPayment>()
 
   const wait = () => (latency > 0 ? delay(latency) : Promise.resolve())
 
@@ -173,7 +302,8 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     planIdx: number,
     ageMs: number,
     reason: string | null = null,
-    fixedId?: string
+    fixedId?: string,
+    trial?: { endsInMs: number; dataInMs: number }
   ) {
     const id = fixedId ?? uuid()
     const running = status === "ACTIVE" || status === "DEGRADED"
@@ -186,8 +316,8 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       statusReason: reason,
       accessUrl: running ? `https://${name}.hermes.example` : null,
       createdAt: iso(ageMs),
-      trialEndsAt: null,
-      trialDataUntil: null,
+      trialEndsAt: trial ? new Date(Date.now() + trial.endsInMs).toISOString() : null,
+      trialDataUntil: trial ? new Date(Date.now() + trial.dataInMs).toISOString() : null,
     }
     const events: InstanceEvent[] = [
       { type: "provision_requested", message: "Deployment requested", createdAt: iso(ageMs) },
@@ -259,7 +389,19 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     ])
   }
 
-  if (!opts.empty) {
+  if (scenario) {
+    if (scenario === "trial-active") {
+      seed("starter-agent", "ACTIVE", 0, 4 * DAY, null, SEED_IDS.active, { endsInMs: 10 * DAY, dataInMs: 24 * DAY })
+    } else if (scenario === "trial-expiring" || scenario === "trial-pending-upgrade" || scenario === "trial-failed-upgrade") {
+      seed("starter-agent", "ACTIVE", 0, 12 * DAY, null, SEED_IDS.active, { endsInMs: 2 * DAY, dataInMs: 16 * DAY })
+    } else if (scenario === "trial-ended") {
+      seed("starter-agent", "STOPPED", 0, 16 * DAY, null, SEED_IDS.active, { endsInMs: -2 * DAY, dataInMs: 12 * DAY })
+    } else if (scenario === "paid-active") {
+      seed("atlas-assistant", "ACTIVE", 1, 12 * DAY, null, SEED_IDS.active)
+    } else if (scenario === "deploy-failed") {
+      seed("broken-agent", "FAILED", 0, HOUR, "Container exited unexpectedly before readiness check.", SEED_IDS.active)
+    }
+  } else if (!opts.empty) {
     // Fixed ids so deep links to seeded instances survive a page reload.
     seed("atlas-assistant", "ACTIVE", 1, 12 * DAY, null, SEED_IDS.active)
     seed(
@@ -368,6 +510,14 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       }
       const plan = plans.find((p) => p.id === input.planId)
       if (!plan) throw new ApiError(400, "validation_error", "Unknown plan")
+      if (scenario && plan.monthlyPriceIdr === null) {
+        if (scenario === "deploy-error" || scenario === "post-cutoff" || freeTrialClosed(Date.now())) {
+          throw new ApiError(409, "free_trial_closed", "New free trials are closed.")
+        }
+        if (scenario === "trial-used") {
+          throw new ApiError(409, "free_trial_used", "This account has already used its free trial.")
+        }
+      }
       const existing = [...rows.values()].find((r) => r.idempotencyKey === idempotencyKey)
       if (existing) return snapshot(existing)
       const id = uuid()
@@ -424,6 +574,10 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     async start(id) {
       await wait()
       const row = find(id)
+      const hasPaidSub = [...subs.values()].some((s) => s.instanceId === id && s.status === "ACTIVE")
+      if (scenario && row.instance.trialEndsAt && Date.parse(row.instance.trialEndsAt) <= Date.now() && !hasPaidSub) {
+        throw new ApiError(409, "free_trial_ended", "Your free trial has ended.")
+      }
       if (row.instance.status === "ACTIVE" || row.instance.status === "DEGRADED") return snapshot(row)
       if (row.instance.status !== "STOPPED") throw conflict(row, "start")
       transition(row, "STARTING", "start_requested", "Start requested")
@@ -443,6 +597,10 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     async restart(id) {
       await wait()
       const row = find(id)
+      const hasPaidSub = [...subs.values()].some((s) => s.instanceId === id && s.status === "ACTIVE")
+      if (scenario && row.instance.trialEndsAt && Date.parse(row.instance.trialEndsAt) <= Date.now() && !hasPaidSub) {
+        throw new ApiError(409, "free_trial_ended", "Your free trial has ended.")
+      }
       const s = row.instance.status
       if (s !== "ACTIVE" && s !== "DEGRADED" && s !== "STOPPED") throw conflict(row, "restart")
       transition(row, "STARTING", "restart_requested", "Restart requested")
@@ -467,9 +625,14 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
       await wait()
       return { name: "Preview user", email: "you@example.com" }
     },
-    async plans() {
+    async plans(instanceId) {
       await wait()
-      return plans
+      const currentPlans = opts.plans ? plans : scenario ? visiblePlans(buildScenarioPlans(scenario, Date.now())) : plans
+      const hasLiveInstance = [...rows.values()].some((r) => r.instance.status !== "DELETING" && r.instance.status !== "DELETED")
+      if (scenario && !instanceId && hasLiveInstance && (scenario === "trial-active" || scenario === "trial-expiring" || scenario === "trial-ended" || scenario === "trial-pending-upgrade" || scenario === "trial-failed-upgrade" || scenario === "paid-active")) {
+        return currentPlans.map((p) => ({ ...p, available: false, availability: "account_limit" as const }))
+      }
+      return currentPlans
     },
     async regions() {
       await wait()
@@ -777,19 +940,163 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     }
     return next
   }
+  const scenarioSubId = "6c1d7b3f-2a2e-4d66-8b8f-1e2f4b000001"
+  if (scenario === "trial-pending-upgrade" || scenario === "trial-failed-upgrade") {
+    const inst = rows.get(SEED_IDS.active)?.instance
+    const targetPlan = plans.find((p) => p.slug === "hosting-kredit") ?? plans.find((p) => p.monthlyPriceIdr !== null)
+    if (inst && targetPlan && targetPlan.monthlyPriceIdr !== null) {
+      const isFailed = scenario === "trial-failed-upgrade"
+      const payId = isFailed ? SCENARIO_PAYMENT_IDS.failed : SCENARIO_PAYMENT_IDS.waiting
+      const payment: BillingPayment = {
+        id: payId,
+        subscriptionId: scenarioSubId,
+        status: isFailed ? "FAILED" : "PENDING",
+        purpose: "NEW",
+        method: "QRIS",
+        amountIdr: targetPlan.monthlyPriceIdr,
+        paymentUrl: isFailed ? null : MOCK_PAYMENT_URL,
+        expiresAt: new Date(Date.now() + (isFailed ? -HOUR : HOUR)).toISOString(),
+        paidAt: null,
+      }
+      returnedPayments.set(payId, payment)
+      subs.set(scenarioSubId, {
+        id: scenarioSubId,
+        planId: targetPlan.id,
+        planName: targetPlan.name,
+        instanceId: inst.id,
+        name: inst.name,
+        status: "PENDING_PAYMENT",
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        autoRenew: true,
+        graceEndsAt: null,
+        retentionEndsAt: null,
+        createdAt: iso(HOUR),
+        latestPayment: payment,
+      })
+    }
+  } else if (scenario === "paid-active") {
+    const inst = rows.get(SEED_IDS.active)?.instance
+    const paidPlan = plans.find((p) => p.slug === "hosting") ?? plans.find((p) => p.monthlyPriceIdr !== null)
+    if (inst && paidPlan && paidPlan.monthlyPriceIdr !== null) {
+      const payment: BillingPayment = {
+        id: SCENARIO_PAYMENT_IDS.paid,
+        subscriptionId: scenarioSubId,
+        status: "PAID",
+        purpose: "NEW",
+        method: "QRIS",
+        amountIdr: paidPlan.firstMonthPriceIdr ?? paidPlan.monthlyPriceIdr,
+        paymentUrl: null,
+        expiresAt: new Date(Date.now() - 11 * DAY).toISOString(),
+        paidAt: iso(12 * DAY),
+      }
+      returnedPayments.set(payment.id, payment)
+      subs.set(scenarioSubId, {
+        id: scenarioSubId,
+        planId: paidPlan.id,
+        planName: paidPlan.name,
+        instanceId: inst.id,
+        name: inst.name,
+        status: "ACTIVE",
+        currentPeriodEnd: new Date(Date.now() + 18 * DAY).toISOString(),
+        cancelAtPeriodEnd: false,
+        autoRenew: true,
+        graceEndsAt: null,
+        retentionEndsAt: null,
+        createdAt: iso(12 * DAY),
+        latestPayment: payment,
+      })
+    }
+  }
   const billing: BillingApi = {
+    async returnedPayment(order) {
+      await wait()
+      const found = returnedPayments.get(order)
+      if (!found) throw new ApiError(404, "not_found", "Payment not found")
+      return { ...found }
+    },
     async list() {
       await wait()
-      for (const row of rows.values()) billingFor(row)
+      if (!scenario) for (const row of rows.values()) billingFor(row)
       return [...subs.values()]
     },
-    async checkout() {
+    async checkout(input) {
       await wait()
-      throw new ApiError(404, "plan_not_for_sale", "Plans have no price in preview mode, so there is nothing to buy.")
+      if (scenario === "deploy-error") {
+        throw new ApiError(409, "plan_sold_out", "This plan is sold out right now.")
+      }
+      if (!scenario) {
+        throw new ApiError(404, "plan_not_for_sale", "Plans have no price in preview mode, so there is nothing to buy.")
+      }
+      const plan = plans.find((p) => p.id === input.planId)
+      if (!plan || plan.monthlyPriceIdr === null) {
+        throw new ApiError(404, "plan_not_for_sale", "This plan is not available for purchase.")
+      }
+      if (!plan.available) {
+        throw new ApiError(409, "plan_sold_out", "This plan is sold out right now.")
+      }
+      const amountIdr = plan.firstMonthPriceIdr !== null && plan.firstMonthPriceIdr < plan.monthlyPriceIdr ? plan.firstMonthPriceIdr : plan.monthlyPriceIdr
+      const subId = uuid()
+      const payment: BillingPayment = {
+        ...paymentFor(subId, "NEW", amountIdr),
+        id: SCENARIO_PAYMENT_IDS.waiting,
+      }
+      const sub: BillingSubscription = {
+        id: subId,
+        planId: plan.id,
+        planName: plan.name,
+        instanceId: null,
+        name: input.name.trim(),
+        status: "PENDING_PAYMENT",
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        autoRenew: true,
+        graceEndsAt: null,
+        retentionEndsAt: null,
+        createdAt: iso(),
+        latestPayment: payment,
+      }
+      returnedPayments.set(payment.id, payment)
+      subs.set(sub.id, sub)
+      return { subscription: sub, payment }
     },
-    async upgrade() {
+    async upgrade(input) {
       await wait()
-      throw new ApiError(404, "plan_not_for_sale", "Plans have no price in preview mode, so there is nothing to buy.")
+      if (!scenario) {
+        throw new ApiError(404, "plan_not_for_sale", "Plans have no price in preview mode, so there is nothing to buy.")
+      }
+      const row = find(input.instanceId)
+      const plan = plans.find((p) => p.id === input.planId)
+      if (!plan || plan.monthlyPriceIdr === null) {
+        throw new ApiError(404, "plan_not_for_sale", "This plan is not available for purchase.")
+      }
+      if (!plan.available) {
+        throw new ApiError(409, "plan_sold_out", "This plan is sold out right now.")
+      }
+      const amountIdr = plan.firstMonthPriceIdr !== null && plan.firstMonthPriceIdr < plan.monthlyPriceIdr ? plan.firstMonthPriceIdr : plan.monthlyPriceIdr
+      const subId = uuid()
+      const payment: BillingPayment = {
+        ...paymentFor(subId, "NEW", amountIdr),
+        id: SCENARIO_PAYMENT_IDS.waiting,
+      }
+      const sub: BillingSubscription = {
+        id: subId,
+        planId: plan.id,
+        planName: plan.name,
+        instanceId: row.instance.id,
+        name: row.instance.name,
+        status: "PENDING_PAYMENT",
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        autoRenew: true,
+        graceEndsAt: null,
+        retentionEndsAt: null,
+        createdAt: iso(),
+        latestPayment: payment,
+      }
+      returnedPayments.set(payment.id, payment)
+      subs.set(sub.id, sub)
+      return { subscription: sub, payment }
     },
     async changePlan(input) {
       await wait()
@@ -969,11 +1276,13 @@ export function createMockApi(opts: MockOptions = {}): HermesApi {
     },
   }
   // A sample balance, so paying from the wallet can be tried in preview mode.
+  // New/trial scenarios start at Rp 0 so QRIS is the default path matching new customers.
+  const zeroWallet = scenario !== undefined && scenario !== "paid-active"
   const wallet: Wallet = {
-    balanceIdr: 150_000,
+    balanceIdr: zeroWallet ? 0 : 150_000,
     autoRenew: true,
     limits: { topupMinIdr: 10_000, topupMaxIdr: 2_000_000, maxBalanceIdr: 5_000_000 },
-    entries: [
+    entries: zeroWallet ? [] : [
       { id: uuid(), amountIdr: 150_000, kind: "TOPUP", balanceAfterIdr: 150_000, note: null, createdAt: new Date(Date.now() - DAY).toISOString() },
     ],
     topups: [],

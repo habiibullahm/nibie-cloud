@@ -8,6 +8,7 @@ import type { Instance, Plan } from "@/lib/api/types"
 import { firstMonthText } from "@/lib/billing"
 import { formatPriceIdr } from "@/lib/format"
 import { useT } from "@/lib/i18n"
+import { withPlanQuery } from "@/lib/plan-choice"
 import { useLang } from "@/lib/prefs"
 import { cheapestPlan, retentionPassed, trialInfo, trialText, trialUrgent } from "@/lib/trial"
 
@@ -57,7 +58,7 @@ export function TrialBanner({
           {price ? <p>{price}</p> : null}
           <div className="pt-2">
             <Button asChild size="sm">
-              <Link href={billing}>{offer ? t("Continue with {plan}", { plan: offer.name }) : t("See paid plans")}</Link>
+              <Link href={offer ? withPlanQuery(billing, offer.id) : billing}>{offer ? t("Continue with {plan}", { plan: offer.name }) : t("See paid plans")}</Link>
             </Button>
           </div>
         </AlertDescription>

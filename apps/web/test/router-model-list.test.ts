@@ -51,11 +51,13 @@ describe("RouterModelList locked models", () => {
 
   it("does not say no model matches while locked models are listed", () => {
     const html = renderToStaticMarkup(
-      createElement(RouterModelList, { models: [], locked: PAID, value: "", onChange: () => {}, idPrefix: "t" })
+      createElement(FixedLang, { value: "en" }, createElement(RouterModelList, { models: [], locked: PAID, value: "", onChange: () => {}, idPrefix: "t" }))
     )
     expect(html).not.toContain("No model matches")
     expect(html).toContain("Sample Pro")
-    const none = renderToStaticMarkup(createElement(RouterModelList, { models: [], value: "", onChange: () => {}, idPrefix: "t" }))
+    const none = renderToStaticMarkup(
+      createElement(FixedLang, { value: "en" }, createElement(RouterModelList, { models: [], value: "", onChange: () => {}, idPrefix: "t" }))
+    )
     expect(none).toContain("No model matches")
   })
 
@@ -63,5 +65,9 @@ describe("RouterModelList locked models", () => {
     const html = render(PAID, "id")
     expect(html).toContain("Terkunci")
     expect(html).toContain("Model berbayar terkunci")
+    const none = renderToStaticMarkup(
+      createElement(FixedLang, { value: "id" }, createElement(RouterModelList, { models: [], value: "", onChange: () => {}, idPrefix: "t" }))
+    )
+    expect(none).toContain("Tidak ada model yang cocok")
   })
 })
