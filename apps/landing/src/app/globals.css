@@ -165,19 +165,21 @@ footer[data-product="cloud"] {
   @apply py-8;
 }
 
-footer[data-product="cloud"] > div > div:first-child {
-  @apply gap-6 md:grid-cols-5;
-}
-
-footer[data-product="cloud"] > div > :is(section, div:last-child) {
-  @apply mt-6 pt-4;
-}
-
-footer[data-product="cloud"] ul :is(a, span.flex) {
-  @apply min-h-8 pointer-coarse:min-h-11;
+footer[data-product="cloud"] a {
   overflow-wrap: anywhere;
 }
 
-footer[data-product="cloud"] section > div {
-  @apply gap-6 md:grid-cols-3;
+/* The footer band is light here, so the dialog keeps the shared dark backdrop. */
+.nibie-search {
+  --color-graphite: #171717;
+}
+
+@media (width < 24rem) {
+  header[data-product="cloud"] {
+    padding-inline: 0.25rem;
+  }
+
+  header[data-product="cloud"] > div:first-child {
+    gap: 0;
+  }
 }

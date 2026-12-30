@@ -11,11 +11,7 @@ export function SiteFooter({ en = false }: { en?: boolean } = {}) {
       homeHref={en ? "/en" : "/"}
       className="border-t"
       blurb={en ? "Managed Hermes hosting" : "Hosting Hermes terkelola"}
-      brandControls={
-        <div className="mt-4">
-          <ThemeSwitch showLabels lang={en ? "en" : "id"} />
-        </div>
-      }
+      controls={<ThemeSwitch showLabels lang={en ? "en" : "id"} />}
       columns={[
         {
           title: en ? "Product" : "Produk",
@@ -33,11 +29,6 @@ export function SiteFooter({ en = false }: { en?: boolean } = {}) {
         { title: "Legal", links: LEGAL_LINKS.map(({ label, href }, i) => ({ label: en ? ["Terms (ID)", "Refund policy (ID)", "Privacy (ID)"][i] ?? label : label, href })) },
       ]}
       copyright={`© 2026 ${SITE.operator}. ${en ? "Prices in Indonesian rupiah (IDR)." : "Seluruh harga dalam Rupiah (IDR)."}`}
-      bottom={
-        <a className="ui-link hit-area relative" href={en ? "/" : "/en"} lang={en ? "id" : "en"}>
-          {en ? "Bahasa Indonesia" : "English"}
-        </a>
-      }
     />
   )
 }

@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-31 · Landing UI 0.3.3 (#227)
+
+The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch suppresses beta labels and carries the Console menu copy from #211.
+
 ## 2026-12-30 · Console menu and landing CSP (#211)
 
 - Updated the landing's existing UI package patch so the Products menu describes Console as an AI implementation partner.
