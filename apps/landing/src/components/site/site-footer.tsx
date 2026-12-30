@@ -1,34 +1,43 @@
 import { ThemeSwitch } from "@hermes-cloud/ui/theme-switch"
 import { SiteFooter as NibieFooter } from "@nibie/ui"
-import { LEGAL_LINKS, NAV_LINKS, SITE, contactEmail } from "@/lib/site"
+import { LEGAL_LINKS, EN_NAV_LINKS, NAV_LINKS, SITE, contactEmail } from "@/lib/site"
 
-export function SiteFooter() {
+export function SiteFooter({ en = false }: { en?: boolean } = {}) {
   const email = contactEmail()
   return (
     <NibieFooter
-      locale="id"
+      locale={en ? "en" : "id"}
       product="cloud"
-      homeHref="/"
+      homeHref={en ? "/en" : "/"}
       className="border-t"
-      blurb="Hosting Hermes terkelola"
+      blurb={en ? "Managed Hermes hosting" : "Hosting Hermes terkelola"}
+      brandControls={
+        <div className="mt-4">
+          <ThemeSwitch showLabels lang={en ? "en" : "id"} />
+        </div>
+      }
       columns={[
         {
-          title: "Produk",
-          links: [...NAV_LINKS, { label: "Masuk", href: SITE.signInUrl }],
+          title: en ? "Product" : "Produk",
+          links: [...(en ? EN_NAV_LINKS : NAV_LINKS), { label: en ? "Sign in" : "Masuk", href: SITE.signInUrl }],
         },
         {
-          title: "Bantuan",
+          title: en ? "Support" : "Bantuan",
           links: [
-            { label: "Dokumentasi", href: SITE.docsUrl },
+            { label: en ? "Documentation (ID)" : "Dokumentasi", href: SITE.docsUrl },
             { label: "Changelog", href: `${SITE.docsUrl}/changelog` },
-            { label: "Halaman kontak", href: "/kontak" },
+            { label: en ? "Contact (ID)" : "Halaman kontak", href: "/kontak" },
             ...(email ? [{ label: email, href: `mailto:${email}` }] : []),
           ],
         },
-        { title: "Legal", links: LEGAL_LINKS.map(({ label, href }) => ({ label, href })) },
+        { title: "Legal", links: LEGAL_LINKS.map(({ label, href }, i) => ({ label: en ? ["Terms (ID)", "Refund policy (ID)", "Privacy (ID)"][i] ?? label : label, href })) },
       ]}
-      copyright={`© 2026 ${SITE.operator}. Seluruh harga dalam Rupiah (IDR).`}
-      bottom={<ThemeSwitch />}
+      copyright={`© 2026 ${SITE.operator}. ${en ? "Prices in Indonesian rupiah (IDR)." : "Seluruh harga dalam Rupiah (IDR)."}`}
+      bottom={
+        <a className="ui-link hit-area relative" href={en ? "/" : "/en"} lang={en ? "id" : "en"}>
+          {en ? "Bahasa Indonesia" : "English"}
+        </a>
+      }
     />
   )
 }

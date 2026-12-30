@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { Suspense, useState } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -50,6 +52,7 @@ import {
 import { formatDate, formatDateTime, formatPriceIdr, formatUsdAmount } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
+import { alternativePaidPlan, matchPlan } from "@/lib/plan-choice"
 import { creditValueIdr } from "@/lib/credit-value"
 import { retentionPassed, trialInfo, trialText } from "@/lib/trial"
 import { upsellPlan } from "@/lib/upsell-plan"
@@ -64,6 +67,8 @@ function BillingContent() {
   const t = useT()
   const lang = useLang()
   const id = useInstanceId()
+  const search = useSearchParams()
+  const picked = search.get("package") ?? search.get("plan")
   const subs = useSubscriptions()
   // Poll while an upgrade or plan change invoice can still be paid, so the page updates once the payment lands.
   const pending = pendingUpgradeOf(subs.data, id)
@@ -95,13 +100,21 @@ function BillingContent() {
         </Alert>
       )
     }
+    const returnWaiting = !!pending && returned?.order?.id === pending.id && returned.state === "waiting"
+    const returnFailed = !!returned && returned.state === "failed"
+    const returnUnknown = !!returned && !returnWaiting && !returnFailed && (!pending || returned.order?.id !== pending.id)
     return <>
-      {returned && (!pending || returned.order?.id !== pending.id || returned.state === "failed") && (
+      {returnFailed ? (
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>{t("Payment not confirmed")}</AlertTitle>
+          <AlertDescription>{t("Payment was not confirmed. If you already paid, check billing or contact support before trying again.")}</AlertDescription>
+        </Alert>
+      ) : returnUnknown ? (
         <Alert role="status"><AlertTitle>{t("Payment not confirmed")}</AlertTitle>
           <AlertDescription>{t("Check billing before paying again.")}</AlertDescription></Alert>
-      )}
-      <FreeUpgrade instance={instance.data} plans={plans.data} pending={pending}
-        returned={!!pending && returned?.order?.id === pending.id && returned.state === "waiting"} />
+      ) : null}
+      <FreeUpgrade instance={instance.data} plans={plans.data} pending={pending} picked={picked}
+        checkingPlans={plans.isFetching} onRefreshPlans={() => void plans.refetch()} returned={returnWaiting} />
     </>
   }
   const current = plans.data.find((p) => p.id === sub.planId)
@@ -120,16 +133,33 @@ function BillingContent() {
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
-      {returned && returned.state !== "paid" && (
+      {returned && returned.state === "waiting" ? (
         <Alert role="status">
-          <AlertTitle>{t(returned.state === "waiting" ? "Waiting for your payment" : "Payment not confirmed")}</AlertTitle>
+          <AlertTitle>{t("Waiting for your payment")}</AlertTitle>
+          <AlertDescription>{t("Already paid? You do not need to pay again. The confirmation can take a minute.")}</AlertDescription>
+        </Alert>
+      ) : returned && returned.state === "failed" ? (
+        <Alert variant="destructive" role="alert">
+          <AlertTitle>{t("Payment not confirmed")}</AlertTitle>
+          <AlertDescription>{t("Payment was not confirmed. If you already paid, check billing or contact support before trying again.")}</AlertDescription>
+        </Alert>
+      ) : returned && returned.state !== "paid" ? (
+        <Alert role="status">
+          <AlertTitle>{t("Payment not confirmed")}</AlertTitle>
           <AlertDescription>{t("Check billing before paying again.")}</AlertDescription>
         </Alert>
-      )}
+      ) : null}
       {returned?.state === "paid" && returned.order?.id === sub.id ? (
         <Alert role="status">
           <AlertTitle>{t("Payment received")}</AlertTitle>
-          <AlertDescription>{t("Thank you. {name} is on {plan}.", { name: sub.name, plan: sub.planName })}</AlertDescription>
+          <AlertDescription className="grid gap-2">
+            <p>{t("Thank you. {name} is on {plan}.", { name: sub.name, plan: sub.planName })}</p>
+            {sub.instanceId ? (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/instances/${sub.instanceId}`}>{t("Open {name}", { name: sub.name })}</Link>
+              </Button>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
       <Card>
@@ -228,7 +258,7 @@ function BillingContent() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <PlanChangeSection sub={sub} current={current} plans={plans.data} />
+      <PlanChangeSection sub={sub} current={current} plans={plans.data} picked={picked} />
       {confirm}
     </div>
   )
@@ -242,11 +272,17 @@ function FreeUpgrade({
   instance,
   plans,
   pending,
+  picked,
+  checkingPlans,
+  onRefreshPlans,
   returned,
 }: {
   instance: Instance
   plans: Plan[]
   pending: BillingSubscription | null
+  picked: string | null
+  checkingPlans: boolean
+  onRefreshPlans: () => void
   /** The payment page sent the customer back; the confirmation can still be on its way. */
   returned: boolean
 }) {
@@ -268,6 +304,19 @@ function FreeUpgrade({
   const recommended = upsellPlan(plans)
   const pendingUrl = pending ? payableUrl(pending.latestPayment) : null
   const pendingPlan = pending ? forSale.find((p) => p.id === pending.planId && p.available) ?? null : null
+  const pickedPlan = matchPlan(forSale, picked)
+  const unavailablePicked = pickedPlan && !pickedPlan.available ? pickedPlan : null
+  const pickedAlt = unavailablePicked ? alternativePaidPlan(forSale, unavailablePicked.id) : null
+  const allSoldOut = forSale.length > 0 && forSale.every((p) => !p.available)
+  const startUpgrade = (p: Plan) =>
+    pay({
+      amountIdr: firstChargeIdr(p),
+      purpose: t("Upgrade to {plan}", { plan: p.name }),
+      warning: pendingUrl && pending && pending.planId !== p.id
+        ? t("This replaces the open invoice for {name}.", { name: pending.planName })
+        : undefined,
+      create: async () => (await upgrade.mutateAsync({ instanceId, planId: p.id, idempotencyKey: `${visit}:${p.id}` })).payment,
+    })
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
@@ -280,6 +329,39 @@ function FreeUpgrade({
             : t("This instance is on Starter Free. Upgrade to a paid plan to keep it running after the free trial, with everything it already has: your agent, its memory and your connections.")}
         </AlertDescription>
       </Alert>
+
+      {unavailablePicked ? (
+        <Alert role="status">
+          <AlertTitle>{t("{plan} is not available right now", { plan: unavailablePicked.name })}</AlertTitle>
+          <AlertDescription className="grid gap-2">
+            <p>
+              {t(unavailablePicked.availability === "infrastructure_full" ? "Server full right now" : unavailablePicked.availability === "sold_out" ? "Sold out right now" : "Not available yet")}.
+            </p>
+            {pickedAlt ? (
+              <Button type="button" size="sm" variant="outline" disabled={upgrade.isPending || paying} onClick={() => startUpgrade(pickedAlt)}>
+                {t("Choose {plan}", { plan: pickedAlt.name })}
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {allSoldOut ? (
+        <Alert role="status">
+          <AlertTitle>{t("No plan is open for your account")}</AlertTitle>
+          <AlertDescription className="grid gap-2">
+            <p>{t("Every plan is out of stock for your account right now. Try again later or contact support.")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" disabled={checkingPlans} onClick={onRefreshPlans}>
+                {checkingPlans ? t("Checking…") : t("Check availability")}
+              </Button>
+              <Button asChild size="sm" variant="ghost">
+                <Link href={`/support/tickets/new?agent=${encodeURIComponent(instanceId)}`}>{t("Contact support")}</Link>
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {pending ? (
         <Alert>
@@ -331,34 +413,44 @@ function FreeUpgrade({
           <p className="text-muted-foreground">{t("No paid plan is for sale right now.")}</p>
         ) : (
           <ul className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-            {forSale.map((p) => (
-              <UpgradeCard
-                key={p.id}
-                plan={p}
-                recommended={p.id === recommended?.id}
-                creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)}
-                disabled={!p.available || upgrade.isPending || paying}
-                label={
-                  !p.available
-                    ? t(p.availability === "infrastructure_full" ? "Server full right now" : p.availability === "sold_out" ? "Sold out right now" : "Not available yet")
-                    : (upgrade.isPending || paying) && upgrade.variables?.planId === p.id
-                      ? t("Preparing payment…")
-                      : covers(firstChargeIdr(p))
-                        ? t("Upgrade to {plan} from balance", { plan: p.name })
-                        : t("Upgrade to {plan}", { plan: p.name })
-                }
-                onUpgrade={() =>
-                  pay({
-                    amountIdr: firstChargeIdr(p),
-                    purpose: t("Upgrade to {plan}", { plan: p.name }),
-                    warning: pendingUrl && pending && pending.planId !== p.id
-                      ? t("This replaces the open invoice for {name}.", { name: pending.planName })
-                      : undefined,
-                    create: async () => (await upgrade.mutateAsync({ instanceId, planId: p.id, idempotencyKey: `${visit}:${p.id}` })).payment,
-                  })
-                }
-              />
-            ))}
+            {forSale.map((p) => {
+              const isPendingCard = Boolean(pending && pendingUrl && pending.latestPayment && pending.planId === p.id)
+              const isSelectedCard = !isPendingCard && !pendingUrl && pickedPlan?.available === true && pickedPlan.id === p.id
+              return (
+                <UpgradeCard
+                  key={p.id}
+                  plan={p}
+                  recommended={p.id === recommended?.id}
+                  selected={isSelectedCard}
+                  pendingPayment={isPendingCard}
+                  creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)}
+                  disabled={(!isPendingCard && !p.available) || upgrade.isPending || paying}
+                  label={
+                    isPendingCard
+                      ? t("Continue payment")
+                      : !p.available
+                        ? t(p.availability === "infrastructure_full" ? "Server full right now" : p.availability === "sold_out" ? "Sold out right now" : "Not available yet")
+                        : (upgrade.isPending || paying) && upgrade.variables?.planId === p.id
+                          ? t("Preparing payment…")
+                          : covers(firstChargeIdr(p))
+                            ? t("Upgrade to {plan} from balance", { plan: p.name })
+                            : t("Upgrade to {plan}", { plan: p.name })
+                  }
+                  onUpgrade={() => {
+                    if (isPendingCard && pending?.latestPayment) {
+                      pay({
+                        amountIdr: pending.latestPayment.amountIdr,
+                        purpose: t("Upgrade to {plan}", { plan: pending.planName }),
+                        expiresAt: pending.latestPayment.expiresAt,
+                        create: async () => pending.latestPayment!,
+                      })
+                      return
+                    }
+                    startUpgrade(p)
+                  }}
+                />
+              )
+            })}
           </ul>
         )}
         {forSale.some((p) => p.availability === "infrastructure_full") ? (

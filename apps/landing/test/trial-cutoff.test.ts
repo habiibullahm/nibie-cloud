@@ -19,6 +19,8 @@ describe("end of new free trials", () => {
     const pricing = renderToStaticMarkup(createElement(Pricing, { headingLevel: "page" }))
     expect(pricing).toContain(FREE_TRIAL_DEADLINE)
     expect(pricing).toContain('id="paket-berbayar"')
+    expect(pricing).toMatch(/<div[^>]*hidden=""[^>]*>[\s\S]*Starter Free/)
+    expect(pricing).not.toMatch(/id="paket-berbayar" class="[^"]*mt-8/)
   })
 
   it("drops the trial from the hero badge once closed", () => {

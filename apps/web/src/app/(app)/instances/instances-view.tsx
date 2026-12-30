@@ -22,6 +22,7 @@ import {
   isPendingPurchase,
   isRenewal,
   payableUrl,
+  pendingUpgradeOf,
   retryHref,
   subscriptionOfInstance,
 } from "@/lib/billing"
@@ -237,6 +238,8 @@ function InstanceCard({ instance }: { instance: Instance }) {
   const p = presentStatus(instance.status)
   // Right after an upgrade is paid the trial end is still set until the instance restarted.
   const trial = billedPlanId ? null : trialInfo(instance)
+  const pendingUpgrade = billedPlanId ? null : pendingUpgradeOf(subs.data, instance.id)
+  const hasPendingUpgrade = !!pendingUpgrade && payableUrl(pendingUpgrade.latestPayment) !== null
   const reason = instance.statusReason ?? (p.tone === "ok" ? null : p.defaultReason)
 
   return (
@@ -258,7 +261,16 @@ function InstanceCard({ instance }: { instance: Instance }) {
       {/* A backend statusReason is English; only the default reasons have translations. */}
       {trial?.phase !== "ended" && reason ? <p className="text-muted-foreground sm:col-start-1">{t(reason)}</p> : null}
       {trial ? <p className="text-muted-foreground sm:col-start-1">{trialText(trial, t, lang)}</p> : null}
-      {trial && !retentionPassed(trial) && trialUrgent(trial) ? (
+      {hasPendingUpgrade && pendingUpgrade ? (
+        <>
+          <p className="text-foreground sm:col-start-1">
+            {t("Upgrade to {plan} is waiting for payment", { plan: pendingUpgrade.planName })}
+          </p>
+          <Button asChild size="sm" className="relative z-10 w-fit sm:col-start-1">
+            <Link href={`/instances/${instance.id}/billing`}>{t("Continue payment")}</Link>
+          </Button>
+        </>
+      ) : trial && !retentionPassed(trial) && trialUrgent(trial) ? (
         // Above the card's own link, which covers the whole card.
         <Button asChild size="sm" className="relative z-10 w-fit sm:col-start-1">
           <Link href={`/instances/${instance.id}/billing`}>{t("See paid plans")}</Link>

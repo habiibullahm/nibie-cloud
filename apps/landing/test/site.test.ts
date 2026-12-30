@@ -5,6 +5,7 @@ import { ClosingCta } from "@/components/site/closing-cta"
 import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { Pricing } from "@/components/site/pricing"
+import { SiteHeader } from "@nibie/ui"
 import { UseCases } from "@/components/site/use-cases"
 import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
 import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTierBadgeText, freeTierCtaHref, freeTierCtaLabel, freeTierNote, freeTrialDays, isFreeTierFull, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
@@ -51,7 +52,7 @@ describe("plans", () => {
   it("matches the Pro plans in deploy/sql/2026-11-23-pro-plans.sql (owner, 2026-11-23)", () => {
     expect(PLANS.find((p) => p.id === "pro")).toMatchObject({ priceIdr: 49_000, creditUsd: 0, cpu: 2, ramGb: 2, storageGb: 20 })
     expect(PLANS.find((p) => p.id === "pro-kredit")).toMatchObject({ priceIdr: 79_000, creditUsd: 2, cpu: 2, ramGb: 2, storageGb: 20 })
-    expect(PRICING_INTRO).toBe("Uji coba Starter Free 14 hari bisa dimulai sampai 31 Desember 2026, selama kapasitas server tersedia. Paket berbayar mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta.")
+    expect(PRICING_INTRO).toBe("Paket berbayar mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta.")
   })
 
   it("gives only Hosting a first month price, stated from data", () => {
@@ -208,6 +209,12 @@ describe("hero", () => {
     expect(html(0)).not.toMatch(/beta/i)
   })
 
+  it("describes Console as an AI implementation partner in the product menu", () => {
+    const html = renderToStaticMarkup(createElement(SiteHeader, { locale: "id", product: "cloud" }))
+    expect(html).toContain("Partner implementasi AI untuk bisnis.")
+    expect(html).not.toContain("Layanan API AI dengan merek sendiri")
+  })
+
   it("uses the final Cloud positioning and links assisted implementation to Nibie Console", () => {
     const heroHtml = html(14)
     const useCasesHtml = renderToStaticMarkup(createElement(UseCases))
@@ -265,11 +272,11 @@ describe("product features", () => {
 })
 
 describe("closing cta", () => {
-  it("renders the bordered CTA copy, actions, and destinations without hardcoding free availability", () => {
+  it("renders the full-width CTA copy, actions, and destinations without hardcoding free availability", () => {
     const html = renderToStaticMarkup(createElement(ClosingCta))
     expect(html).toContain("Siap menjalankan AI agent-mu?")
     expect(html).toContain("Fokus pada pekerjaanmu. Kami yang mengurus server Hermes.")
-    expect(html).toContain('data-slot="card"')
+    expect(html).toContain('aria-labelledby="closing-cta-title"')
     expect(html).toContain("Buat AI Agent")
     expect(html).toContain(`href="${SITE.registerUrl}"`)
     expect(html).toContain("Hubungi kami")

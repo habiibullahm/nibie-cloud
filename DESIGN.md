@@ -211,29 +211,7 @@ Compact buttons, inputs and selects use 14px text, 32px height and a 6px radius.
 
 Art direction: **Technical Editorial Minimalism** (benchmarked against Linear for visual taste and motion, Vercel for precision, Railway for product storytelling, Resend for restraint, and NibieRouter for ecosystem consistency).
 
-Use the same 1200px measure and responsive gutters. Lead with the product, frame the hero with an abstract Updraft-inspired contour backdrop that stays quiet behind the headline and guides the eye into the real dashboard preview, then alternate editorial compositions across features (hairline matrix), onboarding (unboxed numbered strip), pricing (structured cards + compact footnote and Console bar), FAQ (asymmetric 1:2 split accordion), and closing CTA (bordered horizontal tonal panel). Avoid repetitive card grids, decorative clutter, or excessive prose. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and hover/focus underline feedback for standalone links.
-
-## Motion
-
-All interactive and marketing motion shares one token scale in `apps/cloud-ui/theme.css`. Motion stays calm, composite-only (`opacity`, `transform`, color/border), and honors `prefers-reduced-motion: reduce`.
-
-| Token | Value | Role |
-| --- | --- | --- |
-| `--motion-micro` | `150ms` | Button hover/active, link states, icon transitions |
-| `--motion-standard` | `200ms` | Navigation scroll chrome, accordion expansion, surface transitions |
-| `--motion-reveal` | `460ms` | Hero entrance and one-shot section reveals |
-| `--motion-stagger` | `60ms` | Hero element entrance stagger |
-| `--motion-distance` | `10px` | Vertical reveal translation offset |
-| `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | Primary easing curve across UI and marketing |
-| `--motion-ambient` | `30s` | Ultra-slow hero contour cycle |
-
-Keep content immediately available in SSR HTML without layout shift or hydration mismatch. Section reveals run once on entry and never replay on scroll up. Never use scroll hijacking, bounce curves, typewriter effects, or aggressive parallax.
-
-### Landing hero (#217)
-
-Use the 1200px container with 40px top and 24px bottom padding. Center the display heading with unit line height and -0.045em tracking. Limit the lead to 38rem, with 16px text on phones and 18px from 640px. Keep 12px between text blocks and 20px before the actions.
-
-Use large buttons with a neutral primary action and an outline for pricing. Keep 24px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components. Place help links below the demo, alongside benefits on desktop and underneath them on smaller screens. Underline links on hover.
+Use the same 1200px measure and responsive gutters. Lead with the product, frame the hero with an abstract Updraft-inspired contour backdrop that stays quiet behind the headline and guides the eye into the real dashboard preview, then alternate editorial compositions across features (hairline matrix), onboarding (unboxed numbered strip), pricing (structured cards + compact footnote and Console bar), FAQ (asymmetric 1:2 split accordion), and closing CTA (compact tonal strip). Avoid repetitive card grids, decorative clutter, or excessive prose. Main landing actions use the foreground fill and background text in both themes. Keep visible focus rings and hover/focus underline feedback for standalone links.
 
 ## Layout
 
@@ -259,6 +237,38 @@ Corner radius scale:
 - `rounded.sm` — 4px
 - `rounded.control` — 6px
 - `rounded.md` — 8px
+
+## Motion
+
+All interactive and marketing motion shares one token scale in `apps/cloud-ui/theme.css`. Motion stays calm, using `opacity`, `transform`, `clip-path` and color, and honors `prefers-reduced-motion: reduce`.
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `--motion-micro` | `150ms` | Button hover/active, link states, icon transitions |
+| `--motion-standard` | `200ms` | Navigation scroll chrome, accordion expansion, surface transitions |
+| `--motion-reveal` | `460ms` | One-shot section reveals |
+| `--motion-stagger` | `60ms` | Shared stagger interval |
+| `--motion-distance` | `10px` | Vertical reveal translation offset |
+| `--motion-ease` | `cubic-bezier(0.22, 1, 0.36, 1)` | Primary easing curve across UI and marketing |
+| `--motion-ambient` | `30s` | Ultra-slow hero contour cycle |
+
+Keep content immediately available in SSR HTML without layout shift or hydration mismatch. Section reveals run once on entry and never replay on scroll up. Never use scroll hijacking, bounce curves, typewriter effects, or aggressive parallax.
+
+### Marketing home (#225)
+
+The marketing home (`/` and `/en`) keeps the original Updraft contours, neutral shadows and theme-aware surfaces. Use 32px section padding and compact numbered setup rows with a sticky heading on tall desktop screens. Use the Cloud identity blue for two overlapping radial gradients behind the hero actions and demo, a subtle glow at the base of the closing section and the setup rule. Use 16% and 7% tint in Light, 32% and 13% in Dark. Over the gradient, blend 65% primary with secondary for supporting text and halve contour opacity on small screens. The footer shows localized labels for System, Light and Dark on the shared theme switch below the brand description. Keep the header switch icon-only.
+
+Display the headline, lead, actions and disclosures at full opacity on first paint. Use native wheel, touch and trackpad scrolling. Only same-page links use a short eased scroll. Keep motion on the contours, blue glow, demo and sections below the fold.
+
+Reuse the Updraft curves beside the feature heading and behind the closing actions. Set the feature statement in Bricolage Grotesque at 32 to 48px. Pair a labeled sample conversation with the setup list. Draw the connecting rules behind the numbers without clipping text. Keep pricing, FAQ and form controls in normal flow.
+
+Place benefits above the preview and help links below it. Allow an 8px desktop lift and subtle perspective that settle as the demo comes into view. Short screens, mobile and reduced motion show the complete list in flow. Keep native focus and history navigation. Touch actions have a 44px minimum target.
+
+### Landing hero (#217)
+
+Use the 1200px container with 24px top and 16px bottom padding. Center the display heading with unit line height and -0.045em tracking. Limit the lead to 38rem, with 16px text on phones and 18px from 640px. Keep 8px between text blocks and 16px before the actions.
+
+Use large buttons with a neutral primary action and an outline for pricing. Keep 16px before the 62rem-wide demo. The demo uses the same neutral action, compact dashboard sizing and resource components. Place help links below the demo. Underline links on hover.
 
 ## Components
 
@@ -342,4 +352,4 @@ Corner radius scale:
 - Don't use color alone to convey instance state; pair badges with text (active, degraded, stopped, failed).
 - Exception (approved 2026-11-17): the "Continue with Google" button carries Google's own four-color "G" mark, because Google's sign-in branding requires it. It is the only third-party logo and the only non-Lucide icon; it sits inside an outline button that otherwise follows these tokens, and its colors are not tokens for any other use.
 - Exception (approved 2026-12-14, updated for Brand System v2 on 2026-12-27): the landing page header and footer come from the shared Nibie package `@nibie/ui` (`^0.3.0`; lockup, Products panel, phone menu, footer with a "Produk Nibie lainnya" row), the chrome planned for every Nibie product. It is native HTML, not a second component library: it reads this file's tokens through the mapping in `apps/cloud-ui/theme.css` (ivory to {colors.neutral}, ink to {colors.primary}, line to {colors.border}, brand to the neutral action), so it adds no UI color. Its lockup sets the joined `NibieCloud` wordmark in Bricolage Grotesque 600 ("Nibie" in neutral foreground, "Cloud" in identity blue `#4CA5DE` dark / `#19679B` light).
-- Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs to the mark, wordmark suffix, and restrained low-opacity hero contour accents inspired by the Updraft mark; never use it for buttons, links, or interactive surfaces.
+- Approved asset (2026-11-18, updated for Brand System v2 on 2026-12-27): the Nibie Cloud Updraft mark (`brand/cloud` from `@nibie/ui`). Landing, dashboard, and docs ship matching `src/app/icon.svg`, `favicon.ico`, `icon.png`, and `apple-icon.png`, plus `mark-paper.svg` (and `apps/landing/public/brand/cloud-mark.png` staged for the two-step email swap). Identity blue (`#4CA5DE` dark, on `#0A0A0A`; `#19679B` light, on `#FAFAFA`) belongs to the mark, wordmark suffix, and the marketing home’s Updraft contours, atmospheric gradients and setup rule; never use it for buttons, links, or interactive surfaces.

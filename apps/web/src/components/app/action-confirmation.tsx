@@ -24,7 +24,7 @@ interface Confirmation {
 
 type Request = Confirmation & { cancelLabel: string; pathname: string }
 
-const ConfirmationContext = createContext<((action: Confirmation, cancelLabel: string) => void) | null>(null)
+const ConfirmationContext = createContext<((action: Confirmation, cancelLabel: string) => () => void) | null>(null)
 
 export function useActionConfirmation() {
   const confirm = useContext(ConfirmationContext)
@@ -42,11 +42,17 @@ export function ActionConfirmation({ children }: { children: React.ReactNode }) 
   if (action && action.pathname !== pathname) setAction(null)
 
   function request(next: Confirmation, cancelLabel: string) {
-    if (pending.current?.pathname === pathname) return
+    if (pending.current?.pathname === pathname) return () => {}
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const nextAction = { ...next, cancelLabel, pathname }
     pending.current = nextAction
     setAction(nextAction)
+    return () => {
+      if (pending.current === nextAction) {
+        pending.current = null
+        setAction(null)
+      }
+    }
   }
 
   return (

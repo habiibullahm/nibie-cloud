@@ -11,7 +11,7 @@ overrides:
 
 patchedDependencies:
   '@habiibullahm/ui@0.3.0':
-    hash: ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5
+    hash: 0d3713d0b27b896f4a912a30d3e681376f4fa1301261655ac6444006a197ca0f
     path: patches/@habiibullahm__ui@0.3.0.patch
 
 importers:
@@ -23,13 +23,19 @@ importers:
         version: file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       '@nibie/ui':
         specifier: npm:@habiibullahm/ui@^0.3.0
-        version: '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)'
+        version: '@habiibullahm/ui@0.3.0(patch_hash=0d3713d0b27b896f4a912a30d3e681376f4fa1301261655ac6444006a197ca0f)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      gsap:
+        specifier: ^3.15.1
+        version: 3.15.1
+      lenis:
+        specifier: ^1.3.32
+        version: 1.3.32(react@19.3.1)
       lucide-react:
         specifier: ^1.72.0
         version: 1.73.0(@types/react@19.3.0)(react@19.3.1)
@@ -2399,6 +2405,9 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
+  gsap@3.15.1:
+    resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
+
   has-bigints@1.1.0:
     resolution: {integrity: sha512-R3pbpkcIqv2Pm3dUwgjclDRVmWpTJW2DcMzcIhEXEx1oh/CEMObMm3KLmRJOdvhM7o4uQBnwr8pzRK2sJWIqfg==}
     engines: {node: '>= 0.4'}
@@ -2623,6 +2632,20 @@ packages:
   language-tags@1.0.9:
     resolution: {integrity: sha512-MbjN408fEndfiQXbFQ1vnd+1NoLDsnQW41410oQBXiyXDMYH5z505juWa4KUE1LqxRC7DgOgZDbKLxHIwm27hA==}
     engines: {node: '>=0.10'}
+
+  lenis@1.3.32:
+    resolution: {integrity: sha512-tDXuM5pj4RvZ3XIqp112ysB0k81Kzbv6I99vfk8QuDTTp2PEZ/3nZRRmYPPHCdvsTo4sgeU9O2gk2xazlTjDig==}
+    peerDependencies:
+      '@nuxt/kit': '>=3.0.0'
+      react: '>=17.0.0'
+      vue: '>=3.0.0'
+    peerDependenciesMeta:
+      '@nuxt/kit':
+        optional: true
+      react:
+        optional: true
+      vue:
+        optional: true
 
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
@@ -3714,7 +3737,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.3.0(patch_hash=ee8dcea06264db5dbb1f7ff75796d56c7c2be3d4ceffe205bc8fbb63a5495ec5)(react@19.3.1)':
+  '@habiibullahm/ui@0.3.0(patch_hash=0d3713d0b27b896f4a912a30d3e681376f4fa1301261655ac6444006a197ca0f)(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
@@ -5810,6 +5833,8 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
+  gsap@3.15.1: {}
+
   has-bigints@1.1.0: {}
 
   has-flag@4.0.0: {}
@@ -6026,6 +6051,10 @@ snapshots:
   language-tags@1.0.9:
     dependencies:
       language-subtag-registry: 0.3.23
+
+  lenis@1.3.32(react@19.3.1):
+    optionalDependencies:
+      react: 19.3.1
 
   levn@0.4.1:
     dependencies:

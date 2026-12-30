@@ -34,7 +34,7 @@ export function RouterModelList({ models, locked = [], value, onChange, currentI
   return (
     <>
     <div className="grid gap-2">
-      <Label htmlFor={`${idPrefix}-search`}>Cari model</Label>
+      <Label htmlFor={`${idPrefix}-search`}>{t("Search models")}</Label>
       <Input
         id={`${idPrefix}-search`}
         type="search"
@@ -43,11 +43,11 @@ export function RouterModelList({ models, locked = [], value, onChange, currentI
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }}
-        placeholder="Nama atau ID"
+        placeholder={t("Name or ID")}
       />
     </div>
     {shown.length === 0 && !defaultOption ? (
-      lockedMatches.length === 0 ? <p className="text-muted-foreground">No model matches “{query.trim()}”.</p> : null
+      lockedMatches.length === 0 ? <p className="text-muted-foreground">{t("No model matches “{query}”.", { query: query.trim() })}</p> : null
     ) : (
       <RadioGroup
         value={value}
@@ -77,8 +77,8 @@ export function RouterModelList({ models, locked = [], value, onChange, currentI
             <span className="grid min-w-0 gap-1">
               <span className="inline-flex flex-wrap items-center gap-2">
                 <span className="type-label">{m.name}</span>
-                {m.free ? <Badge>Free</Badge> : null}
-                {m.id === currentId ? <Badge variant="outline">Current</Badge> : null}
+                {m.free ? <Badge>{t("Free")}</Badge> : null}
+                {m.id === currentId ? <Badge variant="outline">{t("Current")}</Badge> : null}
               </span>
               <span className="type-mono break-all text-muted-foreground">{m.id}</span>
               {m.free ? null : (
