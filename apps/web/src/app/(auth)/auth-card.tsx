@@ -24,6 +24,7 @@ import {
 import { useT } from "@/lib/i18n"
 import { visiblePackages } from "@/lib/plan-visibility"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
+import { useTrialClosed } from "@/lib/trial-cutoff"
 
 type Step = { kind: "form" } | { kind: "code"; email: string }
 
@@ -37,15 +38,17 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter()
   const t = useT()
   const register = mode === "register"
+  const trialClosed = useTrialClosed()
   const [choice, setChoice] = useState("")
   useEffect(() => {
-    if (!register) return
     const value = new URLSearchParams(location.search).get("package") ?? ""
     if (visiblePackages().includes(value)) {
       queueMicrotask(() => setChoice(value))
     }
-  }, [register])
-  const deploy = choice ? `/deploy?package=${encodeURIComponent(choice)}` : "/deploy"
+  }, [])
+  const query = choice ? `?package=${encodeURIComponent(choice)}` : ""
+  const deploy = `/deploy${query}`
+  const destination = register || choice ? deploy : "/instances"
   const live = authConfigured()
   const siteKey = live ? turnstileSiteKey() : null
   const [step, setStep] = useState<Step>({ kind: "form" })
@@ -87,7 +90,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const supabase = getSupabase()
-    if (!supabase) return router.push(register ? deploy : "/instances")
+    if (!supabase) return router.push(destination)
     const form = new FormData(e.currentTarget)
     const email = String(form.get("email") ?? "").trim()
     const password = String(form.get("password") ?? "")
@@ -107,7 +110,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
       return toCode(email, t("This email is not confirmed yet. Enter the code from our email, or send a new one."), false)
     }
     if (e2) return setError(authErrorMessage(e2, "sign-in"))
-    router.push("/instances")
+    router.push(destination)
   }
 
   async function verify(e: React.FormEvent<HTMLFormElement>) {
@@ -244,7 +247,13 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <Card>
       <CardHeader>
         <h1 className="type-h1">{register ? t("Create account") : t("Sign in")}</h1>
-        <CardDescription>{register ? t("Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.") : t("Welcome back.")}</CardDescription>
+        <CardDescription>
+          {register
+            ? trialClosed
+              ? t("Creating an account is free. Choose a paid plan after signing up to deploy an agent.")
+              : t("Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.")
+            : t("Welcome back.")}
+        </CardDescription>
         {choice && <p>{t("Your choice · {plan}. Check the price and availability after you sign in.", { plan: choice })}</p>}
       </CardHeader>
       <form onSubmit={submit}>
@@ -304,7 +313,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           </Button>
           <p className="text-center text-muted-foreground">
             {register ? t("Already have an account?") : t("New to Nibie Cloud?")}{" "}
-            <Link href={register ? "/sign-in" : "/register"} className="hit-area relative text-foreground underline underline-offset-4">
+            <Link href={`${register ? "/sign-in" : "/register"}${query}`} className="hit-area relative text-foreground underline underline-offset-4">
               {register ? t("Sign in") : t("Create an account")}
             </Link>
           </p>

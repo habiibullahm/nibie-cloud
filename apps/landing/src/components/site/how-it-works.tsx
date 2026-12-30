@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ctaHref, FREE_TRIAL_DEADLINE } from "@/lib/site"
+import { ctaHref } from "@/lib/site"
 
 const STEPS = [
   {
@@ -66,7 +66,7 @@ export function HowItWorks({ en = false }: { en?: boolean } = {}) {
             <a href={ctaHref("Buat AI Agent")}>{en ? "Create an agent" : "Buat AI Agent"} <ArrowRight aria-hidden /></a>
           </Button>
           <p className="text-sm text-muted-foreground">
-            {en ? "Paid model usage is billed separately." : `Starter Free tersedia selama ada slot hingga ${FREE_TRIAL_DEADLINE}. Pemakaian model berbayar ditagih terpisah.`}
+            {en ? "Paid model usage is billed separately." : "Pemakaian model berbayar ditagih terpisah."}
           </p>
         </div>
       </div>

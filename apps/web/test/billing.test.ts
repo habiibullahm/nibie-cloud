@@ -294,6 +294,35 @@ describe("plan change UI", () => {
     expect(html).not.toContain("Switch to Hosting")
     expect(html).not.toContain("coming soon")
     expect(html).toContain("The period end stays the same. Moving to a smaller plan is not possible yet.")
+    expect(html).toContain("Hosting only. AI usage is billed separately.")
+    expect(html).toContain("Includes US$3 AI credit every month, in NibieRouter")
+  })
+
+  it("highlights a picked target plan and explains when the picked plan is current or ineligible", () => {
+    const renderSwitch = (picked: string) =>
+      renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(
+            FixedLang,
+            { value: "en" },
+            createElement(
+              ActionConfirmation,
+              null,
+              createElement(PlanChangeSection, {
+                sub: sub({ planId: hostingKredit.id, planName: hostingKredit.name }),
+                current: hostingKredit,
+                plans: [free, hosting, hostingKredit, pro, proKredit],
+                picked,
+              })
+            )
+          )
+        )
+      )
+    expect(renderSwitch("Pro")).toContain("Selected plan")
+    expect(renderSwitch("Hosting + Kredit")).toContain("Hosting + Kredit is already your current plan.")
+    expect(renderSwitch("Hosting")).toContain("Hosting is not available as a switch")
   })
 
   it("renders HOSTING_PLAN_CHANGE invoice items in English and Indonesian", () => {

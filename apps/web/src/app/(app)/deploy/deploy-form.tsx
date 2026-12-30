@@ -1,6 +1,7 @@
 "use client"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Info, Rocket, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -8,6 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { KeyValue } from "@/components/app/key-value"
+import { ModelUpsell } from "@/components/app/model-upsell"
+import { CreditValueLine } from "@/components/app/plan-offer"
 import { QueryFallback } from "@/components/app/query-fallback"
 import { useActionConfirmation } from "@/components/app/action-confirmation"
 import { RouterModelList } from "@/components/app/router-model-list"
@@ -15,20 +19,23 @@ import { PageHeader, SectionTitle } from "@/components/app/page-header"
 import { PreviewNote } from "@/components/app/preview-note"
 import { PayButton, usePay } from "@/components/app/pay-button"
 import { WaitlistJoin } from "@/components/app/waitlist-join"
-import { errorMessage, useAiModels, useApiMode, useCheckout, useCreateInstance, useInstances, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
-import type { CheckoutResult } from "@/lib/api"
+import { errorMessage, useAiAccount, useAiModels, useApiMode, useCheckout, useCreateInstance, useInstances, usePlans, useRegions, useSubscriptions } from "@/hooks/use-hermes"
+import { ApiError, type CheckoutResult } from "@/lib/api"
 import { firstChargeIdr, firstMonthText, isPendingPurchase, payableUrl } from "@/lib/billing"
+import { creditValueIdr } from "@/lib/credit-value"
 import { cn } from "@/lib/utils"
 import { formatCpu, formatMb, formatPriceIdr, formatUsdAmount } from "@/lib/format"
+import { alternativePaidPlan, matchPlan, normalizePackageParam } from "@/lib/plan-choice"
 import { visiblePlans } from "@/lib/plan-visibility"
-import { FREE_TRIAL_DEADLINE } from "@/lib/trial-cutoff"
+import { FREE_TRIAL_CLOSES_AT, FREE_TRIAL_DEADLINE, freeTrialClosed, useTrialClosed } from "@/lib/trial-cutoff"
 import { useT } from "@/lib/i18n"
 import { useLang } from "@/lib/prefs"
 import { AccountLimit } from "./account-limit"
 import { keyForBody, type KeySlot } from "./idempotency-key"
-import { initialPlan } from "./initial-plan"
+import { resolveDeployPlans } from "./initial-plan"
 import { keepModel } from "./model-choice"
 import { validateInstanceName } from "./validate-name"
+const ALT_FAILURE_CODES = new Set(["free_trial_closed", "free_trial_used", "capacity_full", "plan_sold_out"])
 export function DeployForm() {
   const t = useT()
   const lang = useLang()
@@ -38,10 +45,12 @@ export function DeployForm() {
   const regions = useRegions()
   const create = useCreateInstance()
   const checkout = useCheckout()
+  const idrPerUsd = useAiAccount().data?.rate.idrPerUsd ?? null
   // One key per request body: a double submit or retry cannot provision twice (PRD §15.8), but a changed name, plan or model starts a new order.
   const keySlot = useRef<KeySlot | null>(null)
   // "Deploy again" on an expired order links here with its name and plan (lib/billing deployAgainHref).
   const search = useSearchParams()
+  const pickedQuery = search.get("package") ?? search.get("plan")
   const [name, setName] = useState(() => search.get("name") ?? "")
   const [touched, setTouched] = useState(false)
   const [regionId, setRegionId] = useState<string>("")
@@ -57,17 +66,23 @@ export function DeployForm() {
   const region = placeable.find((r) => r.id === (regionId || placeable[0]?.id))
   const regionReady = !showRegion || region !== undefined
   // Pro plans are hidden while HIDE_PRO_PLANS is on (the backend already omits them; this also covers mock previews).
-  const availablePlans = useMemo(() => visiblePlans(plans.data ?? []), [plans.data])
-  const openPlans = availablePlans.filter((p) => p.available)
-  const freePlan = availablePlans.find((p) => p.monthlyPriceIdr === null)
-  const freeFull = freePlan !== undefined && !freePlan.available && freePlan.availability === "infrastructure_full"
-  const freeClosed = freePlan?.availability === "trial_closed"
+  const clockClosed = useTrialClosed()
+  const [hadFreeSelection, setHadFreeSelection] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const initial = initialPlan(availablePlans, search.get("package"))
-  const selected = availablePlans.find(p => p.id === (planId || initial?.id))
-  const plan = selected?.available && !plans.isError ? selected : undefined
-  // A paid start nobody picked: keep the other plans in sight.
-  const fallback = !planId && !search.get("package") && initial?.monthlyPriceIdr != null
+  const catalog = useMemo(() => visiblePlans(plans.data ?? []), [plans.data])
+  const { availablePlans, openPlans, freePlan, hasPaidPlans, freeFull, freeClosed, pickedFreeQuery, selected, plan, fallback } = resolveDeployPlans(catalog, {
+    clockClosed,
+    pickedQuery,
+    planId,
+    hadFreeSelection,
+    plansError: plans.isError,
+  })
+  if (!freeClosed && selected?.monthlyPriceIdr === null && !hadFreeSelection) {
+    setHadFreeSelection(true)
+  }
+  const pickedPlanObj = matchPlan(availablePlans, pickedQuery)
+  const pickedPlanLabel = pickedFreeQuery && freeClosed ? undefined : (pickedPlanObj?.name ?? (normalizePackageParam(pickedQuery) || undefined))
+  const selectedAlt = selected && !selected.available && !plans.isError ? alternativePaidPlan(availablePlans, selected.id) : null
   const visible = expanded || fallback || !plan ? availablePlans : [plan]
   const reasons = {
     account_limit: "You already have an agent",
@@ -75,7 +90,7 @@ export function DeployForm() {
     trial_closed: "Registration closed",
     slots_full: "Free slots full",
     infrastructure_full: "Capacity full",
-    sold_out: "Plan not available yet",
+    sold_out: "Sold out right now",
     unknown: "Could not check yet",
     available: "Available",
   }
@@ -92,11 +107,60 @@ export function DeployForm() {
   const openPaid = (r: CheckoutResult) => router.push(r.subscription.instanceId ? `/instances/${r.subscription.instanceId}` : "/instances")
   const fromBalance = priced && covers(plan ? firstChargeIdr(plan) : null)
   const busy = create.isPending || checkout.isPending || paying
+  const dismissFreeConfirm = useRef<(() => void) | null>(null)
+  const { refetch: refetchPlans, dataUpdatedAt: plansUpdatedAt } = plans
   const failure = create.error ?? checkout.error
+  const failureCode = failure instanceof ApiError ? failure.code : null
+  const failureAlt = failureCode && ALT_FAILURE_CODES.has(failureCode) ? alternativePaidPlan(availablePlans, plan?.id) : null
+  useEffect(() => {
+    if (freeClosed) {
+      dismissFreeConfirm.current?.()
+      dismissFreeConfirm.current = null
+    }
+  }, [freeClosed])
+  useEffect(() => {
+    if (hasPaidPlans && clockClosed && !busy && plansUpdatedAt > 0 && plansUpdatedAt < FREE_TRIAL_CLOSES_AT) {
+      void refetchPlans({ cancelRefetch: false })
+    }
+  }, [hasPaidPlans, clockClosed, busy, plansUpdatedAt, refetchPlans])
+  useEffect(() => {
+    const onResume = () => {
+      if (busy) return
+      const now = Date.now()
+      const stale = now - plansUpdatedAt >= 15_000
+      const crossedCutoff = hasPaidPlans && freeTrialClosed(now) && plansUpdatedAt > 0 && plansUpdatedAt < FREE_TRIAL_CLOSES_AT
+      if (stale || crossedCutoff) void refetchPlans({ cancelRefetch: false })
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") onResume()
+    }
+    window.addEventListener("pageshow", onResume)
+    window.addEventListener("focus", onResume)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.removeEventListener("pageshow", onResume)
+      window.removeEventListener("focus", onResume)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [busy, hasPaidPlans, plansUpdatedAt, refetchPlans])
+  const resetErrors = () => {
+    if (create.error) create.reset()
+    if (checkout.error) checkout.reset()
+  }
+  const choosePlan = (id: string) => {
+    resetErrors()
+    setHadFreeSelection(freePlan?.id === id)
+    setPlanId(id)
+    setModel("")
+  }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     setTouched(true)
     if (busy || plans.isFetching || nameError || !plan || !regionReady) return
+    if (!priced && hasPaidPlans && freeTrialClosed()) {
+      void refetchPlans({ cancelRefetch: false })
+      return
+    }
     keySlot.current = keyForBody(keySlot.current, { name: name.trim(), planId: plan.id, model: chosenModel })
     const idempotencyKey = keySlot.current.key
     if (priced) {
@@ -111,14 +175,21 @@ export function DeployForm() {
       })
       return
     }
-    confirmAction({
+    dismissFreeConfirm.current = confirmAction({
       title: t("Deploy instance?"),
       description: t("Deploy {name} on {plan}", { name: name.trim(), plan: plan.name }),
       label: t("Deploy instance"),
-      run: () => create.mutate(
-        { input: { name: name.trim(), planId: plan.id, ...(chosenModel ? { model: chosenModel } : {}) }, idempotencyKey },
-        { onSuccess: (instance) => router.push(`/instances/${instance.id}`) }
-      ),
+      run: () => {
+        dismissFreeConfirm.current = null
+        if (hasPaidPlans && freeTrialClosed()) {
+          void refetchPlans({ cancelRefetch: false })
+          return
+        }
+        create.mutate(
+          { input: { name: name.trim(), planId: plan.id, ...(chosenModel ? { model: chosenModel } : {}) }, idempotencyKey },
+          { onSuccess: (instance) => router.push(`/instances/${instance.id}`) }
+        )
+      },
     })
   }
   // Not while an order is running or just made its instance: the form then still shows the payment or opens that instance.
@@ -126,7 +197,7 @@ export function DeployForm() {
     return (
       <div className="grid min-w-0 gap-4">
         <PageHeader title={t("Deploy a Hermes instance")} className="pb-3" />
-        <AccountLimit instances={instances.data} />
+        <AccountLimit instances={instances.data} pickedPlan={pickedPlanLabel} subscriptions={subs.data} />
       </div>
     )
   }
@@ -151,7 +222,10 @@ export function DeployForm() {
                 maxLength={63}
                 aria-invalid={touched && nameError ? true : undefined}
                 aria-describedby="instance-name-hint"
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  resetErrors()
+                  setName(e.target.value)
+                }}
                 onBlur={() => setTouched(true)}
               />
               <p id="instance-name-hint" className={cn("text-muted-foreground", touched && nameError && "text-foreground")}>
@@ -202,28 +276,50 @@ export function DeployForm() {
             ) : (
               <>
               {openPlans.length === 0 ? (
-                <Alert>
+                <Alert role="status">
                   <Info aria-hidden="true" />
                   <AlertTitle>{t("No plan is open for your account")}</AlertTitle>
-                  <AlertDescription>
-                    {t("Every plan is out of stock for your account right now. Try again later or contact support.")}
+                  <AlertDescription className="grid gap-2">
+                    <p>{t("Every plan is out of stock for your account right now. Try again later or contact support.")}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild size="sm" variant="outline">
+                        <Link href="/support/tickets/new">{t("Contact support")}</Link>
+                      </Button>
+                    </div>
                   </AlertDescription>
                 </Alert>
               ) : null}
               {freeFull ? <WaitlistJoin /> : null}
               {freeClosed ? (
-                <Alert>
+                <Alert role="status">
                   <Info aria-hidden="true" />
                   <AlertTitle>{t("Free trial registration is closed")}</AlertTitle>
                   <AlertDescription>{t("New trials closed {deadline}. Choose a paid plan to create an agent. Existing trials still run for their full 14 days.", { deadline: FREE_TRIAL_DEADLINE })}</AlertDescription>
                 </Alert>
               ) : null}
-              <RadioGroup value={plan?.id ?? ""} onValueChange={(id) => { setPlanId(id); setModel("") }} aria-label={t("Plan")} className="grid gap-3">
+              {openPlans.length > 0 && selected && !selected.available && !plans.isError ? (
+                <Alert role="status">
+                  <Info aria-hidden="true" />
+                  <AlertTitle>{t("{plan} is not available right now", { plan: selected.name })}</AlertTitle>
+                  <AlertDescription className="grid gap-2">
+                    <p>{t(reasons[selected.availability ?? "unknown"])}.</p>
+                    {selectedAlt ? (
+                      <Button type="button" size="sm" variant="outline" onClick={() => choosePlan(selectedAlt.id)}>
+                        {t("Choose {plan}", { plan: selectedAlt.name })}
+                      </Button>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <RadioGroup value={plan?.id ?? ""} onValueChange={choosePlan} aria-label={t("Plan")} className="grid gap-3">
                 {visible?.map((p) => (
                   <OptionCard key={p.id} id={`plan-${p.id}`} value={p.id} selected={plan?.id === p.id} disabled={!p.available}>
                     <span className="flex flex-wrap items-start justify-between gap-2">
                       <span className="type-section text-foreground">{p.name}</span>
                       {p.available ? null : <Badge variant="outline" className="max-w-full whitespace-normal">{p.monthlyPriceIdr === null && p.availability === "infrastructure_full" ? t("Starter Free full") : t(reasons[p.availability ?? "unknown"])}</Badge>}
+                    </span>
+                    <span className="type-mono text-muted-foreground">
+                      {formatCpu(p.cpuMillis)} · RAM {formatMb(p.memoryMb)} · {t("Storage")} {formatMb(p.storageMb)}
                     </span>
                     {/* What sets the plans apart comes first: price and included credit. */}
                     <span className="text-foreground">
@@ -234,11 +330,22 @@ export function DeployForm() {
                         </>
                       )}
                     </span>
-                    {p.includedCreditUsd !== null ? (
+                    {p.monthlyPriceIdr === null ? (
                       <span className="text-muted-foreground">
-                        {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
+                        {t("Free models included. Paid AI models require a paid plan or AI balance.")}
                       </span>
-                    ) : null}
+                    ) : p.includedCreditUsd !== null ? (
+                      <>
+                        <span className="text-muted-foreground">
+                          {t("Includes US${amount} AI credit every month, in NibieRouter", { amount: formatUsdAmount(p.includedCreditUsd, lang) })}
+                        </span>
+                        <CreditValueLine plan={p} creditIdr={creditValueIdr(p.includedCreditUsd, idrPerUsd)} />
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {t("Hosting only. Free models have no AI cost; paid models use AI balance or your own key.")}
+                      </span>
+                    )}
                   </OptionCard>
                 ))}
               </RadioGroup>
@@ -257,18 +364,59 @@ export function DeployForm() {
               <summary className="ui-link py-2">{t("Models, own API key & specs")}</summary>
               {plan && <p>{formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · {t("Storage")} {formatMb(plan.storageMb)}</p>}
               <p className="my-3 text-muted-foreground">{t("After your agent is active, open Configuration → AI provider to use your own key (BYOK). Charges follow your chosen provider.")}</p>
-              {aiModels.data && !aiModels.isError ? <>
-                <p>{t("Prices are in US$ per one million input and output tokens.")}</p>
-                <RouterModelList models={aiModels.data.models} locked={[]} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
-              </> : <p>{aiModels.isLoading ? t("Loading models…") : t("Model selection is not available yet. Use the default model or try again later.")}</p>}
+              {aiModels.data && !aiModels.isError ? (
+                <div className="grid gap-3">
+                  <p>{t("Prices are in US$ per one million input and output tokens.")}</p>
+                  <RouterModelList models={aiModels.data.models} locked={aiModels.data.locked ?? []} value={chosenModel} onChange={setModel} idPrefix="deploy-model" defaultOption={{ label: t("Default model") }} />
+                  <ModelUpsell lockedCount={aiModels.data.locked?.length ?? 0} plans={availablePlans} walletOn={false} planAction={{ onChoose: choosePlan }} />
+                </div>
+              ) : <p>{aiModels.isLoading ? t("Loading models…") : t("Model selection is not available yet. Use the default model or try again later.")}</p>}
             </details>
           </div>
         </div>
-        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-3 lg:sticky lg:top-24" aria-labelledby="sum-title">
-          <h2 id="sum-title" className="sr-only">
-            {t("Summary")}
+        <aside className="grid min-w-0 gap-3 rounded-md border bg-card p-4 lg:sticky lg:top-24" aria-labelledby="sum-title">
+          <h2 id="sum-title" className="type-section">
+            {t("Order summary")}
           </h2>
-          {plan && <p className="font-medium">{plan.name} · {firstMonthText(plan, t, lang) ?? formatPriceIdr(plan.monthlyPriceIdr, lang)}{priced && !firstMonthText(plan, t, lang) ? ` / ${t("month")}` : ""}</p>}
+          {plan ? (
+            <>
+              <KeyValue
+                items={[
+                  { k: t("Instance name"), v: name.trim() || <span className="text-muted-foreground">{t("Not set")}</span> },
+                  {
+                    k: t("Plan"),
+                    v: (
+                      <span>
+                        <span className="text-foreground">{plan.name}</span>
+                        <span className="type-mono block text-muted-foreground">
+                          {formatCpu(plan.cpuMillis)} · RAM {formatMb(plan.memoryMb)} · {formatMb(plan.storageMb)}
+                        </span>
+                      </span>
+                    ),
+                  },
+                  {
+                    k: t("Hosting"),
+                    v: priced
+                      ? (firstMonthText(plan, t, lang) ?? `${formatPriceIdr(plan.monthlyPriceIdr, lang)} / ${t("month")}`)
+                      : t("Free for 14 days"),
+                  },
+                  {
+                    k: t("AI credit"),
+                    v: plan.includedCreditUsd !== null
+                      ? t("US${amount} per month (NibieRouter)", { amount: formatUsdAmount(plan.includedCreditUsd, lang) })
+                      : t("Not included (billed separately)"),
+                  },
+                  { k: t("AI model"), v: chosen?.name ?? t("Default model") },
+                ]}
+              />
+              <div className="flex items-baseline justify-between gap-2 border-t pt-3">
+                <span className="type-label text-muted-foreground">{t("Due now")}</span>
+                <span className="type-section tabular-nums">{priced ? formatPriceIdr(firstChargeIdr(plan), lang) : formatPriceIdr(null, lang)}</span>
+              </div>
+            </>
+          ) : (
+            <p className="text-muted-foreground">{t("Choose an available plan to see your order summary.")}</p>
+          )}
           {plan ? (
             <Alert>
               <Info aria-hidden="true" />
@@ -302,8 +450,23 @@ export function DeployForm() {
           ) : null}
           {failure ? (
             <Alert variant="destructive" role="alert">
-              <AlertTitle>{priced ? t("Could not start the payment") : t("Deployment failed")}</AlertTitle>
-              <AlertDescription>{errorMessage(failure)}</AlertDescription>
+              <AlertTitle>{checkout.error ? t("Could not start the payment") : t("Deployment failed")}</AlertTitle>
+              <AlertDescription className="grid gap-2">
+                <p>{errorMessage(failure, t)}</p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="button" size="sm" variant="outline" disabled={plans.isFetching} onClick={() => void plans.refetch()}>
+                    {plans.isFetching ? t("Checking…") : t("Check availability")}
+                  </Button>
+                  {failureAlt ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => choosePlan(failureAlt.id)}>
+                      {t("Choose {plan}", { plan: failureAlt.name })}
+                    </Button>
+                  ) : null}
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href="/support/tickets/new">{t("Contact support")}</Link>
+                  </Button>
+                </div>
+              </AlertDescription>
             </Alert>
           ) : null}
           <Button type="submit" disabled={busy || plans.isFetching || !plan || !regionReady} className="w-full">

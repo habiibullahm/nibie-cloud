@@ -95,7 +95,7 @@ describe("TrialBanner", () => {
     const html = render("en", instance({ status: "STOPPED", trialEndsAt: iso(-1), trialDataUntil: iso(13) }), [FREE, KREDIT, HOSTING])
     expect(html).toContain("Your free trial has ended. The agent is stopped and your data is kept until")
     expect(html).toContain("Continue with Hosting")
-    expect(html).toContain('href="/instances/inst-1/billing"')
+    expect(html).toContain('href="/instances/inst-1/billing?plan=plan-hosting"')
     expect(html).not.toContain("days left")
   })
 

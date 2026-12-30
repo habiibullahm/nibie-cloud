@@ -51,11 +51,20 @@ describe("UpgradeCard", () => {
     expect(html).toContain("12.800")
   })
 
-  it("shows neither the badge nor the math on a plan without credit", () => {
+  it("shows neither the badge nor the math on a plan without credit and clarifies hosting-only billing", () => {
     const html = render({ plan: HOSTING })
     expect(html).not.toContain("Recommended to start")
     expect(html).not.toContain("is worth about")
     expect(html).toContain("25.000")
+    expect(html).toContain("Hosting only. AI usage is billed separately by NibieRouter or your own provider.")
+  })
+
+  it("highlights selected and pending-payment cards clearly", () => {
+    const selectedHtml = render({ plan: HOSTING, selected: true })
+    expect(selectedHtml).toContain("Selected plan")
+    const pendingHtml = render({ plan: KREDIT, pendingPayment: true, label: "Continue payment" })
+    expect(pendingHtml).toContain("Awaiting payment")
+    expect(pendingHtml).toContain("Continue payment")
   })
 
   it("keeps the badge but drops the math line when the rate is unknown", () => {
