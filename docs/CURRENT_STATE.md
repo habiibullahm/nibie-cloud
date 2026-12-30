@@ -2,7 +2,14 @@
 
 ## 2026-12-31 · Landing UI 0.3.3 (#227)
 
-The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch only suppresses beta labels.
+The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch suppresses beta labels and carries the Console menu copy from #211.
+
+## 2026-12-30 · Console menu and landing CSP (#211)
+
+- Updated the landing's existing UI package patch so the Products menu describes Console as an AI implementation partner.
+- Added `Cache-Control: no-transform` to the eight public HTML routes only, `/en` included. This asks the edge to leave hash-protected HTML intact, including skipping automatic Web Analytics and JavaScript Detections injection. The CSP, Turnstile allowlist and asset caching are unchanged.
+- Before release, check that edge rules tolerate missing JavaScript Detections results on these pages. After release, verify both injected scripts are absent and check the browser console and Turnstile on production.
+- Local checks passed in `apps/landing`: frozen install, typecheck, lint, 103 tests and static build. Wrangler served all seven routes with HTTP 200, the new header and 11 CSP hashes. The updated menu fit at 390 and 1440 px without horizontal overflow.
 
 ## 2026-12-30 · Starter Free catalog retirement & cutoff safety (PR #224, stacked on #223)
 
@@ -731,7 +738,6 @@ checks, rollout concurrency, node/agent eligibility and deployment/canary prepar
 - Starter Free and paid package context, compact deployment, automatic AI setup and guided Nous access. Mock readiness is not evidence of inference. Founder visual approval required before merge.
 - Local verification: backend build passed, targeted Vitest 29 passed. Full Windows suite had 14 egress failures and 6 skipped. Web mock build, landing and docs builds passed. Live registration, capacity races, OAuth ownership, first reply, native clients, payments and restore remain unverified.
 - Rollback: revert the onboarding commits in reverse order in a reviewed PR, rebuild the affected packages, then deploy the previous approved images and static bundles. No database changes to reverse. Keep existing tenant data and authentication settings intact.
-
 
 ## 2026-12-18 - Customer changelog published
 

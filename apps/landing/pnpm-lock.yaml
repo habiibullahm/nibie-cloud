@@ -11,7 +11,7 @@ overrides:
 
 patchedDependencies:
   '@habiibullahm/ui@0.3.3':
-    hash: 5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301
+    hash: 5810c7c0580e504786b0bdedaaec36ff97a053df827a72caa81a877da774467a
     path: patches/@habiibullahm__ui@0.3.3.patch
 
 importers:
@@ -23,7 +23,7 @@ importers:
         version: file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       '@nibie/ui':
         specifier: npm:@habiibullahm/ui@^0.3.3
-        version: '@habiibullahm/ui@0.3.3(patch_hash=5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301)(react@19.3.1)'
+        version: '@habiibullahm/ui@0.3.3(patch_hash=5810c7c0580e504786b0bdedaaec36ff97a053df827a72caa81a877da774467a)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -432,6 +432,9 @@ packages:
     engines: {node: '>=22.12'}
     peerDependencies:
       react: '>=19'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@hermes-cloud/ui@file:../cloud-ui':
     resolution: {directory: ../cloud-ui, type: directory}
@@ -3734,8 +3737,8 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.3.3(patch_hash=5545cf5b4dd048887c7d14d3ad3bbf5d0ff1a3955d556baa7bbfcbfae88aa301)(react@19.3.1)':
-    dependencies:
+  '@habiibullahm/ui@0.3.3(patch_hash=5810c7c0580e504786b0bdedaaec36ff97a053df827a72caa81a877da774467a)(react@19.3.1)':
+    optionalDependencies:
       react: 19.3.1
 
   '@hermes-cloud/ui@file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)':

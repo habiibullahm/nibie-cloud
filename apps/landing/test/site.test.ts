@@ -5,6 +5,7 @@ import { ClosingCta } from "@/components/site/closing-cta"
 import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { Pricing } from "@/components/site/pricing"
+import { SiteHeader } from "@nibie/ui"
 import { UseCases } from "@/components/site/use-cases"
 import { CREDIT_AMOUNTS_TEXT, FIRST_MONTH_PLANS, PLANS, PRICING_INTRO, firstMonthLine, formatIdr, formatUsd } from "@/lib/plans"
 import { ACCESS_REQUEST_BODY, betaAccessHref, betaSlotsUrl, dashboardBase, freeBetaOpen, freeTierBadgeText, freeTierCtaHref, freeTierCtaLabel, freeTierNote, freeTrialDays, isFreeTierFull, trialLabel, parseBetaSlots, contactEmail, ctaHref, signupOpen, SITE } from "@/lib/site"
@@ -206,6 +207,12 @@ describe("hero", () => {
   it("has no outdated beta badge with or without a trial", () => {
     expect(html(14)).not.toMatch(/beta/i)
     expect(html(0)).not.toMatch(/beta/i)
+  })
+
+  it("describes Console as an AI implementation partner in the product menu", () => {
+    const html = renderToStaticMarkup(createElement(SiteHeader, { locale: "id", product: "cloud" }))
+    expect(html).toContain("Partner implementasi AI untuk bisnis.")
+    expect(html).not.toContain("Layanan API AI dengan merek sendiri")
   })
 
   it("uses the final Cloud positioning and links assisted implementation to Nibie Console", () => {
