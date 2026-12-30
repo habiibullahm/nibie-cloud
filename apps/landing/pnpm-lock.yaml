@@ -10,9 +10,9 @@ overrides:
   ws: 8.23.0
 
 patchedDependencies:
-  '@habiibullahm/ui@0.3.0':
-    hash: 0d3713d0b27b896f4a912a30d3e681376f4fa1301261655ac6444006a197ca0f
-    path: patches/@habiibullahm__ui@0.3.0.patch
+  '@habiibullahm/ui@0.3.3':
+    hash: 5810c7c0580e504786b0bdedaaec36ff97a053df827a72caa81a877da774467a
+    path: patches/@habiibullahm__ui@0.3.3.patch
 
 importers:
 
@@ -22,8 +22,8 @@ importers:
         specifier: file:../cloud-ui
         version: file:../cloud-ui(class-variance-authority@0.7.1)(clsx@2.1.1)(lucide-react@1.73.0(@types/react@19.3.0)(react@19.3.1))(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwind-merge@3.7.0)
       '@nibie/ui':
-        specifier: npm:@habiibullahm/ui@^0.3.0
-        version: '@habiibullahm/ui@0.3.0(patch_hash=0d3713d0b27b896f4a912a30d3e681376f4fa1301261655ac6444006a197ca0f)(react@19.3.1)'
+        specifier: npm:@habiibullahm/ui@^0.3.3
+        version: '@habiibullahm/ui@0.3.3(patch_hash=5810c7c0580e504786b0bdedaaec36ff97a053df827a72caa81a877da774467a)(react@19.3.1)'
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -427,8 +427,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@habiibullahm/ui@0.3.0':
-    resolution: {integrity: sha512-YC0EbOL9or0dTDeo3Q954IGczzyquSUFwxgHVcOWL751ikLCLSaMukaquVQupgJGzek5DcDmXX38Jujd7d3xRw==, tarball: https://npm.pkg.github.com/download/@habiibullahm/ui/0.3.0/c1eb60df0cf8300257be91b937764174f8cef54c}
+  '@habiibullahm/ui@0.3.3':
+    resolution: {integrity: sha512-5/HQWwM6lM5Sm56AvZK/XyyhL6oy26FrXdhGdjW1R11Xm3xSyfjkVrSajjNZiLdLioIktOKU7WlIlA1eueEr4w==, tarball: https://npm.pkg.github.com/download/@habiibullahm/ui/0.3.3/27d3e44937d6b7e6a6d2b5b82fee12a7e4af0835}
     engines: {node: '>=22.12'}
     peerDependencies:
       react: '>=19'
@@ -3737,7 +3737,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@habiibullahm/ui@0.3.0(patch_hash=0d3713d0b27b896f4a912a30d3e681376f4fa1301261655ac6444006a197ca0f)(react@19.3.1)':
+  '@habiibullahm/ui@0.3.3(patch_hash=5810c7c0580e504786b0bdedaaec36ff97a053df827a72caa81a877da774467a)(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 

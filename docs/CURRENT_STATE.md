@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-31 · Landing UI 0.3.3 (#227)
+
+The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch suppresses beta labels and carries the Console menu copy from #211.
+
 ## 2026-12-30 · Optional Starter Free admission limits
 
 - Set MAX_ACTIVE_FREE_TRIALS to cap unexpired trials and RESERVED_PAID_SLOTS to withhold slots from MAX_TOTAL_INSTANCES for paid demand. Defaults leave admission unchanged. These are instance counts, not guarantees of CPU, memory or disk.
