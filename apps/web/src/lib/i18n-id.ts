@@ -869,6 +869,7 @@ export const ID: Record<string, string> = {
   "Sign in": "Masuk",
   "Welcome back.": "Selamat datang kembali.",
   "Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.": "Akun gratis dibuat. Uji coba Starter Free 14 hari bisa dimulai sampai 31 Desember 2026 pukul 23.59 WIB, bila kapasitas server tersedia. Setelah itu, pilih paket berbayar.",
+  "Creating an account is free. Choose a paid plan after signing up to deploy an agent.": "Akun gratis dibuat. Pilih paket berbayar setelah mendaftar untuk membuat agen.",
   "Your choice · {plan}. Check the price and availability after you sign in.": "Pilihanmu · {plan}. Periksa harga dan ketersediaan setelah masuk.",
   "I agree to the": "Saya menyetujui",
   "Terms of Service": "Syarat Layanan",
@@ -973,4 +974,54 @@ export const ID: Record<string, string> = {
   month: "bulan",
   "Free for 14 days, once per account. New trials can be started until {deadline}. After that the agent stops. Upgrade within the next 14 days to keep its data before permanent deletion.":
     "Gratis 14 hari, satu kali per akun. Uji coba baru bisa dimulai sampai {deadline}. Setelah itu agen berhenti. Upgrade dalam 14 hari berikutnya untuk mempertahankan data sebelum dihapus permanen.",
+  // #222 customer journey: plan carryover, order summary, recovery & localization
+  "Your account has reached its number of agents. Manage or change the plan of {name} on its billing page. Its data stays.":
+    "Akunmu sudah mencapai batas jumlah agen. Kelola atau ganti paket {name} lewat halaman tagihannya. Datanya tetap tersimpan.",
+  "Your chosen plan ({plan}) is carried to your agent's billing page.":
+    "Pilihan paketmu ({plan}) dibawa ke halaman tagihan agenmu.",
+  "Manage plan for this agent": "Kelola paket agen ini",
+  "{plan} is not available right now": "{plan} sedang tidak tersedia",
+  "Choose {plan}": "Pilih {plan}",
+  "Free models included. Paid AI models require a paid plan or AI balance.":
+    "Model gratis sudah termasuk. Model AI berbayar perlu paket berbayar atau saldo AI.",
+  "Hosting only. Free models have no AI cost; paid models use AI balance or your own key.":
+    "Hanya hosting. Model gratis Rp 0; model berbayar memakai saldo AI atau kunci API sendiri.",
+  "Order summary": "Ringkasan pesanan",
+  Hosting: "Hosting",
+  "Free for 14 days": "Gratis 14 hari",
+  "US${amount} per month (NibieRouter)": "US${amount} per bulan (NibieRouter)",
+  "Not included (billed separately)": "Tidak termasuk (ditagih terpisah)",
+  "Due now": "Total sekarang",
+  "Choose an available plan to see your order summary.": "Pilih paket yang tersedia untuk melihat ringkasan pesanan.",
+  "Selected plan": "Paket pilihan",
+  "{plan} is already your current plan.": "{plan} sudah menjadi paketmu saat ini.",
+  "{plan} is not available as a switch": "{plan} tidak tersedia untuk perpindahan paket",
+  "Choose an eligible available plan below. Moving to a smaller plan is not possible yet.":
+    "Pilih paket yang memenuhi syarat dan tersedia di bawah. Pindah ke paket lebih kecil belum tersedia.",
+  "Hosting only. AI usage is billed separately.": "Hanya hosting. Pemakaian AI ditagih terpisah.",
+  "Payment was not confirmed. If you already paid, check billing or contact support before trying again.":
+    "Pembayaran belum terkonfirmasi. Jika kamu sudah membayar, periksa tagihan atau hubungi bantuan sebelum mencoba lagi.",
+  "Agents without a paid plan": "Agen tanpa paket berbayar",
+  "Upgrade an existing agent to keep its data and settings.": "Upgrade agen yang sudah ada untuk mempertahankan data dan pengaturannya.",
+  "View logs": "Lihat log",
+  "Deployment progress": "Progres deploy",
+  Queued: "Dalam antrean",
+  "Creating runtime and storage": "Menyiapkan penyimpanan",
+  "Applying configuration": "Menerapkan pengaturan",
+  "Starting Hermes": "Menjalankan Hermes",
+  "Health check passed": "Agen aktif",
+  "(done)": "(selesai)",
+  "(in progress)": "(sedang berjalan)",
+  "(not started)": "(belum mulai)",
+  "Search models": "Cari model",
+  "Name or ID": "Nama atau ID",
+  "No model matches “{query}”.": "Tidak ada model yang cocok dengan “{query}”.",
+  "This plan is sold out right now. Choose another available plan or check again later.":
+    "Paket ini sedang habis. Pilih paket lain yang tersedia atau cek lagi nanti.",
+  "Your account has reached its agent limit. Upgrade your existing agent instead.":
+    "Akunmu sudah mencapai batas jumlah agen. Upgrade agen yang sudah ada.",
+  "Paid checkout is not open for this account right now. Check again later or contact support.":
+    "Pembayaran paket berbayar belum dibuka untuk akun ini. Coba lagi nanti atau hubungi bantuan.",
+  "This instance is suspended until its subscription is renewed.":
+    "Instance ini ditangguhkan sampai langganannya diperpanjang.",
 }

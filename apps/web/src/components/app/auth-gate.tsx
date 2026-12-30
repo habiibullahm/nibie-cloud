@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { getSupabase } from "@/lib/auth/supabase"
+import { normalizePackageParam, withPackageQuery } from "@/lib/plan-choice"
 
 /**
- * Sends visitors without a session to /sign-in. When Supabase is not configured (the preview and
- * local mock mode) it renders its children untouched.
+ * Sends visitors without a session to /sign-in, carrying a valid `?package=` choice if present.
+ * When Supabase is not configured (the preview and local mock mode) it renders its children untouched.
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -19,16 +20,21 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!supabase) return
     let active = true
+    const signInPath = () => {
+      const picked =
+        typeof window !== "undefined" ? normalizePackageParam(new URLSearchParams(window.location.search).get("package")) : ""
+      return withPackageQuery("/sign-in", picked)
+    }
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
       if (data.session) setReady(true)
-      else router.replace("/sign-in")
+      else router.replace(signInPath())
     })
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) {
         // Sign-out or an ended session: drop every cached response, so the next account on this tab never sees this one's data.
         queryClient.clear()
-        router.replace("/sign-in")
+        router.replace(signInPath())
       }
     })
     return () => {

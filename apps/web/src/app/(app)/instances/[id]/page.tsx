@@ -89,10 +89,19 @@ function StatusCard({ instance, paid }: { instance: Instance; paid: boolean }) {
           <div className="grid gap-1 border-t pt-4">
             <span className="type-label text-muted-foreground">{t("Next step")}</span>
             <p>{t(nextAction)}</p>
-            {!ended && (instance.status === "FAILED" || instance.status === "DEGRADED") ? (
-              <Button asChild variant="outline" className="mt-2 justify-self-start">
-                <Link href={`/support/tickets/new?agent=${encodeURIComponent(instance.id)}`}>{t("Open a ticket")}</Link>
+            {ended && !retentionPassed(ended) ? (
+              <Button asChild size="sm" className="mt-2 justify-self-start">
+                <Link href={`/instances/${instance.id}/billing`}>{t("See paid plans")}</Link>
               </Button>
+            ) : !ended && (instance.status === "FAILED" || instance.status === "DEGRADED") ? (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button asChild variant="outline">
+                  <Link href={`/support/tickets/new?agent=${encodeURIComponent(instance.id)}`}>{t("Open a ticket")}</Link>
+                </Button>
+                <Button asChild variant="ghost">
+                  <Link href={`/instances/${instance.id}/logs`}>{t("View logs")}</Link>
+                </Button>
+              </div>
             ) : null}
           </div>
         ) : null}

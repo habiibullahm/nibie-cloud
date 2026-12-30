@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { authErrorMessage, isFreshUser } from "@/lib/auth/signup"
 import { getSupabase } from "@/lib/auth/supabase"
 import { useT } from "@/lib/i18n"
-import { visiblePackages } from "@/lib/plan-visibility"
+import { normalizePackageParam, withPackageQuery } from "@/lib/plan-choice"
 
 /** Where Google sends the person back (PKCE): trades the one-time `code` for a session, then continues. */
 export function CallbackView() {
@@ -39,11 +39,11 @@ export function CallbackView() {
       if (e) return setExchangeError(authErrorMessage(e, "google"))
       let choice = ""
       try {
-        choice = sessionStorage.getItem("nibie.package") ?? ""
+        choice = normalizePackageParam(sessionStorage.getItem("nibie.package"))
         sessionStorage.removeItem("nibie.package")
       } catch { /* Use the normal destination. */ }
-      if (visiblePackages().includes(choice)) {
-        router.replace(`/deploy?package=${encodeURIComponent(choice)}`)
+      if (choice) {
+        router.replace(withPackageQuery("/deploy", choice))
       } else router.replace(isFreshUser(data.user?.created_at) ? "/deploy" : "/instances")
     })
   }, [router, supabase, code, returnedError])
