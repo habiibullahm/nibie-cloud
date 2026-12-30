@@ -83,15 +83,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col min-[860px]:grid min-[860px]:grid-cols-[minmax(0,1.08fr)_minmax(26rem,0.92fr)] min-[860px]:grid-rows-[auto_1fr]">
-      <div
-        className="border-b border-border bg-card px-4 py-3.5 text-foreground min-[860px]:hidden"
-      >
-        <Brand href="/sign-in" />
-        <p className="mt-2 max-w-[26rem] text-label leading-[1.45] text-muted-foreground">
-          {copy.mobileNote}
-        </p>
-      </div>
-
       <aside
         className="hidden min-h-dvh flex-col justify-between border-r border-border bg-card px-10 py-10 text-foreground min-[860px]:col-start-1 min-[860px]:row-span-2 min-[860px]:row-start-1 min-[860px]:flex xl:px-14"
       >
@@ -130,11 +121,14 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </a>
       </aside>
 
-      <header className="flex h-14 min-w-0 items-center justify-end px-4 sm:px-6 min-[860px]:col-start-2 min-[860px]:row-start-1">
+      <header className="flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-2 sm:px-6 min-[860px]:justify-end min-[860px]:border-0 min-[860px]:bg-transparent min-[860px]:col-start-2 min-[860px]:row-start-1">
+        <div className="min-[860px]:hidden">
+          <Brand href="/sign-in" />
+        </div>
         <PreferenceToggles />
       </header>
 
-      <main className="flex w-full min-w-0 flex-1 items-start justify-center px-4 pt-4 pb-12 sm:items-center sm:py-8 min-[860px]:col-start-2 min-[860px]:row-start-2 min-[860px]:min-h-0 min-[860px]:overflow-y-auto">
+      <main className="flex w-full min-w-0 flex-1 items-start justify-center px-4 py-3 sm:items-center min-[860px]:py-8 min-[860px]:col-start-2 min-[860px]:row-start-2 min-[860px]:min-h-0 min-[860px]:overflow-y-auto">
         <div className="w-full max-w-sm min-w-0">{children}</div>
       </main>
     </div>

@@ -8,7 +8,6 @@ import { Turnstile, turnstileSiteKey, type TurnstileProblem } from "@/components
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -24,7 +23,6 @@ import {
 import { useT } from "@/lib/i18n"
 import { visiblePackages } from "@/lib/plan-visibility"
 import { authConfigured, getSupabase } from "@/lib/auth/supabase"
-import { useTrialClosed } from "@/lib/trial-cutoff"
 
 type Step = { kind: "form" } | { kind: "code"; email: string }
 
@@ -38,7 +36,6 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter()
   const t = useT()
   const register = mode === "register"
-  const trialClosed = useTrialClosed()
   const [choice, setChoice] = useState("")
   useEffect(() => {
     const value = new URLSearchParams(location.search).get("package") ?? ""
@@ -52,7 +49,6 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
   const live = authConfigured()
   const siteKey = live ? turnstileSiteKey() : null
   const [step, setStep] = useState<Step>({ kind: "form" })
-  const [terms, setTerms] = useState(false)
   const [code, setCode] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -247,43 +243,14 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
     <Card>
       <CardHeader>
         <h1 className="type-h1">{register ? t("Create account") : t("Sign in")}</h1>
-        <CardDescription>
-          {register
-            ? trialClosed
-              ? t("Creating an account is free. Choose a paid plan after signing up to deploy an agent.")
-              : t("Creating an account is free. The 14-day Starter Free trial can be started until 31 December 2026, 23:59 WIB, while server capacity is available. After that, choose a paid plan.")
-            : t("Welcome back.")}
-        </CardDescription>
+        {!register && <CardDescription>{t("Welcome back.")}</CardDescription>}
         {choice && <p>{t("Your choice · {plan}. Check the price and availability after you sign in.", { plan: choice })}</p>}
       </CardHeader>
       <form onSubmit={submit}>
-        <CardContent className="grid gap-4">
-          {register ? (
-            <div className="flex items-start gap-3">
-              <Checkbox id="terms" checked={terms} onCheckedChange={(v) => setTerms(v === true)} className="mt-1" />
-              <Label htmlFor="terms" className="block text-muted-foreground">
-                {t("I agree to the")}{" "}
-                <a href="https://cloud.nibie.app/syarat-layanan" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  {t("Terms of Service")}
-                </a>
-                ,{" "}
-                <a href="https://cloud.nibie.app/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  {t("Privacy Policy")}
-                </a>
-                {t(", and ")}
-                <a href="https://cloud.nibie.app/kebijakan-refund" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
-                  {t("Refund Policy")}
-                </a>
-                .
-              </Label>
-            </div>
-          ) : null}
+        <CardContent className="grid gap-4 max-[860px]:gap-2">
           {live ? (
             <>
-              <GoogleButton onClick={google} disabled={busy || (register && !terms)} />
-              {register && !terms ? (
-                <p className="text-label text-muted-foreground">{t("Tick the box above to sign up.")}</p>
-              ) : null}
+              <GoogleButton onClick={google} disabled={busy} />
               <div className="flex items-center gap-3 text-label text-muted-foreground">
                 <Separator className="flex-1" />
                 {t("or with email")}
@@ -307,10 +274,27 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           ) : null}
           {messages}
         </CardContent>
-        <CardFooter className="mt-4 flex-col items-stretch gap-3">
-          <Button type="submit" disabled={busy || (register && !terms) || needsCaptcha}>
+        <CardFooter className="mt-4 flex-col items-stretch gap-3 max-[860px]:mt-3 max-[860px]:gap-2">
+          <Button type="submit" disabled={busy || needsCaptcha}>
             {register ? t("Create account") : t("Sign in")}
           </Button>
+          {register && (
+            <p className="text-center text-label text-muted-foreground">
+              {t("By creating an account, you agree to our")}{" "}
+              <a href="https://cloud.nibie.app/syarat-layanan" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
+                {t("Terms of Service")}
+              </a>
+              ,{" "}
+              <a href="https://cloud.nibie.app/kebijakan-privasi" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
+                {t("Privacy Policy")}
+              </a>
+              {t(", and ")}
+              <a href="https://cloud.nibie.app/kebijakan-refund" target="_blank" rel="noopener noreferrer" className="text-foreground underline underline-offset-4">
+                {t("Refund Policy")}
+              </a>
+              .
+            </p>
+          )}
           <p className="text-center text-muted-foreground">
             {register ? t("Already have an account?") : t("New to Nibie Cloud?")}{" "}
             <Link href={`${register ? "/sign-in" : "/register"}${query}`} className="hit-area relative text-foreground underline underline-offset-4">

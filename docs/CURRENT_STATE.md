@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-31 · Compact sign-in and registration (#230)
+
+Below 860px, sign-in and registration share one wrapping header for the brand, language and theme controls. The mobile tagline is omitted. Registration omits the trial and paid-plan subtitle and the repeated checkbox instruction. Registration follows NibieRouter with a linked terms, privacy and refund notice below the submit button. Google and email signup no longer require a checkbox. Both forms fit at 410 × 600 in English and Indonesian with the local Turnstile test widget. Longer forms can still scroll.
+
 ## 2026-12-31 · Landing UI 0.3.3 (#227)
 
 The landing header searches public navigation and products. The footer uses the shared controls slot with Cloud's theme switch. The compatibility patch suppresses beta labels and carries the Console menu copy from #211.
