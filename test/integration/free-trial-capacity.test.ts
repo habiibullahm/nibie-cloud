@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrisma } from '../../src/db/client.js';
-import { totalLoad } from '../../src/modules/instances/capacity.js';
+import { freeTrialRoom, totalLoad } from '../../src/modules/instances/capacity.js';
 import { NodeScheduler } from '../../src/modules/instances/node-scheduler.js';
 import { CapacityFullError } from '../../src/shared/errors.js';
 import { resetDb } from '../helpers/db.js';
@@ -32,6 +32,27 @@ describe('NodeScheduler: ended free trials hold only their disk', () => {
 
   const select = (cap: { cpuMillis: number; memoryMb: number; storageMb: number }, demand: typeof free, claim = {}) =>
     prisma.$transaction((tx) => new NodeScheduler(() => [{ id: nodeId, ...cap }]).select(tx, demand, NOW, claim));
+
+  it('caps active trials, including stopped trials, without counting expired, paid or deleted rows', async () => {
+    const later = new Date(NOW.getTime() + DAY);
+    await addInstance(free.id, later, 'STOPPED');
+    await addInstance(free.id, NOW, 'STOPPED');
+    await addInstance(paid.id, later);
+    const deleted = await addInstance(free.id, later);
+    await prisma.instance.update({ where: { id: deleted.id }, data: { status: 'DELETED' } });
+    expect(await freeTrialRoom(prisma, NOW, { maxActiveFreeTrials: 20 })).toBe(19);
+    expect(await freeTrialRoom(prisma, NOW, { maxActiveFreeTrials: 1 })).toBe(0);
+    expect(await freeTrialRoom(prisma, NOW, {})).toBe(Infinity);
+  });
+
+  it('allows the last free slot, then leaves seven whole-server slots for purchases', async () => {
+    const limits = { maxActiveFreeTrials: 20, reservedPaidSlots: 7, maxTotalInstances: 9 };
+    await addInstance(paid.id, null);
+    expect(await freeTrialRoom(prisma, NOW, limits)).toBe(1);
+    await addInstance(free.id, new Date(NOW.getTime() + DAY));
+    expect(await freeTrialRoom(prisma, NOW, limits)).toBe(0);
+    expect(await totalLoad(prisma, NOW)).toBe(2);
+  });
 
   it('counts a live free instance in full', async () => {
     await addInstance(free.id, new Date(NOW.getTime() + DAY));

@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import type { Config } from '../config/env.js';
-import { totalLoad } from '../modules/instances/capacity.js';
+import { freeTrialRoom } from '../modules/instances/capacity.js';
 import { waitingQueueCount } from '../modules/instances/free-beta.js';
 import { freeTrialClosed } from '../modules/instances/free-trial.js';
 import { NodeScheduler } from '../modules/instances/node-scheduler.js';
@@ -93,10 +93,7 @@ export function registerPublicRoutes(app: FastifyInstance, deps: { prisma: Prism
         // visitors cannot take a freed slot ahead of the queue. Paid plans do not use this quote.
         if (mailer && (await waitingQueueCount(prisma)) > 0) return { total: 0, remaining: 0 };
         const headroom = await scheduler.freeHeadroom(prisma, now);
-        const wholeServer = config.maxTotalInstances === null
-          ? headroom
-          : Math.max(0, config.maxTotalInstances - await totalLoad(prisma, now));
-        const remaining = Math.min(headroom, wholeServer);
+        const remaining = Math.min(headroom, await freeTrialRoom(prisma, now, config));
         return { total: remaining, remaining };
       } catch (e) {
         // Never advertise free capacity when the scheduler cannot confirm it.

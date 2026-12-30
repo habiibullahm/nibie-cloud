@@ -11,7 +11,7 @@ import { findOwned, noteQuotaMismatch, revert, transition } from './instance-rep
 import { newLease, startHeartbeat, type Lease } from './lease.js';
 import { markApplied, runtimeSpec, startOrRecreate } from './runtime-apply.js';
 import type { NodeScheduler } from './node-scheduler.js';
-import { totalLoad } from './capacity.js';
+import { freeTrialRoom, totalLoad, type TrialLimits } from './capacity.js';
 import { waitingQueueCount } from './free-beta.js';
 import { trialDataUntil } from './free-trial.js';
 import { assertNoActiveImageUpgrade, type ImageInfo } from './image-info.js';
@@ -46,6 +46,7 @@ export interface ProvisionInput {
   /** When true, a free-plan creation without an active invitation is refused while confirmed entries wait for manual review. */
   waitlistQueueFirst?: boolean;
   maxTotalInstances?: number;
+  trialLimits?: TrialLimits;
   /**
    * Free trial (customer API, `FREE_TRIAL_DAYS` > 0): a new instance on the unpriced plan ends this many days from now, and
    * the account's one trial is used up in the same transaction (`free_trial_used` when it already was). Priced plans ignore it.
@@ -283,7 +284,7 @@ export class InstanceService {
       const trialDays = trialDaysFor(input, plan);
       row = input.maxInstances === undefined && trialDays === 0
         ? await this.prisma.instance.create({ data })
-        : await this.createWithinLimit(data, input.maxInstances, trialDays, input.trialClosesAt);
+        : await this.createWithinLimit(data, input.maxInstances, trialDays, input.trialClosesAt, input.trialLimits);
     } catch (e) {
       if ((e as { code?: string }).code !== 'P2002') throw e;
       const existing = await this.prisma.instance.findFirstOrThrow({
@@ -336,7 +337,9 @@ export class InstanceService {
       if (plan.monthlyPriceIdr === null && !invite && input.waitlistQueueFirst && (await waitingQueueCount(tx)) > 0) {
         throw new CapacityFullError();
       }
-      if (input.maxTotalInstances !== undefined && (await totalLoad(tx, now)) >= input.maxTotalInstances) {
+      if (input.trialLimits && plan.monthlyPriceIdr === null
+        ? await freeTrialRoom(tx, now, input.trialLimits, { invited: !!invite }) <= 0
+        : input.maxTotalInstances !== undefined && (await totalLoad(tx, now)) >= input.maxTotalInstances) {
         throw new CapacityFullError();
       }
       const instance = await tx.instance.create({
@@ -352,7 +355,7 @@ export class InstanceService {
   }
 
   /** Count and insert under a per-tenant advisory lock, so concurrent requests cannot exceed the cap. */
-  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number | undefined, trialDays = 0, trialClosesAt?: Date): Promise<Instance> {
+  private async createWithinLimit(data: Prisma.InstanceUncheckedCreateInput, max: number | undefined, trialDays = 0, trialClosesAt?: Date, limits?: TrialLimits): Promise<Instance> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.tenantId}))`;
       const replay = await tx.instance.findFirst({
@@ -363,6 +366,10 @@ export class InstanceService {
         if (max !== undefined) {
           const count = await tx.instance.count({ where: { tenantId: data.tenantId, status: { not: 'DELETED' } } });
           if (count >= max) throw new InstanceLimitError();
+        }
+        if (limits && (limits.maxActiveFreeTrials != null || limits.reservedPaidSlots)) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('runtime-capacity'))`;
+          if (await freeTrialRoom(tx, this.now(), limits) <= 0) throw new CapacityFullError();
         }
         if (trialDays > 0) trialEndsAt = await this.claimTrial(tx, data.tenantId, trialDays, this.now(), trialClosesAt);
       }

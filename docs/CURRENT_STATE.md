@@ -1,5 +1,10 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Optional Starter Free admission limits
+
+- Set MAX_ACTIVE_FREE_TRIALS to cap unexpired trials and RESERVED_PAID_SLOTS to withhold slots from MAX_TOTAL_INSTANCES for paid demand. Defaults leave admission unchanged. These are instance counts, not guarantees of CPU, memory or disk.
+- Public and signed-in quotes apply the limits. Creation rechecks inside the capacity lock. Paid checkout and upgrades use their existing checks. No cutoff or live configuration changed.
+
 ## 2026-12-30 · Landing link previews (#219)
 
 - Refreshed the 1200×630 social card and its alt text. The homepage has dedicated Indonesian Open Graph and Twitter copy. Public landing pages share a versioned image URL and retain their canonical URLs.

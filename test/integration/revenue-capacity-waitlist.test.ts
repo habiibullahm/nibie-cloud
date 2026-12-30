@@ -73,6 +73,38 @@ describe('revenue-first capacity and manual waitlist', () => {
   beforeEach(async () => { await resetDb(prisma); s = await seed(prisma); });
   afterAll(() => prisma.$disconnect());
 
+  it('serializes the last trial slot, preserves replay and still offers paid plans', async () => {
+    const paid = await paidPlan();
+    const { app } = runtimeApp(8, { maxActiveFreeTrials: 1, maxTotalInstances: 8, reservedPaidSlots: 7 });
+    const quote = async () => (await app.inject({ method: 'GET', url: '/api/v1/public/beta-slots' })).json().remaining;
+    expect(await quote()).toBe(1);
+    const callers = await Promise.all(['a@example.test', 'b@example.test'].map(headers));
+    const keys = [randomUUID(), randomUUID()];
+    const create = (i: number) => createFree(app, callers[i]!, keys[i]!);
+    const results = await Promise.all([create(0), create(1)]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([202, 409]);
+    const winner = results.findIndex(r => r.statusCode === 202);
+    expect((await create(winner)).statusCode).toBe(202);
+    expect(await quote()).toBe(0);
+    const plans = (await app.inject({ method: 'GET', url: '/api/v1/plans', headers: callers[1 - winner] })).json().plans;
+    expect(plans).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: paid.id, available: true }),
+      expect.objectContaining({ id: s.plan.id, available: false }),
+    ]));
+    await app.close();
+  });
+
+  it('holds the last free slot for the invited account', async () => {
+    const { app } = runtimeApp(8, { maxActiveFreeTrials: 1 });
+    const entry = await waiting('invite@example.test');
+    const invite = await app.inject({ method: 'POST', url: `/api/v1/admin/waitlist/${entry.id}/invite`,
+      headers: await adminHeaders(), payload: { reason: 'last trial slot' } });
+    expect(invite.statusCode).toBe(200);
+    expect((await createFree(app, await headers('other@example.test'))).statusCode).toBe(409);
+    expect((await createFree(app, await headers(entry.email))).statusCode).toBe(202);
+    await app.close();
+  });
+
   it('requires manual admin approval, rejects duplicate/unconfirmed invites, and tracks conversion', async () => {
     const env = runtimeApp(2);
     const a = env.app;
