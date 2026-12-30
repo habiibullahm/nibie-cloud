@@ -1,16 +1,19 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE, pageMetadata } from "@/lib/metadata"
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE, pageMetadata, SOCIAL_DESCRIPTION, SOCIAL_TITLE } from "@/lib/metadata"
 
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 describe("landing metadata", () => {
-  it("keeps default title and description within social preview lengths", () => {
-    expect(DEFAULT_TITLE.length).toBeGreaterThan(20)
-    expect(DEFAULT_TITLE.length).toBeLessThanOrEqual(65)
-    expect(DEFAULT_DESCRIPTION.length).toBeGreaterThan(80)
-    expect(DEFAULT_DESCRIPTION.length).toBeLessThanOrEqual(160)
+  it.each([
+    [DEFAULT_TITLE, DEFAULT_DESCRIPTION],
+    [SOCIAL_TITLE, SOCIAL_DESCRIPTION],
+  ])("keeps %s and its description within preview lengths", (title, description) => {
+    expect(title.length).toBeGreaterThan(20)
+    expect(title.length).toBeLessThanOrEqual(65)
+    expect(description.length).toBeGreaterThan(80)
+    expect(description.length).toBeLessThanOrEqual(160)
   })
 
   it("builds complete Open Graph and Twitter card metadata with the image for subpages", () => {
@@ -49,7 +52,9 @@ describe("landing metadata", () => {
   })
 
   it("ships a 1200x630 PNG Open Graph image in public/", () => {
-    const png = readFileSync(join(__dirname, "..", "public", "og-image.png"))
+    const image = new URL(OG_IMAGE.url)
+    expect(image.origin).toBe("https://cloud.nibie.app")
+    const png = readFileSync(join(__dirname, "..", "public", image.pathname))
     expect(png.subarray(0, 8)).toEqual(PNG_SIG)
     // IHDR chunk starts at byte 12 ("IHDR"), width at 16..19, height at 20..23 (big-endian uint32).
     expect(png.subarray(12, 16).toString("ascii")).toBe("IHDR")

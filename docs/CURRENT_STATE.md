@@ -1,5 +1,10 @@
 # Current State — Hermes Cloud
 
+## 2026-12-30 · Landing link previews (#219)
+
+- Refreshed the 1200×630 social card and its alt text. The homepage has dedicated Indonesian Open Graph and Twitter copy. Public landing pages share a versioned image URL and retain their canonical URLs.
+- Verified locally in `apps/landing` with `pnpm typecheck`, `pnpm lint`, `pnpm test` (101 passed), `pnpm build` and exported metadata checks on six public pages. Release and live sharing checks remain pending.
+
 ## 2026-12-30 · Hero contours, landing motion, pricing trim & art directions (#217)
 
 - Added Updraft-inspired flowing SVG/CSS hero contours (`apps/landing/src/components/site/hero-contours.tsx`): monochrome-first with restrained identity-blue accents, quiet-center mask behind the headline/disclosure, soft edge fade toward the product preview, Light/Dark/System support, and ~30s ambient drift frozen under `prefers-reduced-motion`.

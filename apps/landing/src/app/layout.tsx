@@ -4,7 +4,7 @@ import { Bricolage_Grotesque, Onest } from "next/font/google"
 import { SiteHeader } from "@/components/site/site-header"
 import { SiteFooter } from "@/components/site/site-footer"
 import { TrialNotice } from "@/components/site/trial-notice"
-import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE } from "@/lib/metadata"
+import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, OG_IMAGE, SOCIAL_DESCRIPTION, SOCIAL_TITLE } from "@/lib/metadata"
 import { SITE } from "@/lib/site"
 import "./globals.css"
 
@@ -33,15 +33,15 @@ export const metadata: Metadata = {
     type: "website",
     locale: "id_ID",
     siteName: SITE.name,
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
+    title: SOCIAL_TITLE,
+    description: SOCIAL_DESCRIPTION,
     url: "/",
     images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
+    title: SOCIAL_TITLE,
+    description: SOCIAL_DESCRIPTION,
     images: [{ url: OG_IMAGE.url, alt: OG_IMAGE.alt }],
   },
 }
