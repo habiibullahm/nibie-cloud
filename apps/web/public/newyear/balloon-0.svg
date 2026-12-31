@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 240" width="180" height="240" fill="none">
+  <defs>
+    <linearGradient id="g0-metal" x1="20" y1="18" x2="160" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff6c7"/>
+      <stop offset="16%" stop-color="#f7cb4f"/>
+      <stop offset="32%" stop-color="#b56e0e"/>
+      <stop offset="48%" stop-color="#ffeb98"/>
+      <stop offset="63%" stop-color="#d58d19"/>
+      <stop offset="79%" stop-color="#794206"/>
+      <stop offset="92%" stop-color="#eeb93f"/>
+      <stop offset="100%" stop-color="#9b5a0b"/>
+    </linearGradient>
+    <linearGradient id="g0-sheen" x1="158" y1="24" x2="22" y2="212" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fffbe0" stop-opacity="0.46"/>
+      <stop offset="40%" stop-color="#f0b636" stop-opacity="0"/>
+      <stop offset="58%" stop-color="#582c04" stop-opacity="0.32"/>
+      <stop offset="80%" stop-color="#ffec9e" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#4d2503" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="g0-rim" x1="22" y1="16" x2="158" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffedb5"/>
+      <stop offset="46%" stop-color="#99580a"/>
+      <stop offset="76%" stop-color="#f5c954"/>
+      <stop offset="100%" stop-color="#683605"/>
+    </linearGradient>
+    <linearGradient id="g0-spec" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#fff6cf" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#ffd56b" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="g0-inflate" x="-14%" y="-10%" width="128%" height="124%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6.5" result="blur"/>
+      <feSpecularLighting in="blur" surfaceScale="8" specularConstant="0.95" specularExponent="22" lighting-color="#fff6d4" result="spec">
+        <fePointLight x="50" y="36" z="142"/>
+      </feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specClip"/>
+      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#120902" flood-opacity="0.48" result="shadow"/>
+      <feMerge>
+        <feMergeNode in="shadow"/>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="specClip"/>
+      </feMerge>
+    </filter>
+    <filter id="g0-blur-sm" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <filter id="g0-blur-xs" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.4"/>
+    </filter>
+    <clipPath id="g0-clip" clip-rule="evenodd">
+      <path fill-rule="evenodd" d="M90 22 C134 22 157 58 157 117 C157 176 134 212 90 212 C46 212 23 176 23 117 C23 58 46 22 90 22 Z M90 66 C74 66 66 86 66 117 C66 148 74 168 90 168 C106 168 114 148 114 117 C114 86 106 66 90 66 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Bottom inflation valve tab -->
+  <path d="M84 210 L96 210 L100 224 C95 226 85 226 80 224 Z" fill="url(#g0-rim)" stroke="#5b2f04" stroke-width="1.2"/>
+  <path d="M87 212 L93 212 L95 222 L85 222 Z" fill="#f7d066" opacity="0.5"/>
+
+  <!-- Main inflated foil donut ring -->
+  <g filter="url(#g0-inflate)">
+    <path fill-rule="evenodd" d="M90 22 C134 22 157 58 157 117 C157 176 134 212 90 212 C46 212 23 176 23 117 C23 58 46 22 90 22 Z M90 66 C74 66 66 86 66 117 C66 148 74 168 90 168 C106 168 114 148 114 117 C114 86 106 66 90 66 Z"
+      fill="url(#g0-metal)" stroke="url(#g0-rim)" stroke-width="4.5" stroke-linejoin="round"/>
+    <path fill-rule="evenodd" d="M90 22 C134 22 157 58 157 117 C157 176 134 212 90 212 C46 212 23 176 23 117 C23 58 46 22 90 22 Z M90 66 C74 66 66 86 66 117 C66 148 74 168 90 168 C106 168 114 148 114 117 C114 86 106 66 90 66 Z"
+      fill="url(#g0-sheen)"/>
+  </g>
+
+  <g clip-path="url(#g0-clip)">
+    <!-- Soft inner pillow shadow on both outer and inner oval seams -->
+    <path fill-rule="evenodd" d="M90 22 C134 22 157 58 157 117 C157 176 134 212 90 212 C46 212 23 176 23 117 C23 58 46 22 90 22 Z M90 66 C74 66 66 86 66 117 C66 148 74 168 90 168 C106 168 114 148 114 117 C114 86 106 66 90 66 Z"
+      stroke="#582c04" stroke-width="14" stroke-opacity="0.46" filter="url(#g0-blur-sm)"/>
+
+    <!-- Warm bounce-light along bottom-right outer curve -->
+    <path d="M144 128 C142 168 122 197 88 200"
+      stroke="#ffdf80" stroke-width="5" stroke-linecap="round" opacity="0.52" filter="url(#g0-blur-xs)"/>
+
+    <!-- Broad curved specular pillow highlights -->
+    <path d="M40 124 C38 66 57 38 92 36 C113 35 129 48 136 69"
+      stroke="url(#g0-spec)" stroke-width="14" stroke-linecap="round" filter="url(#g0-blur-sm)"/>
+    <path d="M137 136 C133 172 114 192 86 194"
+      stroke="url(#g0-spec)" stroke-width="11" stroke-linecap="round" opacity="0.7" filter="url(#g0-blur-sm)"/>
+
+    <!-- Crisp Mylar glossy highlights -->
+    <path d="M41 112 C40 68 57 39 89 37 C107 36 121 44 129 58"
+      stroke="#fffdf2" stroke-width="4.5" stroke-linecap="round" opacity="0.88" filter="url(#g0-blur-xs)"/>
+    <path d="M136 140 C132 168 116 186 94 191"
+      stroke="#fff8db" stroke-width="3.4" stroke-linecap="round" opacity="0.68" filter="url(#g0-blur-xs)"/>
+
+    <!-- Inner-ring foil tension creases (iconic for '0' Mylar balloons) -->
+    <path d="M90 66 L90 50 M75 72 L64 59 M105 72 L116 59 M90 168 L90 184 M75 162 L64 175 M105 162 L116 175"
+      stroke="#6d3a06" stroke-width="2.2" stroke-linecap="round" opacity="0.45"/>
+    <path d="M92 66 L92 52 M77 73 L67 61 M103 73 L113 61 M92 168 L92 182 M77 161 L67 173"
+      stroke="#fff4c4" stroke-width="1.5" stroke-linecap="round" opacity="0.54"/>
+  </g>
+
+  <!-- Crisp 4-point metallic specular glints -->
+  <path d="M58 43 L60.5 49.5 L67 52 L60.5 54.5 L58 61 L55.5 54.5 L49 52 L55.5 49.5 Z" fill="#ffffff" opacity="0.92"/>
+  <path d="M135 161 L136.5 165.5 L141 167 L136.5 168.5 L135 173 L133.5 168.5 L129 167 L133.5 165.5 Z" fill="#fff9df" opacity="0.78"/>
+</svg>

@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 240" width="180" height="240" fill="none">
+  <defs>
+    <!-- Primary metallic Mylar gold reflection bands -->
+    <linearGradient id="g2-metal" x1="18" y1="16" x2="156" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff4bf"/>
+      <stop offset="15%" stop-color="#f8ce52"/>
+      <stop offset="30%" stop-color="#b97210"/>
+      <stop offset="46%" stop-color="#ffe994"/>
+      <stop offset="60%" stop-color="#d8921c"/>
+      <stop offset="76%" stop-color="#7c4407"/>
+      <stop offset="90%" stop-color="#ebb43a"/>
+      <stop offset="100%" stop-color="#9e5e0c"/>
+    </linearGradient>
+    <!-- Cross-axis reflection for realistic foil horizon -->
+    <linearGradient id="g2-sheen" x1="155" y1="22" x2="26" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff9db" stop-opacity="0.45"/>
+      <stop offset="38%" stop-color="#f2b838" stop-opacity="0"/>
+      <stop offset="56%" stop-color="#5a2e04" stop-opacity="0.32"/>
+      <stop offset="78%" stop-color="#ffea99" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#4e2603" stop-opacity="0.28"/>
+    </linearGradient>
+    <!-- Outer heat-sealed seam flange -->
+    <linearGradient id="g2-rim" x1="20" y1="14" x2="160" y2="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffebb0"/>
+      <stop offset="45%" stop-color="#9d5c0b"/>
+      <stop offset="75%" stop-color="#f4c752"/>
+      <stop offset="100%" stop-color="#6b3805"/>
+    </linearGradient>
+    <!-- Soft specular highlight gradient -->
+    <linearGradient id="g2-spec" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#fff6cf" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#ffd56b" stop-opacity="0"/>
+    </linearGradient>
+    <!-- 3D inflated pillow bevel filter -->
+    <filter id="g2-inflate" x="-14%" y="-10%" width="128%" height="124%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6.5" result="blur"/>
+      <feSpecularLighting in="blur" surfaceScale="8" specularConstant="0.95" specularExponent="22" lighting-color="#fff6d4" result="spec">
+        <fePointLight x="52" y="34" z="140"/>
+      </feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specClip"/>
+      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#120902" flood-opacity="0.48" result="shadow"/>
+      <feMerge>
+        <feMergeNode in="shadow"/>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="specClip"/>
+      </feMerge>
+    </filter>
+    <filter id="g2-blur-sm" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <filter id="g2-blur-xs" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.4"/>
+    </filter>
+    <clipPath id="g2-clip">
+      <path d="M40 76 C36 42 62 24 94 24 C128 24 148 44 148 72 C148 100 128 117 104 137 L79 158 C73 163 72 167 78 167 L138 167 C151 167 158 176 158 189 C158 202 150 211 136 211 L43 211 C28 211 21 201 23 186 C25 170 35 157 52 142 L91 109 C104 97 109 88 109 76 C109 64 101 57 90 57 C78 57 72 65 70 77 C68 89 60 95 49 93 C39 91 34 84 40 76 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Bottom inflation valve tab -->
+  <path d="M84 209 L96 209 L100 223 C95 225 85 225 80 223 Z" fill="url(#g2-rim)" stroke="#5b2f04" stroke-width="1.2"/>
+  <path d="M87 211 L93 211 L95 221 L85 221 Z" fill="#f7d066" opacity="0.5"/>
+
+  <!-- Main inflated foil body -->
+  <g filter="url(#g2-inflate)">
+    <!-- Crimped metallic flange seam -->
+    <path d="M40 76 C36 42 62 24 94 24 C128 24 148 44 148 72 C148 100 128 117 104 137 L79 158 C73 163 72 167 78 167 L138 167 C151 167 158 176 158 189 C158 202 150 211 136 211 L43 211 C28 211 21 201 23 186 C25 170 35 157 52 142 L91 109 C104 97 109 88 109 76 C109 64 101 57 90 57 C78 57 72 65 70 77 C68 89 60 95 49 93 C39 91 34 84 40 76 Z"
+      fill="url(#g2-metal)" stroke="url(#g2-rim)" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M40 76 C36 42 62 24 94 24 C128 24 148 44 148 72 C148 100 128 117 104 137 L79 158 C73 163 72 167 78 167 L138 167 C151 167 158 176 158 189 C158 202 150 211 136 211 L43 211 C28 211 21 201 23 186 C25 170 35 157 52 142 L91 109 C104 97 109 88 109 76 C109 64 101 57 90 57 C78 57 72 65 70 77 C68 89 60 95 49 93 C39 91 34 84 40 76 Z"
+      fill="url(#g2-sheen)"/>
+  </g>
+
+  <!-- Clipped internal highlights, inner edge darkening, and Mylar creases -->
+  <g clip-path="url(#g2-clip)">
+    <!-- Soft inner pillow edge shadow -->
+    <path d="M40 76 C36 42 62 24 94 24 C128 24 148 44 148 72 C148 100 128 117 104 137 L79 158 C73 163 72 167 78 167 L138 167 C151 167 158 176 158 189 C158 202 150 211 136 211 L43 211 C28 211 21 201 23 186 C25 170 35 157 52 142 L91 109 C104 97 109 88 109 76 C109 64 101 57 90 57 C78 57 72 65 70 77 C68 89 60 95 49 93 C39 91 34 84 40 76 Z"
+      stroke="#582c04" stroke-width="14" stroke-opacity="0.46" filter="url(#g2-blur-sm)"/>
+
+    <!-- Warm bounce-light rim inside lower-right contours -->
+    <path d="M138 68 C139 96 121 112 99 131 L70 156 M46 202 L136 202 C144 202 149 197 150 190"
+      stroke="#ffdf80" stroke-width="4.5" stroke-linecap="round" opacity="0.52" filter="url(#g2-blur-xs)"/>
+
+    <!-- Soft broad specular ridges -->
+    <path d="M51 74 C49 48 69 36 96 36 C117 36 131 48 133 67"
+      stroke="url(#g2-spec)" stroke-width="14" stroke-linecap="round" filter="url(#g2-blur-sm)"/>
+    <path d="M123 102 C110 116 82 138 56 161 C44 171 39 180 41 187"
+      stroke="url(#g2-spec)" stroke-width="12" stroke-linecap="round" filter="url(#g2-blur-sm)"/>
+    <path d="M68 182 L138 182"
+      stroke="url(#g2-spec)" stroke-width="11" stroke-linecap="round" filter="url(#g2-blur-sm)"/>
+
+    <!-- Crisp Mylar glossy reflection strips -->
+    <path d="M52 67 C53 47 71 37 94 37 C110 37 122 44 127 56"
+      stroke="#fffdf2" stroke-width="4.5" stroke-linecap="round" opacity="0.88" filter="url(#g2-blur-xs)"/>
+    <path d="M117 104 L60 154"
+      stroke="#fff9e0" stroke-width="3.6" stroke-linecap="round" opacity="0.72" filter="url(#g2-blur-xs)"/>
+    <path d="M77 180 L137 180"
+      stroke="#fffef6" stroke-width="4" stroke-linecap="round" opacity="0.82" filter="url(#g2-blur-xs)"/>
+
+    <!-- Foil tension creases at inner curves -->
+    <path d="M74 62 L63 52 M103 63 L115 53 M73 166 L61 178 M86 167 L82 180 M54 195 L45 207"
+      stroke="#6d3a06" stroke-width="2.2" stroke-linecap="round" opacity="0.45"/>
+    <path d="M76 64 L66 55 M101 65 L112 56 M76 168 L65 179 M89 168 L85 181"
+      stroke="#fff4c4" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+  </g>
+
+  <!-- Crisp 4-point metallic specular glints -->
+  <path d="M74 35 L76.5 41.5 L83 44 L76.5 46.5 L74 53 L71.5 46.5 L65 44 L71.5 41.5 Z" fill="#ffffff" opacity="0.92"/>
+  <path d="M132 173 L133.6 177.4 L138 179 L133.6 180.6 L132 185 L130.4 180.6 L126 179 L130.4 177.4 Z" fill="#fff9df" opacity="0.8"/>
+</svg>

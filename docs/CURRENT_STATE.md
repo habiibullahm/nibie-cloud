@@ -1,5 +1,12 @@
 # Current State — Hermes Cloud
 
+## 2027-01-01 · New Year 2027 celebration overlay on customer dashboard (#234)
+
+- Added a lazy-loaded, isolated New Year 2027 celebration overlay in `apps/web` (`NewYear2027Gate` + `NewYear2027Overlay`, dynamic `ssr: false` chunk) mounted in `(app)/layout.tsx` and restricted to non-admin customer dashboard routes.
+- Renders custom metallic gold foil balloon SVG digits (`2027`) with staggered GPU CSS transform entrance and organic floating, Canvas 2D fireworks with glowing trails and falling multicolor confetti (stars, ellipses, ribbons), dark translucent backdrop, and "Happy New Year" caption.
+- Triggers automatically once per browser during January 1-3, 2027 (`Asia/Jakarta`, UTC+07:00) via `localStorage` (`nibie:cloud:new-year-2027:seen:v1`, fail-closed), auto-dismisses at 8 seconds with smooth fade-out, supports immediate Close button (44x44px) and `Escape` dismissal with focus trap/restoration, respects `prefers-reduced-motion: reduce` (static frame, zero RAF/animations), and keeps dev-only replay (`?replayNewYear2027=1`, `window.__nibieReplayNewYear2027`) stripped from production builds.
+- Verified locally in `apps/web`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (`48` files, `372/372` passed), `pnpm build`, and browser verification across desktop (`1280x800`) and mobile (`375x812`) in light and dark modes. No backend, auth, admin, billing, landing, or docs changes.
+
 ## 2026-12-31 · Compact authentication layouts (#230)
 
 Auth pages place the language switch beside the logo and inherit the saved or system theme. The desktop form is centered without a separate toolbar. Sign-in and registration use compact form and feature spacing at every viewport height. The shared authentication layout also reduces padding around the brand and secondary forms. Both columns fit at 860 × 600 and 880 × 600 in local Chromium with 71px for verification. Shorter screens can still scroll.
