@@ -65,13 +65,18 @@ export function AuthShell({ children }: { children: ReactNode }) {
   const split = SPLIT_PATHS.has(normalized)
   const copy = COPY[lang === "en" ? "en" : "id"]
 
+  const brandRow = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Brand href="/sign-in" />
+      <PreferenceToggles showTheme={false} />
+    </div>
+  )
+
   if (!split) {
     return (
       <div className="flex min-h-dvh flex-col">
-        <header className="flex justify-center px-4 pt-12">
-          <Brand href="/sign-in" />
-        </header>
-        <div className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-8">
+        <div className="mx-auto w-full max-w-sm px-4 pt-4">{brandRow}</div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-4">
           <main className="w-full max-w-sm">{children}</main>
           <p className="max-w-sm text-center text-muted-foreground">
             {copy.mobileNote}
@@ -83,20 +88,20 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col min-[860px]:grid min-[860px]:grid-cols-[minmax(0,1.08fr)_minmax(26rem,0.92fr)] min-[860px]:grid-rows-[auto_1fr]">
-      <aside
-        className="hidden min-h-dvh flex-col justify-between border-r border-border bg-card px-10 py-10 text-foreground min-[860px]:col-start-1 min-[860px]:row-span-2 min-[860px]:row-start-1 min-[860px]:flex xl:px-14"
-      >
-        <Brand href="/sign-in" />
+      <div className="px-4 pt-3 min-[860px]:border-r min-[860px]:bg-card min-[860px]:px-6 min-[860px]:pt-4 lg:px-8 xl:px-10">
+        {brandRow}
+      </div>
+      <aside className="hidden flex-col justify-center border-r bg-card px-6 pb-4 min-[860px]:flex lg:px-8 xl:px-10">
 
-        <div className="max-w-[34rem] py-8">
+        <div className="my-auto max-w-[34rem] py-3">
           <h2 className="type-h2">
             {copy.headline}
           </h2>
-          <p className="type-lead mt-4 max-w-[30rem] text-muted-foreground">
+          <p className="type-lead mt-3 max-w-[30rem] text-muted-foreground">
             {copy.lead}
           </p>
 
-          <ul className="mt-8 grid list-none gap-6 p-0">
+          <ul className="mt-4 grid list-none gap-3 p-0">
             {copy.points.map(({ Icon, title, body }) => (
               <li key={title} className="grid grid-cols-[2rem_1fr] items-start gap-3">
                 <span className="grid size-8 place-items-center rounded-md border border-border bg-background text-foreground">
@@ -121,14 +126,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </a>
       </aside>
 
-      <header className="flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-4 py-2 sm:px-6 min-[860px]:justify-end min-[860px]:border-0 min-[860px]:bg-transparent min-[860px]:col-start-2 min-[860px]:row-start-1">
-        <div className="min-[860px]:hidden">
-          <Brand href="/sign-in" />
-        </div>
-        <PreferenceToggles />
-      </header>
-
-      <main className="flex w-full min-w-0 flex-1 items-start justify-center px-4 py-3 sm:items-center min-[860px]:py-8 min-[860px]:col-start-2 min-[860px]:row-start-2 min-[860px]:min-h-0 min-[860px]:overflow-y-auto">
+      <main className="flex min-w-0 flex-1 items-center justify-center px-4 py-3 min-[860px]:col-start-2 min-[860px]:row-span-2 min-[860px]:row-start-1">
         <div className="w-full max-w-sm min-w-0">{children}</div>
       </main>
     </div>

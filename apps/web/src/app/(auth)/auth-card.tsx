@@ -187,7 +187,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           <CardDescription>{t("Enter the code we sent to {email}.", { email: step.email })}</CardDescription>
         </CardHeader>
         <form onSubmit={verify}>
-          <CardContent className="grid gap-4">
+          <CardContent className="grid gap-2">
             <div className="grid gap-2">
               <Label htmlFor="code">{t("Verification code")}</Label>
               <Input
@@ -212,7 +212,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
             {captchaWidget}
             {messages}
           </CardContent>
-          <CardFooter className="mt-4 flex-col items-stretch gap-3">
+          <CardFooter className="mt-3 flex-col items-stretch gap-2">
             <Button type="submit" disabled={busy || !isCompleteCode(code, digits) || needsCaptcha}>
               {t("Verify and continue")}
             </Button>
@@ -247,7 +247,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
         {choice && <p>{t("Your choice · {plan}. Check the price and availability after you sign in.", { plan: choice })}</p>}
       </CardHeader>
       <form onSubmit={submit}>
-        <CardContent className="grid gap-4 max-[860px]:gap-2">
+        <CardContent className="grid gap-2">
           {live ? (
             <>
               <GoogleButton onClick={google} disabled={busy} />
@@ -274,7 +274,7 @@ export function AuthCard({ mode }: { mode: "sign-in" | "register" }) {
           ) : null}
           {messages}
         </CardContent>
-        <CardFooter className="mt-4 flex-col items-stretch gap-3 max-[860px]:mt-3 max-[860px]:gap-2">
+        <CardFooter className="mt-3 flex-col items-stretch gap-2">
           <Button type="submit" disabled={busy || needsCaptcha}>
             {register ? t("Create account") : t("Sign in")}
           </Button>

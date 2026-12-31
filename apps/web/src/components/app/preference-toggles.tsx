@@ -11,7 +11,7 @@ const LANGS: { value: Lang; short: string; name: string }[] = [
 ]
 
 /** Theme and language switches. Used in the navigation rail and on the Account page. */
-export function PreferenceToggles({ className }: { className?: string }) {
+export function PreferenceToggles({ className, showTheme = true }: { className?: string; showTheme?: boolean }) {
   const t = useT()
   const lang = useLang()
   return (
@@ -34,7 +34,7 @@ export function PreferenceToggles({ className }: { className?: string }) {
           </button>
         ))}
       </div>
-      <ThemeSwitch lang={lang} />
+      {showTheme && <ThemeSwitch lang={lang} />}
     </div>
   )
 }

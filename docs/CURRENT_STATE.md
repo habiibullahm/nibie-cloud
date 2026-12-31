@@ -1,5 +1,9 @@
 # Current State — Hermes Cloud
 
+## 2026-12-31 · Compact authentication layouts (#230)
+
+Auth pages place the language switch beside the logo and inherit the saved or system theme. The desktop form is centered without a separate toolbar. Sign-in and registration use compact form and feature spacing at every viewport height. The shared authentication layout also reduces padding around the brand and secondary forms. Both columns fit at 860 × 600 and 880 × 600 in local Chromium with 71px for verification. Shorter screens can still scroll.
+
 ## 2026-12-31 · Landing UI 0.3.4 (#227)
 
 The theme switch moved from the footer to the landing header and phone menu. The footer ends in the shared row: copyright, terms, privacy and the Nibie mark, with the Rupiah note above it. The refund policy link is in the support column. The compatibility patch is unchanged except for its version.
