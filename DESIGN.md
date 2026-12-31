@@ -198,6 +198,8 @@ Both apps consume the shadcn sources and semantic theme in `apps/cloud-ui` via a
 
 ### Dashboard composition — Refined Operational Minimalism
 
+On authentication pages, place the language switch beside the logo and inherit the saved or system theme. Center the form in its column without a separate toolbar. Allow vertical scrolling when content exceeds the viewport.
+
 Benchmarked against Vercel Geist, Linear, Railway, and NibieRouter operational consoles. Keep operational pages flat, compact, and predictable. Establish hierarchy through tonal surface separation (`neutral`, `card-bg`, `elevated`), typography, crisp active states, and semantic status indicators rather than drop shadows or nested cards. Avoid decorative backgrounds, marketing reveal animations, and unnecessary visual depth.
 
 - Use a 208px desktop navigation rail, a 48px toolbar and a 1200px content measure. Below 1024px use the navigation sheet. Use 16px phone gutters, 24px on larger screens.
