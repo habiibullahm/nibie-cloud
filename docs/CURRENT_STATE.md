@@ -1,5 +1,15 @@
 # Current State — Hermes Cloud
 
+## 2027-01-01 · SEO recovery phase 3 (#236)
+
+- **Dynamic docs sitemap (`apps/landing/src/app/sitemap.ts`).** Derives all public `/docs/*` URLs from `apps/docs/content/docs`, stripping route groups (such as `(panduan)`), mapping `index.mdx` to its parent route, excluding `meta.json` and dotfiles, and reading `lastModified` from `git log -1 --format=%cI` (omitted when unavailable). Output: 31 URLs (7 landing + 24 docs, 24 `lastmod` dates).
+- **Docs canonical/redirect consistency (`apps/docs/wrangler.jsonc`).** Switched `assets.html_handling` from `auto-trailing-slash` to `drop-trailing-slash` so `/docs` and `/docs/api-reference` serve HTTP 200 directly without redirecting to a trailing slash, matching their Next.js canonical tags (`https://cloud.nibie.app/docs`, `https://cloud.nibie.app/docs/api-reference`).
+- **Structured data (`apps/landing/src/lib/json-ld.ts`, `src/components/site/json-ld.tsx`).** Added `SoftwareApplication` + IDR `Offer` entries derived from `visiblePlans()` on `/`, `/en`, and `/harga`, plus `FAQPage` derived from the visible FAQ arrays on `/` (`getFaqItems()`) and `/en`.
+- **Mobile CLS mitigations (`apps/landing`).** Reserved responsive minimum heights on `TrialNotice` (`min-h-[4.5rem] sm:min-h-14 md:min-h-10`) so post-hydration cutoff copy changes do not shift `<main>` vertically, and changed `FreeTierCta`'s live note from `empty:hidden` to `min-h-5` so dynamic slot/cutoff notes do not jump the layout.
+- **Contextual Router links (`apps/landing`).** Linked `"NibieRouter"` to `https://router.nibie.app/models` in both ID and EN `HowItWorks` and `Features` copy.
+- **Heading hierarchy (`apps/landing`).** Changed nav group labels in `SiteSearch` (`"Halaman"`, `"Produk"`) and the preview header in `HeroPreview` (`"Agen saya"`) from `<h2>` to `<p>` with unchanged visual styles.
+- **Verification.** `apps/docs`: `pnpm typecheck`, `pnpm lint`, `pnpm cf:build` passed. `apps/landing`: `pnpm typecheck`, `pnpm lint`, `pnpm test` (`9` files, `110/110` passed), `pnpm build` passed (17 CSP inline script hashes, header line 1329/2000 chars). Verified `out/sitemap.xml`, parsed JSON-LD on `index.html`/`en.html`/`harga.html`, docs canonicals in `apps/docs/out/`, and `0` nav `<h2>` tags.
+
 ## 2027-01-01 · New Year 2027 celebration overlay on customer dashboard (#234)
 
 - Added a lazy-loaded, isolated New Year 2027 celebration overlay in `apps/web` (`NewYear2027Gate` + `NewYear2027Overlay`, dynamic `ssr: false` chunk) mounted in `(app)/layout.tsx` and restricted to non-admin customer dashboard routes.

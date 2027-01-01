@@ -3,6 +3,12 @@ import { ArrowRight, Box, DatabaseBackup, KeyRound, Server, Smartphone, SquareTe
 import { SITE } from "@/lib/site"
 import { Section } from "./section"
 
+const ROUTER_LINK = (
+  <a href="https://router.nibie.app/models" className="ui-link">
+    NibieRouter
+  </a>
+)
+
 const FEATURES = [
   {
     icon: Server,
@@ -17,7 +23,11 @@ const FEATURES = [
   {
     icon: KeyRound,
     title: "Pilihan model AI",
-    body: "Pilih model lewat NibieRouter atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.",
+    body: (
+      <>
+        Pilih model lewat {ROUTER_LINK} atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.
+      </>
+    ),
   },
   {
     icon: Box,
@@ -39,7 +49,15 @@ const FEATURES = [
 const EN_FEATURES = [
   { icon: Server, title: "Managed hosting", body: "Check your agent’s status and restart it from the dashboard. We handle the server." },
   { icon: Smartphone, title: "Web and mobile", body: "Use your personal Nous account on the web, iOS or Android. Connect Telegram if you like." },
-  { icon: KeyRound, title: "Model choice", body: "Choose a model through NibieRouter or use your own API key. AI usage is billed separately." },
+  {
+    icon: KeyRound,
+    title: "Model choice",
+    body: (
+      <>
+        Choose a model through {ROUTER_LINK} or use your own API key. AI usage is billed separately.
+      </>
+    ),
+  },
   { icon: Box, title: "Isolated environment", body: "Each customer gets a separate container, storage volume and network." },
   { icon: SquareTerminal, title: "Shell access", body: "Hermes can run commands inside its container without accessing the host. Web Console is not available yet." },
   { icon: DatabaseBackup, title: "Backup and recovery", body: "Review backup history on the agent page and request a restore through support." },

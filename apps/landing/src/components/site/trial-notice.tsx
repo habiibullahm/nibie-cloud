@@ -20,7 +20,7 @@ export function TrialNotice({ en = false }: { en?: boolean } = {}) {
   const offer = FIRST_MONTH_PLANS.map((p) => `${p.name}: ${firstMonthLine(p)!.replace(/^B/, "b")}.`).join(" ")
   return (
     <aside aria-label="Pengumuman uji coba gratis" className="border-b bg-elevated">
-      <p className="cloud-container py-2 text-label leading-5 text-muted-foreground">
+      <p className="cloud-container min-h-[4.5rem] py-2 text-label leading-5 text-muted-foreground sm:min-h-14 md:min-h-10">
         <strong className="font-normal text-foreground">
           {closed ? "Pendaftaran uji coba gratis sudah ditutup." : `Uji coba gratis bisa dimulai sampai ${FREE_TRIAL_DEADLINE}.`}
         </strong>{" "}

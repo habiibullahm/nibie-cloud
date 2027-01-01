@@ -14,8 +14,8 @@ function pricingFaq() {
   }
 }
 
-export function Faq() {
-  const items = [
+export function getFaqItems() {
+  return [
     {
       q: "Apakah saya perlu punya VPS atau mengerti Docker?",
       a: "Tidak. Kami mengelola server, container, dan penyimpanan. Kamu mengatur agen di dashboard. Untuk memakai Hermes di web atau aplikasi seluler, verifikasi akun Nous pribadimu. Telegram opsional.",
@@ -39,6 +39,10 @@ export function Faq() {
       refund: true,
     },
   ]
+}
+
+export function Faq() {
+  const items = getFaqItems()
 
   return (
     <Section split id="faq" label="FAQ" title="Pertanyaan yang sering muncul">

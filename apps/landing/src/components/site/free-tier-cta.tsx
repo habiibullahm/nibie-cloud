@@ -66,7 +66,7 @@ export function FreeTierCta({
         <a href={href}>{label}</a>
       </Button>
       {children}
-      <p className="type-label basis-full font-normal text-muted-foreground empty:hidden" aria-live="polite">
+      <p className="type-label min-h-5 basis-full font-normal text-muted-foreground" aria-live="polite">
         {note}
       </p>
     </>

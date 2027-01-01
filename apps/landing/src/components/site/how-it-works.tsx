@@ -1,15 +1,26 @@
+import type { ReactNode } from "react"
 import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ctaHref } from "@/lib/site"
 
-const STEPS = [
+const ROUTER_LINK = (
+  <a href="https://router.nibie.app/models" className="ui-link">
+    NibieRouter
+  </a>
+)
+
+const STEPS: { title: string; body: ReactNode }[] = [
   {
     title: "Buat akun",
     body: "Setujui ketentuan dan daftar dengan Google atau email. Untuk email, masukkan kode verifikasi yang kami kirim.",
   },
   {
     title: "Buat agen dan hubungkan provider AI",
-    body: "Beri nama agen dan pilih paket. Untuk paket berbayar, gunakan saldo atau QRIS. NibieRouter terhubung otomatis. Kamu bisa memakai API key sendiri setelah agen aktif.",
+    body: (
+      <>
+        Beri nama agen dan pilih paket. Untuk paket berbayar, gunakan saldo atau QRIS. {ROUTER_LINK} terhubung otomatis. Kamu bisa memakai API key sendiri setelah agen aktif.
+      </>
+    ),
   },
   {
     title: "Mulai gunakan Hermes",
@@ -17,9 +28,16 @@ const STEPS = [
   },
 ]
 
-const EN_STEPS = [
+const EN_STEPS: { title: string; body: ReactNode }[] = [
   { title: "Create an account", body: "Accept the terms and sign up with Google or email. If you choose email, enter the code we send you." },
-  { title: "Set up your agent", body: "Name your agent, choose a plan and pay with your wallet or QRIS. NibieRouter connects automatically. You can switch to your own provider key once the agent is running." },
+  {
+    title: "Set up your agent",
+    body: (
+      <>
+        Name your agent, choose a plan and pay with your wallet or QRIS. {ROUTER_LINK} connects automatically. You can switch to your own provider key once the agent is running.
+      </>
+    ),
+  },
   { title: "Send your first message", body: "Enable Web & Mobile and verify your personal Nous account. Open Hermes on the web or in Hermes Mobile and send a message. Telegram is optional." },
 ]
 
