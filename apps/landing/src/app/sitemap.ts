@@ -9,7 +9,21 @@ export const dynamic = "force-static"
 const LANDING_PATHS = ["", "/en", "/harga", "/kontak", "/syarat-layanan", "/kebijakan-refund", "/kebijakan-privasi"]
 const DOCS_CONTENT_DIR = path.resolve(process.cwd(), "../docs/content/docs")
 
+function isShallowRepo(): boolean {
+  try {
+    return execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim() === "true"
+  } catch {
+    return true
+  }
+}
+
+const SHALLOW_REPO = isShallowRepo()
+
 function gitLastModified(filePath: string): Date | undefined {
+  if (SHALLOW_REPO) return undefined
   try {
     const out = execFileSync("git", ["log", "-1", "--format=%cI", "--", filePath], {
       encoding: "utf8",
@@ -56,12 +70,7 @@ function docsFileToPath(filePath: string): string {
 }
 
 function docsEntries(): MetadataRoute.Sitemap {
-  let files: string[]
-  try {
-    files = collectDocsFiles(DOCS_CONTENT_DIR)
-  } catch {
-    return []
-  }
+  const files = collectDocsFiles(DOCS_CONTENT_DIR)
   const byUrl = new Map<string, MetadataRoute.Sitemap[number]>()
   for (const filePath of files) {
     const urlPath = docsFileToPath(filePath)

@@ -28,7 +28,6 @@ function offerFromPlan(plan: Plan, url: string, inLanguage: "id" | "en") {
     description: `${specs}${credit}${promo}`,
     price: String(plan.priceIdr),
     priceCurrency: "IDR",
-    availability: "https://schema.org/InStock",
     url,
   }
 }
