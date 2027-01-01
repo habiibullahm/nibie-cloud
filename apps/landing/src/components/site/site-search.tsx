@@ -64,13 +64,13 @@ export function SiteSearch({ links, pages, products, empty }: Props) {
     }}>
       {results.length > 0 && (
         <section>
-          <h2 className="px-3 pt-3 pb-1 text-sm text-ink-3">{pages}</h2>
+          <p className="px-3 pt-3 pb-1 text-sm text-ink-3">{pages}</p>
           {results.map(({ href, label }) => <a key={href} className={row} href={href}>{label}</a>)}
         </section>
       )}
       {matches.length > 0 && (
         <section>
-          <h2 className="px-3 pt-3 pb-1 text-sm text-ink-3">{products}</h2>
+          <p className="px-3 pt-3 pb-1 text-sm text-ink-3">{products}</p>
           {matches.map(({ id, url }) => (
             <a key={id} className={row} href={url!}>
               <ProductMark product={id} size={19} />

@@ -3,12 +3,14 @@ import "../scenes.css"
 import { Features } from "@/components/site/features"
 import { Hero } from "@/components/site/hero"
 import { HowItWorks } from "@/components/site/how-it-works"
+import { JsonLd } from "@/components/site/json-ld"
 import { ScrollScenes } from "@/components/site/scroll-scenes"
 import { Section } from "@/components/site/section"
 import { SectionMotion } from "@/components/site/section-motion"
 import { Button } from "@/components/ui/button"
+import { faqPageJsonLd, softwareApplicationJsonLd } from "@/lib/json-ld"
 import { formatIdr, visiblePlans } from "@/lib/plans"
-import { ctaHref, signupOpen } from "@/lib/site"
+import { ctaHref, signupOpen, SITE } from "@/lib/site"
 import { OG_IMAGE } from "@/lib/metadata"
 
 const title = "Managed Hermes AI hosting"
@@ -27,11 +29,13 @@ const questions = [
   ["How does AI billing work?", "Hosting pays for the server. Plans with AI credit add funds to your NibieRouter balance each paid month. Unused credit carries over. You pay for usage beyond that credit or use your own provider key."],
   ["Can I use Hermes without Telegram?", "Yes. Verify your personal Nous account and use the web app or Hermes Mobile."],
   ["How do I restore a backup?", "Check the backup history on the agent page. Open a support ticket with the agent name and the backup date."],
-]
+] as const
 
 export default function EnglishHome() {
   return (
     <>
+      <JsonLd data={softwareApplicationJsonLd({ url: `${SITE.url}/en`, description, inLanguage: "en" })} />
+      <JsonLd data={faqPageJsonLd(questions.map(([q, a]) => ({ q, a })), { inLanguage: "en" })} />
       <SectionMotion />
       <ScrollScenes />
       <Hero en />

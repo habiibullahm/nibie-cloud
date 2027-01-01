@@ -235,7 +235,7 @@ describe("hero", () => {
     expect(heroHtml).toContain("Butuh bantuan implementasi?")
     expect(heroHtml).toContain('href="https://console.nibie.app/#mulai"')
     expect(heroHtml).not.toMatch(/mailto:.*subject=|Rp 100\.000|Rp 150\.000|[–—]/)
-    expect(featuresHtml).toContain("Pilih model lewat NibieRouter atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.")
+    expect(featuresHtml).toContain('Pilih model lewat <a href="https://router.nibie.app/models" class="ui-link">NibieRouter</a> atau gunakan API key sendiri. Pemakaian AI ditagih terpisah.')
     expect(pricingHtml).toContain("Bulan pertama Rp 10.000, lalu Rp 25.000 per bulan")
     expect(pricingHtml).toContain("mulai 1 CPU, 1 GB RAM, dan penyimpanan 10 GB di region Jakarta")
     expect(pricingHtml).toContain("Untuk kunci API sendiri")

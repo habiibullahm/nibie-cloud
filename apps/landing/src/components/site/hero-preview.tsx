@@ -40,7 +40,7 @@ export function HeroPreview({ en = false }: { en?: boolean } = {}) {
         </div>
         <div className="min-w-0 flex-1 p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="type-h1">{en ? "My agents" : "Agen saya"}</h2>
+            <p className="type-h1">{en ? "My agents" : "Agen saya"}</p>
             <Button asChild>
               <span><Plus />{en ? "Create agent" : "Buat agen"}</span>
             </Button>
